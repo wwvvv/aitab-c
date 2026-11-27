@@ -4,6 +4,8 @@
 
 ## 1. 结论
 
+> 已作废（2026-11-27）：以 [CREATOR_PUBLISHING.md（v3.1）](../CREATOR_PUBLISHING.v3.1.md) 与 [PROGRESS.md](../PROGRESS.md) 为准，原因：本报告各节仅记录旧版包校验、预览与发行结果，不代表新版 43 项验收已通过。
+
 | 验收 | 结论 |
 |---|---|
 | P8-01 上传界面 | passed（服务端接口与包信息） |

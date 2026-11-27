@@ -42,7 +42,7 @@
 执行：
 1. `git init`，默认分支名 `main`；本地仓库，不添加远端。
 2. 写 `.gitignore`。
-3. 首次提交范围：扫描没有命中的全部文件。若 `wrangler.jsonc` 或 `tools\deploy-imgbed-cloud.mjs` 里有账号 ID，这两个文件先不加入首次提交，在 S2 第 3 步改完后再单独提交（避免账号 ID 进入历史）。
+3. 首次提交纳入经复核的误报与获准的 FFmpeg 运行文件；仅 S2-c 所列五个文件暂缓，本地 `.git/info/exclude` 按根相对精确路径排除。历史复扫核对命中位置与类型，不把已确认的误报当作凭据。
 4. 文档整理提交（单独一次提交）：按“文档规则”给 `PROGRESS.md`、`records/P8_REPORT.md`、`records/GATES.md`、`PROGRESS-AND-MINITOOL.md` 里过时部分加标注。标注格式固定一行：
    `> 已作废（2026-11-27）：以 CREATOR_PUBLISHING.md（v3.1）与 PROGRESS.md 为准，原因：<一句话>`
    同时在 `PROGRESS.md` 顶部写明“本文件是唯一进度文档”。
@@ -77,11 +77,12 @@
 - 测试：`framePolicy` 单元断言；运行页面响应头断言；本地双源下读主站 Cookie 为空（对应 P8-16 的本地向量）。
 - 说明：完整运行域 Worker 在 S6/F3；这一步只改策略与响应头，保证再没有同源运行的路径。
 
-**S2-c　账号 ID 改读环境变量**
-- 文件：`wrangler.jsonc`、`tools\deploy-imgbed-cloud.mjs`。
+**S2-c　移除账号 ID、测试固定口令与硬编码遥测 DSN**
+- 暂缓清单：`source/workers/wrangler.jsonc`、`tools/deploy-imgbed-cloud.mjs`、`tools/test-cloud-browser.mjs`、`tools/test-cloud-readiness.mjs`、`source/apps/imgbed/functions/utils/middleware.js`。
 - 做法：从两个文件里去掉账号 ID 字面量；`wrangler.jsonc` 不写 `account_id`，由 `CLOUDFLARE_ACCOUNT_ID` 环境变量提供；脚本改读 `process.env.CLOUDFLARE_ACCOUNT_ID`，缺失时报明确错误并退出（非 0）。README/OMP_START 里补一行环境变量名（只写变量名，不写值）。
 - 测试：不设环境变量运行脚本得到明确错误；设一个占位值时脚本能走到下一步（不执行任何真实部署，只验证参数读取）。
-- 完成后把这两个文件提交（若 S1 里被延后）。
+- 两个数据库测试脚本的建角色、连接与清理使用环境变量提供的口令，不保留固定值或默认口令；缺失时在操作数据库前报错。图床遥测 DSN 改为配置注入或移除。
+- S2 各项完成并复扫五个文件后，解除本机五条排除，再提交这五个文件；不强制加入仍被忽略的路径。
 
 构建与测试：`pnpm`/`npm` 现有的 workers 测试命令（以 `package.json` 为准）、`node tools/check-layout.mjs`、相关 `tools\p*-acceptance.mjs` 里与上述三项有关的向量。
 
@@ -93,9 +94,11 @@
 | S2-03 | 运行策略 | `framePolicy` 的 `sandbox` 恰为 `allow-scripts`；仓库内 zip 运行路径不再出现 `allow-same-origin`、`allow-forms`、`allow-popups`、`allow-downloads` |
 | S2-04 | 运行页响应头 | 运行页响应含 §8.1 的 CSP（`sandbox allow-scripts`、`connect-src 'none'`、无 `unsafe-eval`、`frame-ancestors` 仅主站） |
 | S2-05 | 不同源 | 本地双源测试里，运行页读主站 Cookie 为空、访问 `localStorage` 抛异常 |
-| S2-06 | 账号 ID 清零 | 仓库工作区与全部提交里，账号 ID 形态字符串命中数为 0；`wrangler.jsonc` 无 `account_id` 字面量 |
+| S2-06 | 实际账号 ID 清零 | 配置、脚本与提交历史没有真实账号 ID；已分类的资源 ID、摘要和合成夹具不计入 |
 | S2-07 | 脚本读环境变量 | 缺少 `CLOUDFLARE_ACCOUNT_ID` 时部署脚本退出码非 0 且提示变量名；有值时能读到 |
 | S2-08 | 既有测试不退化 | workers 现有测试与 `check-layout` 通过；失败项逐条说明 |
+| S2-09 | 数据库测试口令 | 两个脚本缺变量时不操作数据库；提供环境变量时用该值完成测试，不输出口令 |
+| S2-10 | 图床遥测 | 无硬编码 DSN；未注入配置或移除遥测时不发送遥测事件 |
 
 ---
 

@@ -225,11 +225,13 @@ C. 文档一致性（只改事实，不加解释性或提示性段落）
  4. 阶段报告里“主前端仓不在本工程内”的说法改为上述迁移口径。
 
 D. 运行沙箱（P8 收尾）
+> 已作废（2026-11-27）：以 CREATOR_PUBLISHING.md（v3.1）与 PROGRESS.md 为准，原因：运行沙箱改按 CREATOR-REWRITE-OMP.md 的 F3 执行。
  1. 运行域按“每个应用一个子域名”设计，写入 DOMAINS_ROUTING.md 和 examples/domains.json 的结构（域名本身等 G07 选定，不要编造）。
  2. 运行域返回应用文件时由 Worker 加 CSP：默认 default-src 'self'; connect-src 'none'; frame-ancestors 只允许宿主源；允许 'wasm-unsafe-eval'，不允许 'unsafe-eval' 和内联脚本；按 manifest permissions 放开桥通道。补对应验收向量。
  3. 包校验增加：文件类型白名单、禁止内联 <script> 与 on* 行内事件、assets/ 目录约定。
 
 E. 创作者中心借鉴与应用类型（写进 CREATOR_PUBLISHING.md、API_SDK.md、DATABASE_MODEL.md、steps/P8.md 及相关 schema；后续项写进新的后续版本阶段，不进 v3.0 验收）
+> 已作废（2026-11-27）：以 CREATOR_PUBLISHING.md（v3.1）与 PROGRESS.md 为准，原因：创作者中心范围和批次改按 CREATOR-REWRITE-OMP.md 的 F1–F9 执行。
  MVP 应用只有一种：上传 zip 网页包，在网页端沙箱里运行。界面和审核流程都不出现类型选择。
  数据表给应用增加 type 字段，默认值 zip，仅作为以后扩展的预留；MVP 不根据该字段分叉逻辑，也不在前端展示。
  后续版本各记一句即可，不展开设计：外链应用（填写 Vercel 等平台网址）以后再做；下载应用等有本地客户端后再做。

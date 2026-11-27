@@ -1,5 +1,7 @@
 # 实施待验证项与批准记录
 
+> 已作废（2026-11-27）：以 [CREATOR_PUBLISHING.md（v3.1）](../CREATOR_PUBLISHING.v3.1.md) 与 [PROGRESS.md](../PROGRESS.md) 为准，原因：下表及后文 G07 要求另选注册域的记录已由 `app.aitab.de` 方案替代，真实部署仍待验收。
+
 日期：2026-11-27（P0 盘点后更新）。下列参数不影响需求文档完成，仅在对应实施阶段成为门禁。
 
 状态取值：`confirmed` 已核实、`pending` 未开始、`deferred` 已知延期且写明补齐节点、`blocked` 被外部条件阻塞。`deferred` 与 `blocked` 均不得填推测值。
@@ -55,6 +57,8 @@
 三者是代码中的冻结常量，修改需走发布签收。测试证据与真实验证分开记录。
 
 ## 2026-11-27 · P8 运行域状态
+
+> 已作废（2026-11-27）：以 [CREATOR_PUBLISHING.md（v3.1）](../CREATOR_PUBLISHING.v3.1.md) 与 [PROGRESS.md](../PROGRESS.md) 为准，原因：宿主源预览不能作为不同源运行证据。
 
 | 项 | 状态 | 说明 |
 |---|---|---|
