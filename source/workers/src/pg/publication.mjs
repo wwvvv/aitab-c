@@ -28,6 +28,7 @@ import {randomBytes, randomUUID, createHash} from 'node:crypto';
 import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
 import {signRequest, assertObjectKey} from '../storage/sigv4.mjs';
 import {inspectPackage, assertInspectable} from '../packages/inspect.mjs';
+import {runtimeOrigin, framePolicy} from '../runtime/domain.mjs';
 
 const PREVIEW_TTL_MS = 30 * 60 * 1000;
 const PREVIEW_PATH_PREFIX = '/preview/';
@@ -718,14 +719,7 @@ export async function createPreviewTicket(env, {actorId, releaseId, role}) {
     return {release, audience};
   });
 
-  const origin = (() => {
-    const value = env?.APP_RUNTIME_ORIGIN || env?.APP_ORIGIN;
-    try {
-      return new URL(value).origin;
-    } catch {
-      throw reject(500, '运行域未配置', 'RUNTIME_ORIGIN_MISSING');
-    }
-  })();
+  const origin = runtimeOrigin(env);
 
   const id = randomUUID();
   const secret = randomBytes(32).toString('base64url');
@@ -779,6 +773,7 @@ export async function consumePreviewTicket(env, {actorId, ticketId, secret}) {
     );
     if (!rows.length) throw reject(404, '预览票据不存在', 'PREVIEW_NOT_FOUND');
     const ticket = rows[0];
+    if (ticket.origin !== runtimeOrigin(env)) throw reject(403, '预览票据与运行域不匹配', 'PREVIEW_ORIGIN');
     if (ticket.owner_id !== actorId) throw reject(403, '预览票据不属于该账号', 'PREVIEW_OWNER');
     if (ticket.consumed_at) throw reject(403, '预览票据已使用', 'PREVIEW_CONSUMED');
     if (new Date(ticket.expires_at).getTime() <= Date.now()) {
@@ -799,12 +794,11 @@ export async function consumePreviewTicket(env, {actorId, ticketId, secret}) {
       releaseId: row.release_id,
       audience: row.audience,
       entryUrl: `${row.origin}${PREVIEW_PATH_PREFIX}${row.release_id}/index.html`,
-      framePolicy: {
-        frameAncestors: [(env?.APP_ORIGIN ? new URL(env.APP_ORIGIN).origin : '')],
-        sandbox: 'allow-scripts allow-forms allow-popups',
-        // No `allow-same-origin`: a preview frame gets an opaque origin, so it
-        // cannot read cookies or storage the platform wrote.
-      },
+      // The same policy as a published launch: `allow-scripts` only and the
+      // platform origin as the sole ancestor. No `allow-same-origin`, so a
+      // preview frame is an opaque origin and cannot read platform cookies or
+      // storage.
+      framePolicy: framePolicy(env),
       // Named so a caller cannot mistake it for a launch grant.
       grant: 'preview',
       permissions: [],

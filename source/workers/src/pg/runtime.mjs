@@ -13,7 +13,10 @@ import {
   resolveAccess, publicStatus, statusMessage, canLaunch, STATUS,
 } from '../runtime/resolve.mjs';
 import {clientsForDevice, hasReleasedClient, deviceFromHint} from '../runtime/clients.mjs';
+import {runtimeOrigin, hostOrigin, framePolicy, originOf} from '../runtime/domain.mjs';
 import {shareUrl} from './catalog.mjs';
+
+export {runtimeOrigin, hostOrigin, framePolicy};
 
 const TICKET_TTL_MS = 120_000;
 
@@ -45,45 +48,6 @@ function requireDevice(value) {
   const device = deviceFromHint(value);
   if (!device) throw badInput('设备类型不正确');
   return device;
-}
-
-function originOf(value) {
-  if (typeof value !== 'string' || !value) return '';
-  try {
-    return new URL(value).origin;
-  } catch {
-    return '';
-  }
-}
-
-// Where app frames are loaded from. A deployment sets APP_RUNTIME_ORIGIN once the
-// runtime domain exists; until then it falls back to the host origin, which is
-// the single-origin local mode the isolation checks exercise on two ports.
-export function runtimeOrigin(env) {
-  for (const candidate of [env?.APP_RUNTIME_ORIGIN, env?.APP_ORIGIN]) {
-    const origin = originOf(candidate);
-    if (origin) return origin;
-  }
-  throw Object.assign(new Error('运行域未配置'), {
-    status: 500, code: 'RUNTIME_ORIGIN_MISSING',
-  });
-}
-
-export function hostOrigin(env) {
-  for (const candidate of [env?.APP_ORIGIN, 'https://aitab.de']) {
-    const origin = originOf(candidate);
-    if (origin) return origin;
-  }
-  return 'https://aitab.de';
-}
-
-// The frame policy handed to the runtime domain. A frame may only be embedded by
-// the host origin, never by the runtime origin itself and never by any other site.
-export function framePolicy(env) {
-  return {
-    frameAncestors: [hostOrigin(env)],
-    sandbox: 'allow-scripts allow-same-origin allow-forms allow-downloads allow-popups',
-  };
 }
 
 // Facts for one (account, app, device). One statement, so the decision never sees
@@ -274,16 +238,18 @@ export async function consumeTicket(env, {actorId, ticketId, secret, runtimeOrig
     // The ticket names the origin the frame will be loaded from. A caller that
     // claims a different one is either a stale tab or a replay against another
     // origin; both are refused before the consuming UPDATE runs.
-    const wantedOrigin = originOf(claimed) || runtimeOrigin(env);
-    if (wantedOrigin !== ticket.origin) {
+    const wantedOrigin = runtimeOrigin(env);
+    if (ticket.origin !== wantedOrigin || (claimed != null && originOf(claimed) !== wantedOrigin)) {
       throw reject(403, '票据与运行域不匹配', 'TICKET_ORIGIN');
     }
 
     const consumed = await client.query(
-      `UPDATE aitab_lite.launch_tickets SET consumed_at = now()
-        WHERE id = $1 AND ticket_hash = $2 AND owner_id = $3
-          AND origin = $4 AND consumed_at IS NULL AND expires_at > now()
-        RETURNING app_id, release_id, device, display, origin`,
+      `UPDATE aitab_lite.launch_tickets t SET consumed_at = now()
+         FROM aitab_lite.catalog_releases r
+        WHERE t.id = $1 AND t.ticket_hash = $2 AND t.owner_id = $3
+          AND t.origin = $4 AND t.consumed_at IS NULL AND t.expires_at > now()
+          AND r.release_id = t.release_id
+        RETURNING t.app_id, t.release_id, t.device, t.display, t.origin, r.version`,
       [ticketId, hashTicket(secret), actorId, wantedOrigin],
     );
     // Lost the race, or the secret was wrong: both land here with no row.
@@ -306,7 +272,7 @@ export async function consumeTicket(env, {actorId, ticketId, secret, runtimeOrig
       device: row.device,
       display: row.display,
       runtimeOrigin: row.origin,
-      entryUrl: `${row.origin}/${encodeURIComponent(row.app_id)}/`,
+      entryUrl: `${row.origin}/${encodeURIComponent(row.app_id)}/${encodeURIComponent(row.version)}/`,
       bridgeNonce: nonce,
       framePolicy: framePolicy(env),
     };

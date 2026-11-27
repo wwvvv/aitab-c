@@ -29,6 +29,7 @@ const arg = (name, fallback) => {
 };
 
 const base = arg('base', 'http://127.0.0.1:18287');
+const runtimeBase = arg('runtime', 'http://127.0.0.1:18288');
 const stub = arg('stub', 'http://127.0.0.1:19000');
 const container = arg('container', 'aitab-v3-pg');
 const db = arg('db', 'aitab_v3');
@@ -70,7 +71,7 @@ function loadVars(path) {
 const VARS = loadVars('runtime/workers/.dev.vars');
 const LOCAL_ENV = {
   APP_ORIGIN: base,
-  APP_RUNTIME_ORIGIN: base,
+  APP_RUNTIME_DOMAIN: runtimeBase,
   R2_S3_ENDPOINT: stub,
   R2_ACCESS_KEY_ID: VARS.R2_ACCESS_KEY_ID,
   R2_SECRET_ACCESS_KEY: VARS.R2_SECRET_ACCESS_KEY,
@@ -128,6 +129,69 @@ async function objectHead(key) {
 async function objectDelete(key) {
   const signed = signRequest(LOCAL_ENV, {method: 'DELETE', key});
   return fetch(signed.url, {method: 'DELETE', headers: signed.headers});
+}
+
+async function checkRuntimeResponses(launchPolicy) {
+  // ------------------------------------------------- P8-14/P8-15 运行域响应
+  const runtimeFrame = await fetch(`${runtimeBase}/${APP}/1.0.0/`, {
+    headers: {'Sec-Fetch-Dest': 'iframe'}, signal: AbortSignal.timeout(8000),
+  });
+  const runtimeCsp = runtimeFrame.headers.get('content-security-policy') || '';
+  const runtimeDirectives = new Set(runtimeCsp.split(';').map((part) => part.trim()).filter(Boolean));
+  const runtimeAsset = await fetch(`${runtimeBase}/fixture.reader/1.0.0/probe.js`, {
+    headers: {'Sec-Fetch-Dest': 'script'}, signal: AbortSignal.timeout(8000),
+  });
+  const runtimeAssetCsp = runtimeAsset.headers.get('content-security-policy') || '';
+  const runtimeTopMissing = await fetch(`${runtimeBase}/${APP}/1.0.0/`, {
+    redirect: 'manual', signal: AbortSignal.timeout(8000),
+  });
+  const runtimeTopDocument = await fetch(`${runtimeBase}/${APP}/1.0.0/`, {
+    redirect: 'manual', headers: {'Sec-Fetch-Dest': 'document'}, signal: AbortSignal.timeout(8000),
+  });
+  const runtimeCrossApi = await fetch(`${base}/api/v1/runtime/clients`, {
+    headers: {Origin: runtimeBase}, signal: AbortSignal.timeout(8000),
+  });
+  const runtimeRedirect = (response) => response.status === 302
+    && response.headers.get('location') === 'https://web.aitab.de/'
+    && (response.headers.get('cache-control') || '').includes('no-store');
+  const runtimeNoEval = !runtimeCsp.includes("'unsafe-eval'") && !runtimeCsp.includes('wasm-unsafe-eval');
+  const preview = await fetch(`${runtimeBase}/preview/local-policy-fixture/index.html`, {
+    headers: {'Sec-Fetch-Dest': 'iframe'}, redirect: 'manual',
+  });
+  record('P8-preview', '预览页使用相同的运行策略', preview.status === 200
+    && preview.headers.get('content-security-policy') === runtimeCsp, `HTTP ${preview.status}`);
+  record('P8-14', '运行响应头',
+    runtimeFrame.status === 200
+      && runtimeDirectives.has('sandbox allow-scripts')
+      && runtimeDirectives.has("connect-src 'none'")
+      && runtimeDirectives.has("worker-src 'none'")
+      && runtimeDirectives.has(`frame-ancestors ${base}`)
+      && !runtimeCsp.includes(runtimeBase)
+      && runtimeNoEval
+      && (runtimeFrame.headers.get('permissions-policy') || '').includes('camera=()')
+      && (runtimeFrame.headers.get('referrer-policy') || '') === 'no-referrer'
+      && runtimeAsset.status === 200
+      && runtimeAsset.headers.get('access-control-allow-origin') === '*'
+      && runtimeAssetCsp.includes('sandbox allow-scripts')
+      && runtimeFrame.headers.get('set-cookie') === null
+      && runtimeCrossApi.headers.get('access-control-allow-origin') !== '*',
+    `iframe ${runtimeFrame.status}；CSP ${runtimeDirectives.size} 条、无 eval=${runtimeNoEval}、frame-ancestors 仅 ${base}；` +
+    `静态 ACAO=*=${runtimeAsset.headers.get('access-control-allow-origin') === '*'}；API 无 *=${runtimeCrossApi.headers.get('access-control-allow-origin') !== '*'}；无 Set-Cookie=${runtimeFrame.headers.get('set-cookie') === null}`);
+
+  record('P8-15', '只能在 iframe 里打开',
+    runtimeFrame.status === 200
+      && runtimeRedirect(runtimeTopMissing) && runtimeRedirect(runtimeTopDocument)
+      && (runtimeFrame.headers.get('vary') || '').includes('Sec-Fetch-Dest')
+      && launchPolicy?.sandbox === 'allow-scripts'
+      && JSON.stringify(launchPolicy?.frameAncestors) === JSON.stringify([base]),
+    `iframe ${runtimeFrame.status}；无头/document 均 302 固定主站=${runtimeRedirect(runtimeTopMissing) && runtimeRedirect(runtimeTopDocument)}；` +
+    `Vary=${runtimeFrame.headers.get('vary')}；sandbox=${launchPolicy?.sandbox}；祖先=${JSON.stringify(launchPolicy?.frameAncestors)}`);
+}
+
+if (argv.includes('--runtime-only')) {
+  const {framePolicy} = await import('../source/workers/src/runtime/domain.mjs');
+  await checkRuntimeResponses(framePolicy(LOCAL_ENV));
+  process.exit(results.some(r => !r.ok) ? 1 : 0);
 }
 
 const cleanupOwnerIds = [];
@@ -288,10 +352,11 @@ try {
       && previewGrantData?.grant === 'preview'
       && previewGrantData?.entryUrl?.includes(`/preview/${candidate.releaseId}/`)
       && previewGrantData?.permissions?.length === 0
-      && previewGrantData?.framePolicy?.sandbox?.includes('allow-scripts')
-      && !previewGrantData?.framePolicy?.sandbox?.includes('allow-same-origin'),
+      && previewGrantData?.entryUrl?.startsWith(`${runtimeBase}/preview/`)
+      && previewGrantData?.framePolicy?.sandbox === 'allow-scripts'
+      && JSON.stringify(previewGrantData?.framePolicy?.frameAncestors) === JSON.stringify([base]),
     `提交 ${submit.json?.data?.status}；票据 audience=${ticket?.audience}；他人建票 ${strangerTicket.status}、他人兑换 ${strangerConsume.status}；` +
-    `本人兑换 ${previewGrant.status} grant=${previewGrantData?.grant} sandbox 无 allow-same-origin=${!previewGrantData?.framePolicy?.sandbox?.includes('allow-same-origin')}`);
+    `本人兑换 ${previewGrant.status} grant=${previewGrantData?.grant} origin=${previewGrantData?.entryUrl?.split('/preview/')[0]} sandbox=${previewGrantData?.framePolicy?.sandbox}`);
 
   // ---------------------------------------------------------- P8-08 权限分离
   // A preview ticket id presented where a launch ticket is expected must be
@@ -458,10 +523,14 @@ try {
       && mobileResolve.json?.data?.status === 'ready'
       && mobileResolve.json?.data?.display === 'viewport-fullscreen'
       && tabletResolve.json?.data?.status === 'device_unsupported'
-      && consumed.status === 200 && consumed.json?.data?.sessionId,
+      && consumed.status === 200 && consumed.json?.data?.sessionId
+      && consumed.json?.data?.entryUrl === `${runtimeBase}/${APP}/1.0.0/`
+      && consumed.json?.data?.framePolicy?.sandbox === 'allow-scripts',
     `发布 ${published.status}，指针指向 ${active.json?.data?.release?.version}；目录可见=${Boolean(arcadeCard)} kind=${arcadeCard?.kind}；` +
     `电脑 ${desktopResolve.json?.data?.status}；手机 ${mobileResolve.json?.data?.status}/${mobileResolve.json?.data?.display}；` +
-    `平板 ${tabletResolve.json?.data?.status}（未声明）；票据兑换 ${consumed.status}`);
+    `平板 ${tabletResolve.json?.data?.status}（未声明）；票据兑换 ${consumed.status} entry=${consumed.json?.data?.entryUrl}`);
+  await checkRuntimeResponses(consumed.json?.data?.framePolicy);
+
 
   // ----------------------------------------------------------- P8-10 运营管理
   const suspended = await suspendApp(LOCAL_ENV, {

@@ -171,8 +171,13 @@ try {
       && reuse.status === 403 && wrongSecret.status === 403 && wrongOrigin.status === 403
       && wrongOwner.status === 403 && expired.status === 403
       && raceOk === 1
-      && ticket?.runtimeOrigin === runtimeBase,
-    `resolve=${resolveReady.json?.data?.status}；首次兑换 ${consumeOk.status}；重复/错误凭据/错误来源/他人/过期 均 403；并发 2 次成功 ${raceOk}；code=[${codes.join(',')}]`);
+      && ticket?.runtimeOrigin === runtimeBase
+      && ticket?.framePolicy?.sandbox === 'allow-scripts'
+      && JSON.stringify(ticket?.framePolicy?.frameAncestors) === JSON.stringify([base])
+      && consumeOk.json?.data?.framePolicy?.sandbox === 'allow-scripts'
+      && consumeOk.json?.data?.entryUrl === `${runtimeBase}/fixture.reader/1.0.0/`,
+    `resolve=${resolveReady.json?.data?.status}；首次兑换 ${consumeOk.status}；重复/错误凭据/错误来源/他人/过期 均 403；并发 2 次成功 ${raceOk}；` +
+    `sandbox=${ticket?.framePolicy?.sandbox}；entryUrl=${consumeOk.json?.data?.entryUrl}；code=[${codes.join(',')}]`);
 
   const session = consumeOk.json?.data;
 
@@ -243,22 +248,55 @@ try {
     `正常 ${bridgeOk.status} 且凭据轮换=${nextNonce !== session?.bridgeNonce}；旧凭据 ${nonceReuse.json?.error?.code}；伪造来源 ${badOrigin.json?.error?.code}；越界能力 ${badPermission.json?.error?.code}；他人会话 ${foreignSession.json?.error?.code}`);
 
   // ---------------------------------------------------- P4-11 local isolation
+  // The second port is the runtime origin. A frame request carries
+  // `Sec-Fetch-Dest: iframe`; direct navigation does not.
   const crossOrigin = await api('/api/v1/auth/session', {cookie: owner.cookie, origin: runtimeBase});
   const sameOrigin = await api('/api/v1/auth/session', {cookie: owner.cookie, origin: base});
-  const frame = await fetch(`${runtimeBase}/fixture.reader`, {signal: AbortSignal.timeout(8000)});
+  const frame = await fetch(`${runtimeBase}/fixture.reader/1.0.0/`, {
+    headers: {'Sec-Fetch-Dest': 'iframe'}, signal: AbortSignal.timeout(8000),
+  });
   const csp = frame.headers.get('content-security-policy') || '';
+  const directives = new Set(csp.split(';').map((part) => part.trim()).filter(Boolean));
+  const topMissing = await fetch(`${runtimeBase}/fixture.reader/1.0.0/`, {
+    redirect: 'manual', signal: AbortSignal.timeout(8000),
+  });
+  const topDocument = await fetch(`${runtimeBase}/fixture.reader/1.0.0/`, {
+    redirect: 'manual', headers: {'Sec-Fetch-Dest': 'document'}, signal: AbortSignal.timeout(8000),
+  });
+  const asset = await fetch(`${runtimeBase}/fixture.reader/1.0.0/probe.js`, {
+    headers: {'Sec-Fetch-Dest': 'script'}, signal: AbortSignal.timeout(8000),
+  });
+  const assetCsp = asset.headers.get('content-security-policy') || '';
   const frameCookie = frame.headers.get('set-cookie');
   const sessionCookie = owner.rawCookie;
+  const noEval = !csp.includes("'unsafe-eval'") && !csp.includes('wasm-unsafe-eval');
+  const isRedirect = (response) => response.status === 302
+    && response.headers.get('location') === 'https://web.aitab.de/'
+    && (response.headers.get('cache-control') || '').includes('no-store');
 
   record('P4-11', '本地隔离',
     crossOrigin.headers.get('access-control-allow-origin') === null
       && sameOrigin.headers.get('access-control-allow-origin') === base
-      && csp.includes(`frame-ancestors ${base}`)
+      && frame.status === 200
+      && directives.has('sandbox allow-scripts')
+      && directives.has("connect-src 'none'")
+      && directives.has("worker-src 'none'")
+      && directives.has(`frame-ancestors ${base}`)
       && !csp.includes(runtimeBase)
+      && noEval
+      && (frame.headers.get('vary') || '').includes('Sec-Fetch-Dest')
+      && (frame.headers.get('permissions-policy') || '').includes('camera=()')
+      && isRedirect(topMissing) && isRedirect(topDocument)
+      && asset.status === 200
+      && asset.headers.get('access-control-allow-origin') === '*'
+      && assetCsp.includes('sandbox allow-scripts')
       && frameCookie === null
       && !/;\s*domain=/i.test(sessionCookie)
       && /samesite=lax/i.test(sessionCookie),
-    `跨源响应无 CORS=${crossOrigin.headers.get('access-control-allow-origin') === null}；同源回显=${sameOrigin.headers.get('access-control-allow-origin')}；运行域 CSP="${csp}"；运行域无 Cookie=${frameCookie === null}；会话 Cookie host-only=${!/;\s*domain=/i.test(sessionCookie)}`);
+    `跨源 API 无 CORS=${crossOrigin.headers.get('access-control-allow-origin') === null}；` +
+    `iframe 200 且 CSP ${directives.size} 条、无 eval=${noEval}、只允许 ${base} 嵌入；` +
+    `顶层无头/document 均 302 固定主站=${isRedirect(topMissing) && isRedirect(topDocument)}；` +
+    `静态 SDK ACAO=*=${asset.headers.get('access-control-allow-origin') === '*'}；运行域无 Cookie=${frameCookie === null}`);
 
   // --------------------------------------------------------------- teardown
   const ended = await api(`/api/v1/runtime/sessions/${session?.sessionId}/end`, {

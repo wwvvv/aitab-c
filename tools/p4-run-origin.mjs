@@ -1,57 +1,48 @@
-// Runtime origin stand-in for P4 isolation checks.
-//
-// Serves the app frame from a second port so the browser-side boundary can be
-// exercised while the real runtime domain waits on G07. The policy headers are
-// the point: a frame may only be embedded by the host origin, and the page has
-// no session cookie of its own.
-//
-// Usage: node tools/p4-run-origin.mjs [--port 18288] [--host http://127.0.0.1:18287]
+// Local HTTP harness for the runtime response path; never serves the host app.
 import {createServer} from 'node:http';
+import {runtimeResponse} from '../source/workers/src/runtime/response.mjs';
+import {framePolicy} from '../source/workers/src/runtime/domain.mjs';
 
-const argv = process.argv.slice(2);
-const arg = (name, fallback) => {
-  const i = argv.indexOf(`--${name}`);
-  return i === -1 ? fallback : argv[i + 1];
-};
+const args = process.argv.slice(2);
+const arg = (key, fallback) => args.includes(key) ? args[args.indexOf(key) + 1] : fallback;
+const port = Number(arg('--port', 18288));
+const host = arg('--host', 'http://127.0.0.1:18287');
+const origin = arg('--runtime-domain', `http://127.0.0.1:${port}`);
+const env = {APP_ORIGIN: host, APP_RUNTIME_DOMAIN: origin};
+const marker = 's2_host_marker';
+const scriptPath = '/fixture.reader/1.0.0/probe.js';
+const page = '<!doctype html><title>Runtime fixture</title><script defer src="'+scriptPath+'"></script>';
+const documentPaths = new Set(['/fixture.reader/1.0.0/', '/fixture.arcade/1.0.0/', '/preview/local-policy-fixture/index.html']);
+const sandbox = framePolicy(env).sandbox;
+const probe = `let cookieReadable = false, storageBlocked = false;
+try { cookieReadable = document.cookie.length > 0; } catch { /* opaque origin */ }
+try { void localStorage.length; } catch (e) { storageBlocked = e.name === 'SecurityError'; }
+parent.postMessage({cookieReadable, storageBlocked}, ${JSON.stringify(host)});`;
 
-const port = Number(arg('port', '18288'));
-const hostOrigin = arg('host', 'http://127.0.0.1:18287');
+createServer(async (req, res) => {
+  try {
+    const request = new Request(new URL(req.url, origin), {headers: req.headers, method: req.method});
+    const response = await runtimeResponse(request, env, async pathname => {
+      if (documentPaths.has(pathname)) return {type: 'text/html; charset=utf-8', body: page};
+      if (pathname === scriptPath) return {type: 'text/javascript; charset=utf-8', body: probe};
+      return null;
+    });
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    res.end(Buffer.from(await response.arrayBuffer()));
+  } catch { res.writeHead(500, {'Cache-Control':'no-store'}); res.end(); }
+}).listen(port, '127.0.0.1', () => console.log(`Runtime listening on ${origin}`));
 
-const page = (appId) => `<!doctype html>
-<html lang="zh-CN">
-<head><meta charset="utf-8"><title>${appId}</title></head>
-<body><div id="root" data-app="${appId}"></div>
-<script>
-const appId = document.getElementById('root').dataset.app;
-// The frame announces itself once and waits for the host to hand it a nonce.
-window.parent.postMessage({type: 'aitab.frame.ready', appId}, ${JSON.stringify(hostOrigin)});
-</script>
-</body></html>`;
-
-const server = createServer((req, res) => {
-  const url = new URL(req.url, `http://127.0.0.1:${port}`);
-
-  if (url.pathname === '/healthz') {
-    res.writeHead(200, {'Content-Type': 'application/json'});
-    res.end('{"ok":true,"origin":"runtime"}');
-    return;
-  }
-
-  // Any other path is an app frame. The id is the first segment.
-  const appId = decodeURIComponent(url.pathname.split('/').filter(Boolean)[0] || 'unknown');
-  res.writeHead(200, {
-    'Content-Type': 'text/html; charset=utf-8',
-    // Only the host may embed this frame. Not the runtime origin itself, and not
-    // any other site, so a cloned page cannot wrap a real app.
-    'Content-Security-Policy': `frame-ancestors ${hostOrigin}`,
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
-    // No Set-Cookie: the runtime origin never receives the platform session.
-    'Cache-Control': 'no-store',
-  });
-  res.end(page(appId));
-});
-
-server.listen(port, '127.0.0.1', () => {
-  console.log(JSON.stringify({listening: `http://127.0.0.1:${port}`, frameAncestors: hostOrigin}));
-});
+// Optional disposable parent on its own loopback address. The probe passes
+// only when the browser executes the sandboxed script and sends a real message.
+if (args.includes('--probe-host')) {
+  const parent = new URL(host);
+  if (parent.hostname !== '127.0.0.1' || new URL(origin).hostname === parent.hostname) throw Error('Use distinct loopback hosts for the cookie probe');
+  createServer((_req, res) => {
+    res.writeHead(200, {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Set-Cookie':marker+'=1; Path=/s2-probe; SameSite=Lax'});
+    res.end(`<!doctype html><title>Host isolation check</title><output>waiting</output>
+<script>addEventListener('message',e=>{if(e.source!==document.querySelector('iframe').contentWindow||e.origin!=='null')return;
+const ok=document.cookie.split('; ').includes('${marker}=1') && e.data.cookieReadable===false && e.data.storageBlocked===true;
+document.querySelector('output').textContent=ok?'PASS: host cookie inaccessible; localStorage blocked':'FAIL';});</script>
+<iframe sandbox="${sandbox}" src="${origin}/fixture.reader/1.0.0/"></iframe>`);
+  }).listen(Number(parent.port),parent.hostname);
+}

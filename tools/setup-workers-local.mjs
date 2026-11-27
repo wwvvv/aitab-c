@@ -22,7 +22,11 @@ if(values['p1-isolated']&&(origin.hostname!=='127.0.0.1'||existing&&config.vars.
 const port=Number(origin.port||80),relativePath=target=>path.relative(directory,path.join(rootPath,target)).replaceAll('\\','/');
 if(!existing){
  config.main=relativePath('source/workers/src/index.mjs');config.assets.directory=relativePath('artifacts/workers/public');config.d1_databases[0].migrations_dir=relativePath('source/workers/migrations');
- config.vars.APP_ORIGIN=origin.origin;config.dev={...config.dev,port};
+ config.vars.APP_ORIGIN=origin.origin;
+ // The runtime origin is a separate port, never the platform origin. The two-port
+ // check fails closed when this key is absent or equal to APP_ORIGIN.
+ config.vars.APP_RUNTIME_DOMAIN=`http://127.0.0.1:${port+1}`;
+ config.dev={...config.dev,port};
  if(values['p1-isolated'])config.vars.P1_ISOLATED='1';
  // Local desktop tests must start without remote credentials or cloud usage.
  delete config.ai;
