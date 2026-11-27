@@ -77,7 +77,7 @@ export const nativeApps=Object.freeze([Object.freeze({
  card:'app-center-card.mjs',
  dialog:'app-center-dialog.mjs',
  content:'app-center-content.mjs',
- modules:Object.freeze(['app-center-card.mjs','app-center-dialog.mjs','app-center-content.mjs','app-center-host.mjs','app-center-service.mjs','app-center-theme.mjs','app-center-catalog-store.mjs']),
+ modules:Object.freeze(['app-center-card.mjs','app-center-dialog.mjs','app-center-content.mjs','app-center-host.mjs','app-center-service.mjs','app-center-theme.mjs','app-center-catalog-store.mjs','app-center-public-store.mjs']),
  shared:Object.freeze(['app-center-catalog.mjs','app-center-contract.mjs','app-center-listing.mjs','external-iframe-components.mjs','app-center-games-cutover.mjs','app-cover-art.mjs','app-icons.mjs']),
  pages:Object.freeze([]),
 }),Object.freeze({

@@ -1,4 +1,6 @@
 // Browser client for the existing DDLI service; no vendor token or disk storage.
+import {createApiClient} from './api-client.mjs';
+
 const componentMethods = new Map([
   ...['status','subscriptions','orders','pdf/getCovertStatus'].map(p=>['/'+p,'GET']),
   ...['uploadFile','downloadFile','records/getPage',...['pdfConversion','pdfConversionImage','imageToPdfConversion','wordConversion','excelConversion','pptConversion','mergeMorePdf','splitPdf','pdfEncrypt','pdfDecrypt','ocrImage'].map(p=>'pdf/'+p)].map(p=>['/'+p,'POST']),
@@ -6,6 +8,7 @@ const componentMethods = new Map([
 ]);
 export function createSessionClient({fetchImpl = globalThis.fetch, onInvalidated = () => {}} = {}) {
   let session = null, generation = 0, resetting = false, historyBusy = false, historyUncertain = false, dataRequests = 0;
+  const api = createApiClient({fetchImpl});
   const revisions = new Map();
   function invalidate() { historyUncertain = false; session = null; revisions.clear(); generation++; onInvalidated(); }
   async function request(path, method = 'GET', body, csrf = true) {
@@ -19,10 +22,12 @@ export function createSessionClient({fetchImpl = globalThis.fetch, onInvalidated
     const dataRequest=/^\/dtab\/(desktop(?:\/reset)?|apps|notes\/(sync|push)|sync)$/.test(path.split('?')[0]);
     if(dataRequest)dataRequests++;
     try {
-    const response = await fetchImpl(path, {method, headers, credentials:'same-origin', cache:'no-store', redirect:'error', ...(body === undefined ? {} : {body:JSON.stringify(body)})});
-    if (requestGeneration !== generation) throw Error('Session changed during request');
-    const payload = await response.json();
-    if (requestGeneration !== generation) throw Error('Session changed during response');
+    const {response, payload} = await api.request(path, {
+      method, headers,
+      ...(body === undefined ? {} : {body:JSON.stringify(body)}),
+      afterFetch() { if (requestGeneration !== generation) throw Error('Session changed during request'); },
+      afterParse() { if (requestGeneration !== generation) throw Error('Session changed during response'); },
+    });
     if (!response.ok || payload.code !== 200) {
       if (response.status === 401) invalidate();
       throw Object.assign(Error(payload.msg || '请求失败'), {status:response.status, data:payload.data});
@@ -211,13 +216,12 @@ export function createSessionClient({fetchImpl = globalThis.fetch, onInvalidated
       if(method!=='GET')headers['X-Dtab-CSRF']=session.csrfToken;
       const multipart=body instanceof FormData;
       if(body!==undefined&&!multipart)headers['Content-Type']='application/json';
-      const response=await fetchImpl('/dtab/components'+path+(query.size?'?'+query:''),{
-        method,headers,credentials:'same-origin',cache:'no-store',redirect:'error',
+      const {response,payload}=await api.request('/dtab/components'+path+(query.size?'?'+query:''),{
+        method,headers,
         ...(body===undefined?{}:{body:multipart?body:JSON.stringify(body)}),
+        afterFetch(){if(epoch!==generation)throw Error('Session changed during component request');},
+        afterParse(){if(epoch!==generation)throw Error('Session changed during component response');},
       });
-      if(epoch!==generation)throw Error('Session changed during component request');
-      const payload=await response.json();
-      if(epoch!==generation)throw Error('Session changed during component response');
       if(!response.ok||payload.code!==200) {
         if(response.status===401)invalidate();
         throw Object.assign(Error(payload.msg||'工具请求失败'),{status:response.status,data:payload.data});

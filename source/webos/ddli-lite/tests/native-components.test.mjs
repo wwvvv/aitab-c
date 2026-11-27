@@ -37,7 +37,11 @@ test('actual 2.3.31 assets expose component, published-template and reset APIs o
     }
   }
   const load=bytes=>import('data:text/javascript;base64,'+bytes.toString('base64'))
-  const {createSessionClient}=await load(assets.get('/ddli.cn/session-client.mjs'))
+  // A data: module cannot resolve the session client's relative transport import;
+  // point that specifier at the delivered api-client module instead.
+  const apiClientUrl='data:text/javascript;base64,'+assets.get('/ddli.cn/api-client.mjs').toString('base64')
+  const sessionClient=assets.get('/ddli.cn/session-client.mjs').toString().replace("'./api-client.mjs'",JSON.stringify(apiClientUrl))
+  const {createSessionClient}=await load(Buffer.from(sessionClient))
   const client=createSessionClient({fetchImpl:()=>assert.fail('construction must not request network')})
   for(const name of ['component','read','write','resetDesktop'])assert.equal(typeof client[name],'function')
   const bridge=createNativeBridge({client})

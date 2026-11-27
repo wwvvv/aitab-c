@@ -22,6 +22,7 @@ const tests=[
  'login-choice-bridge.test.mjs',
  'login-choice-identity.test.mjs',
  'native-bridge.test.mjs',
+ 'api-client.test.mjs',
  'session-client.test.mjs',
  'app-center-login.test.mjs',
  'notes-v2-browser.test.mjs',

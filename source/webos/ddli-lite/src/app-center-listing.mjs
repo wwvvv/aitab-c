@@ -80,7 +80,33 @@ export const itemCoverGradient = (owner, icon) => {
   requestCoverColor(owner, icon);
   return coverGradient(owner.coverColors[icon]);
 };
-export const visibleCover = (item, failedImages) => coverFor(item.row, item.icon, failedImages);
+export const visibleCover = (item, failedImages) => item.source === 'public'
+  ? (typeof item.cover === 'string' && item.cover && !failedImages?.[item.cover] ? item.cover : '')
+  : coverFor(item.row, item.icon, failedImages);
+// Platform catalogue rows are already the presentation model: no launch URL,
+// legacy key or synthesised install target is added here.
+export function publicItem(app, position = 0) {
+  const tags = Array.isArray(app?.tags) ? app.tags.filter(tag => typeof tag === 'string' && tag) : [];
+  const count = Math.max(0, Number(app?.ratingCount) || 0);
+  const average = Number(app?.ratingAverage);
+  return {
+    key: app.appId, source: 'public', kind: app.kind, name: app.name,
+    description: typeof app.description === 'string' ? app.description : '',
+    summary: typeof app.summary === 'string' ? app.summary : '',
+    tags, devices: Array.isArray(app.devices) ? app.devices : [],
+    visibility: app.visibility, status: app.status,
+    icon: typeof app.iconUrl === 'string' ? app.iconUrl : '',
+    cover: typeof app.coverUrl === 'string' ? app.coverUrl : '',
+    media: [], featured: false, app, row: null,
+    rating: {count, average: Number.isFinite(average) ? average : 0},
+    recency: -position
+  };
+}
+export function buildPublicAppCenterItems(data) {
+  const rows = Array.isArray(data?.items) ? data.items : [];
+  return rows.filter(app => app && typeof app.appId === 'string' && app.appId && typeof app.name === 'string' && app.name)
+    .map((app, position) => publicItem(app, position));
+}
 const detailMedia = row => [row?.media, row?.screenshots, row?.preview].flatMap(value => Array.isArray(value) ? value : typeof value === 'string' ? [value] : []).filter(value => typeof value === 'string' && value.trim() && !/\/(?:ddli\.cn|__ddli)\/app-(?:covers|icons)\//i.test(value));
 
 
