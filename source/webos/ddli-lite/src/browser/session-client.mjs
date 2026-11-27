@@ -74,8 +74,19 @@ export function createSessionClient({fetchImpl = globalThis.fetch, onInvalidated
       }
       invalidate();
     },
-    // Not migrated in S4-b. Each method is a hard stop, never a local-only success.
-    async sync() { throw featureUnavailable(); },
+    // Desktop layout synchronization is migrated independently of personal data.
+    async sync(mode, input) {
+      if(mode!=='pull'&&mode!=='push')throw featureUnavailable();
+      if (!session?.csrfToken) throw Object.assign(Error('请先登录'), {status: 401});
+      const method=mode==='push'?'POST':'GET',path=mode==='push'?'/api/v1/sync/push':'/api/v1/sync/pull';
+      const headers={Accept:'application/json'};
+      if(mode==='push'){headers['Content-Type']='application/json';headers['X-CSRF-Token']=session.csrfToken;}
+      const response=await fetchImpl(path,{method,credentials:'same-origin',redirect:'error',cache:'no-store',headers,...(mode==='push'?{body:JSON.stringify(input)}:{})});
+      let body;try{body=await response.json();}catch{throw Error('同步响应无效');}
+      if(!response.ok)throw Object.assign(Error(body?.error?.message||'桌面同步失败'),{status:response.status,code:body?.error?.code});
+      return body.data;
+    },
+    async desktop() { throw featureUnavailable(); },
     async read() { throw featureUnavailable(); },
     async write() { throw featureUnavailable(); },
     async resetDesktop() { throw featureUnavailable(); },

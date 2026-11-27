@@ -198,6 +198,7 @@ export async function buildItab2331Assets({ directory, inventory }) {
   }
   assets.set('/ddli.cn/api-client.mjs', await readFile(new URL('./browser/api-client.mjs', import.meta.url)));
   for (const name of ['session-client.mjs','identity-api.mjs','native-bridge.mjs','cloud-sync.mjs','sync-local.mjs','web-compat.js','personal-cache.mjs','startup.mjs','registration.mjs','identity-guard.mjs','save-scheduler.mjs','desktop-reset.mjs','history-controller.mjs','history-ui.mjs','account-profile.mjs','login-selection.mjs','app-login-gate.mjs','app-login-logic.mjs']) assets.set('/ddli.cn/' + name, await readFile(new URL('./browser/' + name, import.meta.url)));
+  assets.set('/ddli.cn/layout-sync.mjs',await readFile(new URL('./browser/layout-sync.mjs',import.meta.url)));
   assets.set('/ddli.cn/product-feedback.mjs',await readFile(new URL('./browser/product-feedback.mjs',import.meta.url)));
   assets.set('/ddli.cn/feedback-icon.svg',await readFile(new URL('./browser/feedback-icon.svg',import.meta.url)));
   assets.set('/ddli.cn/product-version.mjs',await readFile(new URL('./product-version.mjs',import.meta.url)));

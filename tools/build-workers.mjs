@@ -111,7 +111,9 @@ const localize=text=>{
 const quote=v=>v===null?'NULL':typeof v==='boolean'?String(+v):typeof v==='number'?String(v):"'"+String(typeof v==='object'?JSON.stringify(v):v).replaceAll("'","''")+"'";
 const insert=(table,rows)=>rows.map(row=>'INSERT OR IGNORE INTO '+table+'('+Object.keys(row).join(',')+') VALUES('+Object.values(row).map(quote).join(',')+');');
 const seed=[...insert('public_widgets',rows.widgets),...insert('app_center_apps',rows.apps),...insert('public_websites',rows.websites||[]),...insert('public_wallpapers',rows.wallpapers||[]),"UPDATE site_settings SET default_desktop="+quote(initialDesktop)+' WHERE singleton=1 AND default_desktop IS NULL;'];
-await writeFile(path.join(stage,'default-desktop.json'),localize(JSON.stringify(initialDesktop)));
+const bundledDesktop=localize(JSON.stringify(initialDesktop));
+await writeFile(path.join(stage,'default-desktop.json'),bundledDesktop);
+await writeFile(path.join(stage,'public/ddli.cn/default-layout.json'),bundledDesktop);
 // Native widget previews and desktop placement share this build-time trusted list.
 const nativeCatalog={widgets:rows.widgets.map(({id,original,categories,recommended})=>({...original,_id:id,categorys:categories,recommended}))};
 await writeFile(path.join(stage,'public/ddli.cn/app-center-native-catalog.json'),localize(JSON.stringify(nativeCatalog)));

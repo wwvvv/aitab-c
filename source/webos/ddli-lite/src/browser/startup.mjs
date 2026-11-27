@@ -1,4 +1,5 @@
 import {identityGuard,watchIdentity} from './identity-guard.mjs';
+import {startLayout} from './layout-sync.mjs';
 import {waitForLoginTransition} from './login-selection.mjs';
 // Run before any native store initializes: never display a former account's cache.
 export const ownerKey='ddli2331-cache-owner';
@@ -45,6 +46,13 @@ export async function prepare(){
  const user=await prepareNativeSession({clearCache:()=>clearPersonalCache({storage:localStorage,database,notesTable})});
  identityGuard.bind(user);watchIdentity();
  if(!user)await seedGuestTemplate({storage:localStorage});
+ else if(!await startLayout(user.userId)){
+  const response=await fetch('/ddli.cn/default-layout.json',{credentials:'omit',redirect:'error'});
+  if(!response.ok)throw Error('默认桌面加载失败');
+  const layout=await response.json();
+  if(localStorage.getItem(ownerKey)!==user.userId)throw Error('账号已切换，请刷新页面');
+  for(const key of ['baseConfig','navConfig','unionConfig'])localStorage.setItem(key,JSON.stringify(layout[key]??[]));
+ }
  const [{retireMiniGamesNav},{removeRetiredNav,removedComponents},{ensureDesktopEntries}]=await Promise.all([
   import('/ddli.cn/app-center-games-cutover.mjs'),import('/ddli.cn/retired-components.mjs'),import('/ddli.cn/desktop-entries.mjs')]);
  migrateStoredComponents(localStorage,{retireMiniGamesNav,removeRetiredNav,removedComponents,ensureDesktopEntries});
