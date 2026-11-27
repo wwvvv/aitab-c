@@ -112,9 +112,9 @@ const quote=v=>v===null?'NULL':typeof v==='boolean'?String(+v):typeof v==='numbe
 const insert=(table,rows)=>rows.map(row=>'INSERT OR IGNORE INTO '+table+'('+Object.keys(row).join(',')+') VALUES('+Object.values(row).map(quote).join(',')+');');
 const seed=[...insert('public_widgets',rows.widgets),...insert('app_center_apps',rows.apps),...insert('public_websites',rows.websites||[]),...insert('public_wallpapers',rows.wallpapers||[]),"UPDATE site_settings SET default_desktop="+quote(initialDesktop)+' WHERE singleton=1 AND default_desktop IS NULL;'];
 await writeFile(path.join(stage,'default-desktop.json'),localize(JSON.stringify(initialDesktop)));
-// This public snapshot contains bundled defaults only, never a site's or user's desktop.
-await mkdir(path.join(stage,'public/ddli.cn'),{recursive:true});
-await writeFile(path.join(stage,'public/ddli.cn/bundled-default-desktop.json'),localize(JSON.stringify({code:200,data:initialDesktop})));
+// Native widget previews and desktop placement share this build-time trusted list.
+const nativeCatalog={widgets:rows.widgets.map(({id,original,categories,recommended})=>({...original,_id:id,categorys:categories,recommended}))};
+await writeFile(path.join(stage,'public/ddli.cn/app-center-native-catalog.json'),localize(JSON.stringify(nativeCatalog)));
 await writeFile(path.join(stage,'public/ddli.cn/app-icons.mjs'),await readFile(path.join(root,'source/webos/ddli-lite/src/app-icons.mjs')));
 // The worker maps outgoing JSON with this table; it has no file system of its own.
 await writeFile(path.join(stage,'icon-map.json'),icons.manifestBytes.toString('utf8'));

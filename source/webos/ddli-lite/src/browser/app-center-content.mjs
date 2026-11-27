@@ -4,10 +4,10 @@ import {W as h} from '/chunks/vendor-vue-Nq1w0RH7.js';
 import {appCenterCatalogState,loadAppCenterCatalog} from '/ddli.cn/app-center-catalog-store.mjs';
 import {appCenterPublicState,loadAppCenterPublicCatalog} from '/ddli.cn/app-center-public-store.mjs';
 import {collectAppCenterIds,collectAppCenterComponents} from '/ddli.cn/app-center-contract.mjs';
-import {useNavConfig,addAppCenterApp,addAppCenterWidget,openAppCenterWidget} from '/ddli.cn/app-center-host.mjs';
+import {useNavConfig,addAppCenterWidget,openAppCenterWidget} from '/ddli.cn/app-center-host.mjs';
 import {AppCenterAppIcon} from '/ddli.cn/app-center-app-card.mjs';
 import {buildAppCenterItems,buildPublicAppCenterItems,sortAppCenterItems,itemStats,isItemInstalled,itemCoverGradient,visibleCover} from '/ddli.cn/app-center-listing.mjs';
-import {loadAppCenterStats,rateAppCenterApp,removeAppCenterRating,ensureWidgetPreviewStyles} from '/ddli.cn/app-center-service.mjs';
+import {loadLibrary,getDetail,acquireApp,favoriteApp,rateApp,unrateApp,ensureWidgetPreviewStyles} from '/ddli.cn/app-center-service.mjs';
 import {w as WidgetIconItem} from '/chunks/widget-icon-item-B0VcAN_r.js';
 import {appCenterThemeCss} from '/ddli.cn/app-center-theme.mjs';
 import {i as nativeDialogHost} from '/chunks/index-DVIbFOB3.js';
@@ -21,6 +21,7 @@ const matchesCategory=(app,id)=>tags(app).some(tag=>tag.includes(id));
 const ratingLabel=stats=>stats.count?'★ '+stats.average.toFixed(1)+' / 5':'暂无评分';
 const summaryText=app=>app.summary||app.description.replace(/\*\*|##|\*|`/g,'').split('\n')[0]||tags(app).map(tagLabel).join(' · ');
 const kindLabel=app=>app.source==='public'?(app.kind==='game'?'游戏':'应用'):(app.kind==='native'?'原生组件':'网页应用');
+const emptyStats=()=>({user:null,authenticated:false,library:[],mine:{},items:{}});
 const iconPaths={
  sparkles:['m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z','M5 3v4M3 5h4M19 16v5M16.5 18.5h5'],
  game:['M6 12h4M8 10v4','M15 13h.01M18 11h.01','M6 7h12c2 0 3 2 3 4l1 7c0 2-2 3-3 1l-3-3H8l-3 3c-1 2-3 1-3-1l1-7c0-2 1-4 3-4Z'],
@@ -269,7 +270,7 @@ export default {
  props:{initialSection:String,row:Object},
  inject:{parentNativeDialog:{from:'dialogApp',default:null}},
  setup(){return {navConfig:useNavConfig()};},
- data(){return {category:this.initialSection==='mine'||this.row?.config?.section==='mine'?'mine':'all',mineTab:'installed',query:'',selectedId:null,headerHeight:0,failedImages:{},coverColors:{},showSuggestions:false,stats:{items:{},mine:{},acquired:{},authenticated:false},statsLoading:true,statsError:'',previewRow:null,previewSize:'2x2',ratingBusy:false,ratingNote:'',activeMedia:null,loginBusy:false,loginError:'',publicPage:1,publicTotal:0,publicPageSize:24};},
+ data(){return {category:this.initialSection==='mine'||this.row?.config?.section==='mine'?'mine':'all',mineTab:'installed',query:'',selectedId:null,detailData:null,detailLoading:false,detailError:'',headerHeight:0,failedImages:{},coverColors:{},showSuggestions:false,stats:{items:{},mine:{},acquired:{},authenticated:false,user:null},statsLoading:true,statsError:'',previewRow:null,previewSize:'2x2',ratingBusy:false,ratingNote:'',activeMedia:null,loginBusy:false,loginError:'',publicPage:1,publicTotal:0,publicPageSize:24};},
  watch:{initialSection(value){this.openSection(value);},row(value){this.openSection(value?.config?.section);}},
  computed:{
   publicItems(){return buildPublicAppCenterItems(appCenterPublicState);},
@@ -281,7 +282,7 @@ export default {
   filtered(){
    const q=this.query.trim().toLowerCase();
    if(this.category==='mine'){
-    const source=this.items.filter(app=>this.mineTab==='reviews'?Boolean(this.stats.mine[app.key]):this.isInstalled(app));
+    const source=buildPublicAppCenterItems({items:(this.stats.library||[]).filter(row=>this.mineTab==='reviews'?row.myRating!=null:this.mineTab==='favorites'?row.favorited:true)});
     const apps=q?source.filter(app=>[app.name,app.description,...tags(app),...tags(app).map(tagLabel)].join(' ').toLowerCase().includes(q)):source;
     return sortAppCenterItems(apps,'latest',this.stats);
    }
@@ -295,74 +296,63 @@ export default {
    return sortAppCenterItems(this.publicItems,'latest',this.stats);
   },
   ranking(){return sortAppCenterItems(this.filtered.filter(app=>app.source!=='public'&&itemStats(this.stats,app.key).adds>0),'hot',this.stats).slice(0,9);},
-  recoverable(){
-   const byKey=new Map(this.items.map(app=>[app.key,app]));
-   return Object.entries(this.stats.acquired||{}).map(([key,name])=>byKey.get(key)||{key,name,unavailable:true}).filter(app=>app.unavailable||!this.isInstalled(app));
-  },
-  selected(){return this.publicItems.find(app=>app.key===this.selectedId)||this.items.find(app=>app.key===this.selectedId)||null;},
+  selected(){return this.detailData?.key===this.selectedId?this.detailData:this.publicItems.find(app=>app.key===this.selectedId)||this.items.find(app=>app.key===this.selectedId)||this.filtered.find(app=>app.key===this.selectedId)||null;},
   suggestions(){const q=this.query.trim().toLowerCase();return q?this.filtered.filter(app=>app.name.toLowerCase().includes(q)).slice(0,6):[];}
  },
  mounted(){
   ensureWidgetPreviewStyles();
-  if(this.category==='mine'||this.category==='native')this.refreshCatalog();
+  if(this.category==='native')this.refreshCatalog();
   this.refreshPublicCatalog();
   this.refreshStats();
-  this.statsListener=event=>{
-   const {key,adds,acquired}=event.detail;
-   this.stats.items={...this.stats.items,[key]:{...this.stats.items[key],adds:Math.max(adds,itemStats(this.stats,key).adds)}};
-   if(this.statsLoading||acquired&&!this.stats.authenticated)this.refreshStats();
-   else if(acquired)this.stats.acquired={...this.stats.acquired,[key]:acquired.name};
-  };
   this.focusListener=()=>this.refreshStats();
-  window.addEventListener('ddli-app-center-stats',this.statsListener);
   window.addEventListener('focus',this.focusListener);
   this.$nextTick(()=>{if(this.centerUnmounted)return;const header=this.$el.closest?.('.d-dialog')?.querySelector('.d-dialog-header');if(header){const measure=()=>{this.headerHeight=header.offsetHeight;};this.headerObserver=new ResizeObserver(measure);this.headerObserver.observe(header);measure();}});
  },
- beforeUnmount(){this.centerUnmounted=true;clearTimeout(this.searchDebounce);setAppCenterLoginKey(null);this.headerObserver?.disconnect();window.removeEventListener('ddli-app-center-stats',this.statsListener);window.removeEventListener('focus',this.focusListener);},
+ beforeUnmount(){this.centerUnmounted=true;clearTimeout(this.searchDebounce);setAppCenterLoginKey(null);this.headerObserver?.disconnect();window.removeEventListener('focus',this.focusListener);},
  methods:{
-  navigate(category,tab='installed'){this.category=category;this.mineTab=tab;this.selectedId=null;this.query='';this.showSuggestions=false;this.ratingNote='';this.loginError='';if(category==='mine'||category==='native')return this.refreshCatalog();return this.refreshPublicCatalog({page:1});},
+  navigate(category,tab='installed'){this.category=category;this.mineTab=tab;this.selectedId=null;this.detailData=null;this.query='';this.showSuggestions=false;this.ratingNote='';this.loginError='';if(category==='mine')return this.refreshStats();if(category==='native')return this.refreshCatalog();return this.refreshPublicCatalog();},
   openSection(value){if(value==='mine')this.navigate('mine');},
   async refreshCatalog(){
-   try{
-    await loadAppCenterCatalog({refresh:true});
-    if(this.centerUnmounted)return;
-    if(this.category!=='mine'&&this.category!=='native'&&!this.availableCategories.some(([id])=>id===this.category))this.category='all';
-    const key=appCenterLoginKey();
-    if(key){setAppCenterLoginKey(null);if(key==='mine'||key==='account')this.navigate('mine',key==='mine'?'reviews':'installed');else{const app=this.items.find(item=>item.key===key);if(app)this.select(app);}}
-   }catch{}
+   try{await loadAppCenterCatalog();}catch{/* The catalog store exposes the retry state. */}
   },
   async refreshPublicCatalog({append=false,page=1}={}){
-   const tag=this.category==='all'||this.category==='mine'||this.category==='native'?'':this.category;
-   try{
-    const data=await loadAppCenterPublicCatalog({page,pageSize:this.publicPageSize,query:this.query.trim(),tag,append});
+   const tag=this.browseMode()&&this.category!=='all'?this.category:'';
+   try{const data=await loadAppCenterPublicCatalog({page,pageSize:this.publicPageSize,query:this.query.trim(),tag,append});
     if(this.centerUnmounted)return;
     this.publicPage=data.page;this.publicTotal=data.total;
-    if(this.category!=='mine'&&this.category!=='native'&&!this.availableCategories.some(([id])=>id===this.category))this.category='all';
-   }catch{}
-  },
-  onSearchInput(value){
-   this.query=value;this.selectedId=null;this.showSuggestions=true;
-   clearTimeout(this.searchDebounce);
-   if(this.browseMode())this.searchDebounce=setTimeout(()=>{if(!this.centerUnmounted)this.refreshPublicCatalog({page:1});},250);
-  },
-  async clearSearch(){
-   this.query='';this.showSuggestions=false;
-   clearTimeout(this.searchDebounce);
-   if(this.browseMode())await this.refreshPublicCatalog({page:1});
+    if(this.browseMode()&&!this.availableCategories.some(([id])=>id===this.category))this.category='all';
+   }catch{/* The public store exposes the retry state. */}
   },
   browseMode(){return this.category!=='mine'&&this.category!=='native';},
+  onSearchInput(value){this.query=value;this.selectedId=null;this.showSuggestions=true;clearTimeout(this.searchDebounce);if(this.browseMode())this.searchDebounce=setTimeout(()=>this.refreshPublicCatalog(),250);},
+  clearSearch(){this.onSearchInput('');this.showSuggestions=false;clearTimeout(this.searchDebounce);if(this.browseMode())return this.refreshPublicCatalog();},
   retryCatalog(){return this.browseMode()?this.refreshPublicCatalog():this.refreshCatalog();},
-  async loadMore(){if(appCenterPublicState.loading||!this.publicTotal||this.publicTotal<=this.publicItems.length)return;await this.refreshPublicCatalog({append:true,page:this.publicPage+1});},
-  async refreshStats(){const sequence=this.statsSequence=(this.statsSequence||0)+1;this.statsLoading=true;this.statsError='';this.stats.mine={};this.stats.acquired={};this.stats.authenticated=false;try{const value=await loadAppCenterStats();if(!this.centerUnmounted&&this.statsSequence===sequence)this.stats=value;}catch{if(!this.centerUnmounted&&this.statsSequence===sequence)this.statsError='暂时无法加载';}finally{if(!this.centerUnmounted&&this.statsSequence===sequence)this.statsLoading=false;}},
+  async loadMore(){if(!appCenterPublicState.loading&&this.publicTotal>this.publicItems.length)await this.refreshPublicCatalog({append:true,page:this.publicPage+1});},
+  async refreshStats(){
+   const seq=this.statsSequence=(this.statsSequence||0)+1;this.statsLoading=true;this.statsError='';this.stats=emptyStats();
+   try{const {user,items}=await loadLibrary();if(seq===this.statsSequence&&!this.centerUnmounted)this.stats={user,authenticated:!!user,library:items,items:{},mine:Object.fromEntries(items.filter(row=>row.myRating!=null).map(row=>[row.appId,row.myRating]))};}
+   catch{if(seq===this.statsSequence)this.statsError='应用库暂不可用';}
+   finally{if(seq===this.statsSequence)this.statsLoading=false;}
+  },
   isInstalled(app){return app.source==='public'?false:isItemInstalled(app,this.installed,this.installedComponents);},
   image(url,cls,alt){return url&&!this.failedImages[url]?h('img',{key:url,class:cls,src:url,alt,loading:'lazy',onError:()=>{this.failedImages[url]=true;}}):null;},
   tile(app,cls){return h('div',{class:cls},[app.source!=='public'&&app.kind==='web'?h(AppCenterAppIcon,{appId:app.key}):h('span',{class:'ac-native-icon'},[this.image(app.icon,'',app.name)||app.name.charAt(0)])]);},
-  select(app){setAppCenterLoginKey(null);this.selectedId=app.key;this.showSuggestions=false;this.ratingNote='';this.activeMedia=null;this.previewSize=app.row?.size||'2x2';this.previewRow=app.row?JSON.parse(JSON.stringify(app.row)):null;if(app.source!=='public')this.refreshStats();},
+  async select(app){setAppCenterLoginKey(null);this.selectedId=app.key;this.detailData=app;this.detailLoading=false;this.detailError='';this.showSuggestions=false;this.ratingNote='';this.activeMedia=null;this.previewSize=app.row?.size||'2x2';this.previewRow=app.row?JSON.parse(JSON.stringify(app.row)):null;
+   if(app.source!=='public')return;
+   this.detailLoading=true;
+   try{const dto=await getDetail(app.key);if(this.selectedId===app.key)this.detailData=buildPublicAppCenterItems({items:[dto]})[0];}
+   catch{if(this.selectedId===app.key)this.detailError='应用详情暂不可用';}
+   finally{if(this.selectedId===app.key)this.detailLoading=false;}
+  },
   action(app,addAnother=false,recover=false){
-   if(app.source==='public')return null;
-   const installed=this.isInstalled(app),native=app.kind==='native',detail=this.selectedId===app.key,open=installed&&native&&!addAnother,disabled=installed&&!native;
-   const label=open?'打开':disabled?'已添加':addAnother?'再添加一个':recover?'重新添加':'添加';
-   return h('button',{type:'button',class:['ac-action',addAnother?'ac-action-secondary':null],disabled,title:open?'打开桌面上已保存的应用':label,'aria-label':label+' '+app.name,onClick:async event=>{event.stopPropagation();if(open)openAppCenterWidget(app.row);else if(native)this.addNative(detail?this.previewRow:app.row,detail?this.previewSize:app.row.size||'2x2');else await addAppCenterApp(app.key);}},[icon(open?'open':disabled?'check':'download',11),label]);
+   if(app.source==='public'){
+    const owned=this.stats.library?.find(row=>row.appId===app.key);
+    const label=owned?'已获取':'获取';
+    return h('button',{type:'button',class:'ac-action','aria-label':label+' '+app.name,disabled:!!owned||this.ratingBusy||this.statsLoading||!!this.statsError,onClick:e=>{e.stopPropagation();return this.stats.user?this.mutate(app,acquireApp):this.login(app.key);}},label);
+   }
+   const detail=this.selectedId===app.key,open=this.isInstalled(app)&&!addAnother;
+   const label=open?'打开':addAnother?'再添加一个':'添加';
+   return h('button',{type:'button',class:['ac-action',addAnother?'ac-action-secondary':null],'aria-label':label+' '+app.name,onClick:event=>{event.stopPropagation();if(open)openAppCenterWidget(app.row);else this.addNative(detail?this.previewRow:app.row,detail?this.previewSize:app.row.size||'2x2');}},[icon(open?'open':'download',11),label]);
   },
   addNative(row,size){addAppCenterWidget(row,size);},
   categoryButton([id,label,glyph]){return h('button',{key:id,type:'button',class:'ac-category','aria-current':this.category===id&&!this.query?'page':null,onClick:()=>this.navigate(id)},[icon(glyph,15),h('span',{class:'ac-category-name'},label)]);},
@@ -425,26 +415,21 @@ export default {
   },
   async removeRating(app){
    if(this.ratingBusy||!this.stats.mine[app.key]||!window.confirm('删除对「'+app.name+'」的评分？'))return;
-   this.ratingBusy=true;this.ratingNote='';const sequence=++this.statsSequence;
-   try{await removeAppCenterRating(app.key,this.stats.user?.userId);}
-   catch(error){if(!this.centerUnmounted&&sequence===this.statsSequence)this.ratingNote=error.status===401?'请先登录':'评分未删除，请重试';}
-   finally{if(!this.centerUnmounted){this.ratingBusy=false;this.refreshStats();}}
+   return this.mutate(app,unrateApp);
   },
-  async rate(app,rating){
-   if(this.ratingBusy)return;this.ratingBusy=true;this.ratingNote='';const sequence=++this.statsSequence;
-   try{const value=await rateAppCenterApp(app.key,rating);if(this.centerUnmounted||this.statsSequence!==sequence)return;this.stats.items={...this.stats.items,[app.key]:{...this.stats.items[app.key],ratingCount:value.ratingCount,ratingAverage:value.ratingAverage}};this.stats.mine={...this.stats.mine,[app.key]:value.rating};if(this.selectedId===app.key)this.ratingNote='已保存 '+rating+' 星评分';}
-   catch(error){if(!this.centerUnmounted&&this.statsSequence===sequence){this.stats.mine={};this.stats.authenticated=false;if(this.selectedId===app.key)this.ratingNote=error.status===401?'请先登录后评分':'评分未保存，请重试';}}
-   finally{if(!this.centerUnmounted){this.ratingBusy=false;this.refreshStats();}}
+  async mutate(app,operation,...args){
+   if(this.ratingBusy||!this.stats.user)return;this.ratingBusy=true;this.ratingNote='';
+   try{await operation(app.key,...args,this.stats.user.userId);await this.refreshStats();if(this.selectedId===app.key)await this.select(app);}
+   catch(error){this.ratingNote=error.message||'未能保存，请重试';}
+   finally{this.ratingBusy=false;}
   },
   rating(app){
-   if(app.source==='public'){
-    const stats=app.rating;
-    return h('section',{class:'ac-detail-section'},[h('h3',null,'应用评分'),h('p',null,ratingLabel(stats)+(stats.count?' · '+stats.count+' 人评分':'')),h('p',{class:'ac-note'},'公开目录仅展示评分')]);
-   }
+   if(app.source!=='public')return null;
    if(this.statsError)return h('section',{class:'ac-detail-section'},[h('h3',null,'应用评分'),h('div',{class:'ac-account-links',role:'alert'},[h('span',{class:'ac-note'},'评分暂不可用'),h('button',{type:'button',class:'ac-action',onClick:()=>this.refreshStats()},'重试')])]);
-   const stats=itemStats(this.stats,app.key),mine=this.stats.mine[app.key]||0;return h('section',{class:'ac-detail-section'},[
+   const stats=app.rating,mine=this.stats.mine[app.key]||0,owned=this.stats.library?.some(row=>row.appId===app.key);return h('section',{class:'ac-detail-section'},[
    h('h3',null,'应用评分'),h('p',null,ratingLabel(stats)+(stats.count?' · '+stats.count+' 人评分':'')),
-   h('div',{class:'ac-stars',role:'radiogroup','aria-label':'五星评分'},[1,2,3,4,5].map(value=>h('button',{type:'button',role:'radio','aria-label':value+' 星','aria-checked':mine===value,class:value<=mine?'ac-filled':'',disabled:this.ratingBusy||this.statsLoading,onClick:()=>this.stats.authenticated?this.rate(app,value):this.login(app.key)},'★'))),
+   owned?h('div',{class:'ac-stars',role:'radiogroup','aria-label':'五星评分'},[1,2,3,4,5].map(value=>h('button',{type:'button',role:'radio','aria-label':value+' 星','aria-checked':mine===value,class:value<=mine?'ac-filled':'',disabled:this.ratingBusy||this.statsLoading,onClick:()=>this.mutate(app,rateApp,value)},'★'))):null,
+   mine?h('button',{type:'button',class:'ac-action',disabled:this.ratingBusy,onClick:()=>this.removeRating(app)},'撤销评分'):null,
    h('p',{class:'ac-note',role:'status'},this.ratingNote||(this.statsLoading?'正在加载评分…':mine?'已评 '+mine+' 星':'')),
    this.loginError?h('p',{class:'ac-note',role:'alert'},this.loginError):null]);},
   async login(key){
@@ -470,6 +455,8 @@ export default {
   detail(app){
    const installed=this.isInstalled(app),cover=this.image(visibleCover(app,this.failedImages),'ac-cover-image',''),media=app.media;
    const actions=[this.action(app),installed&&app.kind==='native'?this.action(app,true):null].filter(Boolean);
+   const owned=app.source==='public'&&this.stats.library?.find(row=>row.appId===app.key);
+   if(owned)actions.push(h('button',{type:'button',class:'ac-action','aria-pressed':owned.favorited,disabled:this.ratingBusy,onClick:()=>this.mutate(app,favoriteApp,!owned.favorited)},owned.favorited?'取消收藏':'收藏'));
    return h('div',{class:'ac-detail'},[
     h('div',{class:'ac-detail-hero',style:{background:itemCoverGradient(this,app.icon)}},[cover,cover?h('div',{class:'ac-detail-shade'}):null,h('button',{type:'button',class:'ac-back',onClick:()=>{this.selectedId=null;}},[icon('back',12),'返回']),h('div',{class:'ac-detail-head'},[this.tile(app,'ac-detail-icon'),h('div',{class:'ac-detail-title'},[h('h2',null,app.name),h('div',{class:'ac-card-tags'},tags(app).slice(0,3).map(tagLabel).join(' · '))])])]),
     actions.length?h('div',{class:'ac-detail-actions'},actions):null,
@@ -483,25 +470,20 @@ export default {
    ]);
   },
   accountPage(){
-   const reviews=this.mineTab==='reviews',recover=this.mineTab==='recover',privateView=reviews||recover;
+   const reviews=this.mineTab==='reviews';
    const link=(text,click,attrs={})=>h('button',{type:'button',class:'ac-action ac-action-secondary',onClick:click,...attrs},text);
-   const heading=h('div',{class:'ac-account-links'},[h('h2',{class:'ac-heading'},reviews?'评分与评价':'我的应用'),reviews?link('返回我的应用',()=>this.navigate('mine')):link('评分与评价',()=>{if(!this.stats.authenticated){if(!this.statsError)this.login('mine');return;}this.navigate('mine','reviews');this.refreshStats();},{disabled:this.statsLoading||!!this.statsError})]);
-   const filters=!reviews&&(this.stats.authenticated||recover)?h('div',{class:'ac-filters',role:'group','aria-label':'应用位置'},[
-    link('在桌面上',()=>{this.mineTab='installed';},{'aria-pressed':!recover}),
-    link('不在当前桌面',()=>{this.mineTab='recover';},{'aria-pressed':recover})]):null;
+   const heading=h('h2',{class:'ac-heading'},'我的应用');
+   const filters=this.stats.authenticated?h('div',{class:'ac-filters'},[['installed','全部'],['favorites','收藏'],['reviews','评分与评价']].map(([key,text])=>link(text,()=>{this.mineTab=key;},{'aria-pressed':key===this.mineTab}))):null;
    let content;
-   if(privateView&&this.statsLoading)content=h('p',{role:'status'},reviews?'正在加载评价…':'正在加载应用…');
-   else if(privateView&&this.statsError)content=h('div',{role:'alert'},[this.statsError,link('重试',()=>this.refreshStats())]);
-   else if(privateView&&!this.stats.authenticated)content=h('div',null,[h('p',null,reviews?'登录后查看我的评分':'登录后找回应用'),link('登录',()=>this.login(reviews?'mine':'account'))]);
-   else {
-    const apps=recover?this.recoverable:this.filtered;
-    content=apps.length?h('div',{class:'ac-list'},apps.map(app=>this.listRow(app,{review:reviews,recover}))):h('div',{class:'ac-empty'},[reviews?'尚未评价应用':recover?'没有需要重新添加的应用':'尚未添加应用',!privateView?link('发现应用',()=>this.navigate('all')):null]);
-   }
+   if(this.statsLoading)content=h('p',{role:'status'},'正在加载应用…');
+   else if(this.statsError)content=h('div',{role:'alert'},[this.statsError,link('重试',()=>this.refreshStats())]);
+   else if(!this.stats.authenticated)content=link('登录',()=>this.login('account'));
+   else content=this.filtered.length?h('div',{class:'ac-list'},this.filtered.map(app=>this.listRow(app,{review:reviews}))):h('div',{class:'ac-empty'},[reviews?'尚未评价应用':this.mineTab==='favorites'?'尚未收藏应用':'尚未获取应用',link('发现应用',()=>this.navigate('all'))]);
    return h('div',{class:'ac-scroll'},[h('section',{class:'ac-account-page'},[heading,filters,this.loginError?h('p',{role:'alert'},this.loginError):null,this.ratingNote?h('p',{role:'status'},this.ratingNote):null,content])]);
   },
   moreButton(){return this.publicTotal>this.publicItems.length?h('div',{class:'ac-more'},[h('button',{type:'button',class:'ac-action',onClick:()=>this.loadMore()},'加载更多')]):null;},
   listing(){
-   const query=this.query.trim();if(this.category==='mine'&&!query)return this.accountPage();
+   const query=this.query.trim();if(this.category==='mine')return this.accountPage();
    if(this.category==='native'){
     if(!this.filtered.length)return h('div',{class:'ac-scroll'},[h('div',{class:'ac-empty'},[query?'没有找到应用':'暂无桌面组件',query?h('button',{type:'button',class:'ac-action',onClick:()=>{this.query='';this.showSuggestions=false;}},'清空搜索'):null])]);
     return h('div',{class:'ac-scroll'},[!query?this.widgetCollection():null,!query?this.rankingSection():null,this.section(query?'“'+query+'”':labels.get(this.category),this.filtered)].filter(Boolean));
@@ -516,8 +498,8 @@ export default {
     this.showSuggestions&&this.suggestions.length?h('div',{class:'ac-suggestions'},this.suggestions.map(app=>h('button',{key:app.key,type:'button',class:'ac-suggestion',onMousedown:event=>event.preventDefault(),onClick:()=>this.select(app)},[this.tile(app,'ac-suggestion-icon'),h('span',{class:'ac-suggestion-name'},app.name),h('small',null,tagLabel(tags(app)[0]))]))):null
   ]);}
  },
- render(){const browse=this.browseMode(),loading=browse?appCenterPublicState.loading:appCenterCatalogState.loading,error=browse?appCenterPublicState.error:appCenterCatalogState.error,statsAlert=!browse&&this.statsError&&!(this.category==='mine'&&this.mineTab!=='installed'&&!this.query);return h('div',{class:'ddli-app-center',style:{paddingTop:this.headerHeight+'px'}},[h('style',null,css),window.__aitab_is_new_window_standalone__&&!this.parentNativeDialog?h(nativeDialogHost.default):null,h('div',{class:'ac-layout'},[
+ render(){const browse=this.browseMode(),loading=browse?appCenterPublicState.loading:this.category==='native'&&appCenterCatalogState.loading,error=browse?appCenterPublicState.error:this.category==='native'&&appCenterCatalogState.error;return h('div',{class:'ddli-app-center',style:{paddingTop:this.headerHeight+'px'}},[h('style',null,css),window.__aitab_is_new_window_standalone__&&!this.parentNativeDialog?h(nativeDialogHost.default):null,h('div',{class:'ac-layout'},[
   h('aside',{class:'ac-sidebar'},[this.searchField(),h('nav',{class:'ac-nav','aria-label':'应用分类'},this.availableCategories.map(category=>this.categoryButton(category))),this.accountEntry()]),
-  h('main',{class:'ac-main'},[loading?h('p',{class:'ac-status',role:'status'},'正在加载应用目录…'):error?h('div',{class:'ac-status',role:'alert'},[error,h('button',{type:'button',class:'ac-action',onClick:()=>this.retryCatalog()},'重试')]):this.selected?this.detail(this.selected):[statsAlert?h('div',{class:'ac-status',role:'alert'},[this.statsError,h('button',{type:'button',class:'ac-action',onClick:()=>this.refreshStats()},'重试')]):null,this.listing()]])
+  h('main',{class:'ac-main'},[this.selectedId&&this.detailLoading?h('p',{role:'status'},'正在加载详情…'):this.selectedId&&this.detailError?h('div',{role:'alert'},[this.detailError,h('button',{onClick:()=>this.select(this.selected)},'重试'),h('button',{onClick:()=>{this.selectedId=null;}},'返回')]):this.selected?this.detail(this.selected):loading?h('p',{class:'ac-status',role:'status'},'正在加载应用目录…'):error?h('div',{class:'ac-status',role:'alert'},[error,h('button',{type:'button',class:'ac-action',onClick:()=>this.retryCatalog()},'重试')]):[this.category!=='mine'&&(this.ratingNote||this.statsError)?h('div',{role:'alert'},[this.ratingNote||this.statsError,h('button',{onClick:()=>this.refreshStats()},'重试')]):null,this.listing()]])
  ])]);}
 };

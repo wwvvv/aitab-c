@@ -157,7 +157,7 @@ try {
   record('P3-04', '重复添加幂等',
     add1.status === 200 && add2.status === 200
       && add1.json?.data?.created === true && add2.json?.data?.created === false
-      && libRows === 1 && intentRows === 1
+      && libRows === 1 && intentRows === 0
       && (lib.json?.data?.items || []).length === 1,
     `首次 created=${add1.json?.data?.created} 二次 created=${add2.json?.data?.created}；库 ${libRows} 行、桌面意图 ${intentRows} 行、我的应用 ${(lib.json?.data?.items || []).length} 条`);
 

@@ -1,49 +1,51 @@
 import {identityGuard} from './identity-guard.mjs';
 import {createIdentityApi} from './identity-api.mjs';
 
-async function json(path, options={}) {
-  const response=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});
-  const body=await response.json();
-  if(!response.ok||body.code!==200)throw Object.assign(new Error(body.msg||'应用中心请求失败'),{status:response.status});
-  return body.data;
-}
+import {createApiClient} from './api-client.mjs';
+
+const {platform,getPublicApi}=createApiClient();
+const itemPath=id=>'/me/apps/'+encodeURIComponent(id);
 async function session(){
   let value;
   try{value=await createIdentityApi().session();}
   catch(error){if(error.status!==401)throw error;value=null;}
   identityGuard.check(value?.user??null);
-  return value?{authenticated:true,user:value.user,csrfToken:value.csrfToken}:{authenticated:false,user:null};
-}
-export async function loadAppCenterStats(){
-  const before=await session(),value=await json('/dtab/app-center/stats'),after=await session();
-  if((before.user?.userId??null)!==(after.user?.userId??null)||Boolean(value.authenticated)!==Boolean(after.authenticated))throw new Error('登录状态已变化，请重试');
-  return {...value,user:after.user??null};
-}
-export async function reportAppCenterAdd(key){
-  const headers={'Content-Type':'application/json','X-Dtab-Client':'newtab-v1'};
-  const before=await session();
-  if(before.authenticated){
-    if(!before.user?.userId||!before.csrfToken)throw new Error('登录状态无效，请重试');
-    headers['X-Dtab-CSRF']=before.csrfToken;
-  }
-  const value=await json('/dtab/app-center/adds',{method:'POST',headers,body:JSON.stringify({key})});
-  if(value.acquired){
-    const after=await session();
-    if(before.user?.userId!==after.user?.userId||before.csrfToken!==after.csrfToken)throw new Error('登录状态已变化，请重试');
-  }
   return value;
 }
-async function changeRating(key,method,rating,expectedUser){
-  const before=await session();
-  if(!before.authenticated||!before.user?.userId||!before.csrfToken)throw Object.assign(new Error('请先登录'),{status:401});
-  if(method==='DELETE'&&before.user.userId!==expectedUser)throw new Error('账号已切换，请刷新后再删除评分');
-  const value=await json('/dtab/app-center/rating',{method,headers:{'Content-Type':'application/json','X-Dtab-Client':'newtab-v1','X-Dtab-CSRF':before.csrfToken},body:JSON.stringify(method==='PUT'?{key,rating}:{key})});
+export const getCenterSession=async()=>(await session())?.user??null;
+
+async function verify(before){
   const after=await session();
-  if(before.user.userId!==after.user?.userId||before.csrfToken!==after.csrfToken)throw new Error('登录状态已变化，请重试');
-  return value;
+  if(before?.user.userId!==after?.user.userId||before?.csrfToken!==after?.csrfToken)
+    throw Error('登录状态已变化，请重试');
 }
-export const rateAppCenterApp=(key,rating)=>changeRating(key,'PUT',rating);
-export const removeAppCenterRating=(key,expectedUser)=>changeRating(key,'DELETE',undefined,expectedUser);
+export async function loadLibrary(){
+  const before=await session();
+  if(!before)return {user:null,items:[]};
+  const data=await platform('/me/apps');
+  await verify(before);
+  if(!Array.isArray(data?.items))throw Error('应用库响应不完整');
+  return {user:before.user,items:data.items};
+}
+export async function getDetail(appId){
+  const before=await session(),path='/catalog/apps/'+encodeURIComponent(appId);
+  const detail=await (before?platform(path):getPublicApi(path));
+  await verify(before);
+  if(detail?.appId!==appId)throw Error('应用详情响应不完整');
+  return detail;
+}
+async function mutate(path,method,input,expectedUserId){
+  const before=await session();
+  if(!before)throw Object.assign(Error('请先登录'),{status:401});
+  if(before.user.userId!==expectedUserId)throw Error('账号已切换，请刷新后重试');
+  const data=await platform(path,{method,input,csrfToken:before.csrfToken});
+  await verify(before);
+  return data;
+}
+export const acquireApp=(id,owner)=>mutate(itemPath(id),'POST',{},owner);
+export const favoriteApp=(id,value,owner)=>mutate(itemPath(id)+'/favorite','POST',{value},owner);
+export const rateApp=(id,rating,owner)=>mutate(itemPath(id)+'/rating','POST',{rating},owner);
+export const unrateApp=(id,owner)=>mutate(itemPath(id)+'/rating','DELETE',undefined,owner);
 export function ensureWidgetPreviewStyles(){
   const href='/assets/widget-icon-item-Qu36cq7q.css';
   if(document.querySelector('link[data-ddli-widget-preview]'))return;

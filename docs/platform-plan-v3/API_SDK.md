@@ -80,7 +80,11 @@
 
 后续批次单独验收，接前端前先补齐各自契约：
 
-- S4-c：账号应用库、获取、收藏、评分与原生组件目录。放置到桌面不等于加入账号应用库。
+- S4-c：公开发现读取 `GET /catalog/apps`，详情 `GET /catalog/apps/{appId}`；以平台 `appId` 为唯一业务键。账号操作均使用同源会话，写请求携带 `X-CSRF-Token`。匿名用户可浏览，不写个人数据。
+  - `GET /me/apps` 返回 `{items}`，仅含当前账号已获取且仍可见的应用；条目包含 `appId,name,kind,iconUrl,source,addedAt,favorited,myRating`。未评分为 `null`。收藏与评分控件在获取后启用。应用库不代表桌面布局或可运行目标。
+  - `POST /me/apps/{appId}` 幂等获取，返回 `{appId,name,created}`，重复请求不产生第二条记录，不创建或修改桌面布局。
+  - `POST /me/apps/{appId}/favorite` 接受 `{value:boolean}`，返回 `{appId,favorited}`；`POST /me/apps/{appId}/rating` 接受 `{rating:1..5}`，`DELETE` 同路径撤销自己的评分，返回 `{appId,rating,ratingCount,ratingAverage}`。
+  - 原生组件目录及预览来自随构建交付的可信组件清单。放置组件只操作当前桌面，不调用账号获取或评分接口；无可信启动目标时不展示打开操作。失败显示错误，不以空列表或成功状态代替。
 - S4-d：仅布局保存的 `expectedRevision` 与 `/sync/pull`、`/sync/push` 同步冲突；版本过时返回 409，不覆盖、不自动重放其他账号的写入。
 - S4 最后一批停止旧 `/dtab/*`、`/ddli-ai/v1/*` 路由及 D1 绑定，不删除 D1 数据库。反馈挑战统一用 Turnstile，服务端验证，不保留另一套挑战。
 - **后续排期，不作为 S4 放行条件：** 相册、阅读器完整接口、其余管理能力、历史恢复点。旧路由下线时相关模块显示「暂不可用」，不得回退 D1 或显示保存成功。

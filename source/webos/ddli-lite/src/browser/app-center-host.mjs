@@ -1,16 +1,10 @@
 import {b as useNavConfig, h as activeGroupId, a3 as appWindows} from '/chunks/stocksCache-Bg9B71aN.js';
 import addToDesk from '/chunks/addToDesk-BUsXhdV8.js';
 import {al as elementPlus} from '/chunks/vendor-element-plus-n6HoeMX0.js';
-import {collectAppCenterIds, createAppCenterDesktopItem, findAppCenterWidget} from '/ddli.cn/app-center-contract.mjs';
-import {reportAppCenterAdd} from '/ddli.cn/app-center-service.mjs';
-import {loadAppCenterCatalog} from '/ddli.cn/app-center-catalog-store.mjs';
+import {findAppCenterWidget} from '/ddli.cn/app-center-contract.mjs';
+import {appCenterCatalogState,loadAppCenterCatalog} from '/ddli.cn/app-center-catalog-store.mjs';
 import {isAvailableWidget} from '/ddli.cn/app-center-listing.mjs';
 import {n as normalizeCountdown} from '/chunks/staleAssetReload.lazy-DfOSkU9D.js';
-
-function report(key) {
-  reportAppCenterAdd(key).then(detail=>window.dispatchEvent(new CustomEvent('ddli-app-center-stats',{detail})))
-    .catch(()=>elementPlus.ElMessage.warning('已添加到桌面，但应用中心未能保存添加记录'));
-}
 
 export {useNavConfig};
 
@@ -19,7 +13,6 @@ function canAdd(navConfig) {
     elementPlus.ElMessage.warning('请先创建桌面分组');
     return false;
   }
-  // Match addToDesk's own current-group selection, including its fallback.
   const group = navConfig.find(group => group?.id == activeGroupId.value) || navConfig[0];
   if (!Array.isArray(group?.children)) {
     elementPlus.ElMessage.warning('当前桌面分组不可用');
@@ -32,28 +25,14 @@ function canAdd(navConfig) {
   return true;
 }
 
-export async function addAppCenterApp(appId) {
-  let catalog;
-  try {({catalog}=await loadAppCenterCatalog({refresh:true}));}
-  catch{elementPlus.ElMessage.warning('应用目录暂不可用');return false;}
-  const navConfig=useNavConfig().value;
-  if(collectAppCenterIds(navConfig).has(appId))return false;
-  let item;
-  try {item=createAppCenterDesktopItem(appId,catalog);}
-  catch {elementPlus.ElMessage.warning('此应用暂不可用');return false;}
-  if(!canAdd(navConfig))return false;
-  addToDesk(item);
-  report(appId);
-  return true;
-}
-
 export function openAppCenterWidget(row) {
   const saved = findAppCenterWidget(useNavConfig().value, row?.component, activeGroupId.value);
+  const trusted = appCenterCatalogState.widgets.find(widget=>widget.component===row?.component);
   if (!saved) {
     elementPlus.ElMessage.warning('桌面上已没有此应用，请重新添加');
     return false;
   }
-  if (!isAvailableWidget(row) || !isAvailableWidget(saved)) {
+  if (!trusted || !isAvailableWidget(row) || !isAvailableWidget(trusted) || !isAvailableWidget(saved)) {
     elementPlus.ElMessage.warning('应用失效');
     return false;
   }
@@ -61,13 +40,18 @@ export function openAppCenterWidget(row) {
   return true;
 }
 
-export function addAppCenterWidget(row, size) {
-  if(!isAvailableWidget(row)||!/^[a-f0-9]{24}$/.test(row._id)||!['1x1','1x2','2x1','2x2','2x4'].includes(size))return false;
-  if(!canAdd(useNavConfig().value))return false;
-  const item=JSON.parse(JSON.stringify(row.component==='countdown'?{...row,config:normalizeCountdown(row.config)}:row));
+export async function addAppCenterWidget(row, size) {
+  if(!appCenterCatalogState.loaded) {
+    try { await loadAppCenterCatalog(); }
+    catch { elementPlus.ElMessage.warning('应用目录暂不可用'); return false; }
+  }
+  const trusted=appCenterCatalogState.widgets.find(widget=>widget._id===row?._id&&widget.component===row?.component);
+  if(!trusted||!isAvailableWidget(trusted)||!/^[a-f0-9]{24}$/.test(trusted._id)||!['1x1','1x2','2x1','2x2','2x4'].includes(size))return false;
+  const navConfig=useNavConfig().value;
+  if(!canAdd(navConfig))return false;
+  const item=JSON.parse(JSON.stringify(trusted.component==='countdown'?{...trusted,config:normalizeCountdown(trusted.config)}:trusted));
   delete item._id;delete item.description;delete item.downloadCount;
   item.size=size;
   addToDesk(item);
-  report('widget-'+row._id);
   return true;
 }

@@ -162,9 +162,8 @@ export async function shareMetadata(env, appId) {
   };
 }
 
-// Adding to the library is idempotent in one transaction: the library row and
-// the desktop intent are both INSERT ... ON CONFLICT DO NOTHING, then read back.
-// A retried request returns the same shape and never doubles a count.
+// Adding to the library is idempotent in one transaction. It never creates or
+// modifies desktop layout; those are separate user choices.
 export async function addToLibrary(env, {appId, ownerId, requestId}) {
   return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
@@ -192,11 +191,6 @@ export async function addToLibrary(env, {appId, ownerId, requestId}) {
         [ownerId, appId, row.visibility === 'public' ? 'free' : 'invitation'],
       );
       await tx.query(
-        `INSERT INTO aitab_lite.desktop_intents (owner_id, app_id)
-         VALUES ($1, $2) ON CONFLICT (owner_id, app_id) DO NOTHING`,
-        [ownerId, appId],
-      );
-      await tx.query(
         `INSERT INTO aitab_lite.audit_events
            (actor_id, action, resource_type, resource_id, request_id, result, detail)
          VALUES ($1,'catalog.library.add','app',$2,$3,'allow',$4)`,
@@ -211,11 +205,13 @@ export async function listLibrary(env, ownerId) {
   return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT ${APP_COLUMNS}, u.source, u.added_at,
-              EXISTS (SELECT 1 FROM aitab_lite.desktop_intents d
-                       WHERE d.owner_id = u.owner_id AND d.app_id = u.app_id) AS on_desktop
+              EXISTS (SELECT 1 FROM aitab_lite.app_favorites f
+                       WHERE f.owner_id = u.owner_id AND f.app_id = u.app_id) AS favorited,
+              (SELECT r.rating FROM aitab_lite.app_ratings r
+                WHERE r.owner_id = u.owner_id AND r.app_id = u.app_id) AS my_rating
          FROM aitab_lite.user_apps u
          JOIN aitab_lite.catalog_apps a ON a.app_id = u.app_id
-        WHERE u.owner_id = $1
+        WHERE u.owner_id = $1 AND ${VISIBLE}
         ORDER BY u.added_at DESC`,
       [ownerId],
     );
@@ -226,42 +222,50 @@ export async function listLibrary(env, ownerId) {
       iconUrl: row.icon_url,
       source: row.source,
       addedAt: row.added_at,
-      onDesktop: Boolean(row.on_desktop),
+      favorited: Boolean(row.favorited),
+      myRating: row.my_rating === null ? null : Number(row.my_rating),
     }));
   });
 }
 
 export async function toggleFavorite(env, {appId, ownerId, value}) {
+  if (typeof value !== 'boolean') throw reject(400, '收藏值必须是布尔值', 'BAD_FAVORITE');
   return withClient(env, async (client) => {
-    if (value) {
-      const app = await client.query(
-        'SELECT 1 FROM aitab_lite.catalog_apps WHERE app_id = $1', [appId],
+    return transaction(client, async (tx) => {
+      const app = await tx.query(
+        `SELECT 1 FROM aitab_lite.user_apps u JOIN aitab_lite.catalog_apps a ON a.app_id=u.app_id
+          WHERE u.owner_id=$1 AND u.app_id=$2 AND ${VISIBLE}`,
+        [ownerId, appId],
       );
       if (!app.rowCount) throw notFound();
-      await client.query(
-        `INSERT INTO aitab_lite.app_favorites (owner_id, app_id) VALUES ($1, $2)
-         ON CONFLICT DO NOTHING`,
-        [ownerId, appId],
-      );
-    } else {
-      await client.query(
-        'DELETE FROM aitab_lite.app_favorites WHERE owner_id = $1 AND app_id = $2',
-        [ownerId, appId],
-      );
-    }
-    return {appId, favorited: Boolean(value)};
+      if (value) {
+        await tx.query(
+          `INSERT INTO aitab_lite.app_favorites (owner_id, app_id) VALUES ($1, $2)
+           ON CONFLICT DO NOTHING`,
+          [ownerId, appId],
+        );
+      } else {
+        await tx.query(
+          'DELETE FROM aitab_lite.app_favorites WHERE owner_id = $1 AND app_id = $2',
+          [ownerId, appId],
+        );
+      }
+      return {appId, favorited: value};
+    });
   });
 }
 
 // Rating is one row per account and app; a second call updates in place.
 export async function rateApp(env, {appId, ownerId, rating, requestId}) {
-  const score = Number(rating);
-  if (!Number.isInteger(score) || score < 1 || score > 5) throw reject(400, '评分必须是 1 到 5', 'BAD_RATING');
+  const score = rating;
+  if (typeof score !== 'number' || !Number.isInteger(score) || score < 1 || score > 5) throw reject(400, '评分必须是 1 到 5', 'BAD_RATING');
   return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', ownerId);
       const app = await tx.query(
-        'SELECT 1 FROM aitab_lite.catalog_apps WHERE app_id = $1', [appId],
+        `SELECT 1 FROM aitab_lite.user_apps u JOIN aitab_lite.catalog_apps a ON a.app_id=u.app_id
+          WHERE u.owner_id=$1 AND u.app_id=$2 AND ${VISIBLE}`,
+        [ownerId, appId],
       );
       if (!app.rowCount) throw notFound();
       await tx.query(
@@ -293,20 +297,28 @@ export async function rateApp(env, {appId, ownerId, rating, requestId}) {
 
 export async function removeRating(env, {appId, ownerId}) {
   return withClient(env, async (client) => {
-    await client.query(
-      'DELETE FROM aitab_lite.app_ratings WHERE owner_id = $1 AND app_id = $2',
-      [ownerId, appId],
-    );
-    const stats = await client.query(
-      'SELECT count(*)::int AS n, avg(rating) AS avg FROM aitab_lite.app_ratings WHERE app_id = $1',
-      [appId],
-    );
-    return {
-      appId,
-      rating: null,
-      ratingCount: stats.rows[0].n,
-      ratingAverage: stats.rows[0].avg === null ? null : Math.round(Number(stats.rows[0].avg) * 100) / 100,
-    };
+    return transaction(client, async (tx) => {
+      const app = await tx.query(
+        `SELECT 1 FROM aitab_lite.user_apps u JOIN aitab_lite.catalog_apps a ON a.app_id=u.app_id
+          WHERE u.owner_id=$1 AND u.app_id=$2 AND ${VISIBLE}`,
+        [ownerId, appId],
+      );
+      if (!app.rowCount) throw notFound();
+      await tx.query(
+        'DELETE FROM aitab_lite.app_ratings WHERE owner_id = $1 AND app_id = $2',
+        [ownerId, appId],
+      );
+      const stats = await tx.query(
+        'SELECT count(*)::int AS n, avg(rating) AS avg FROM aitab_lite.app_ratings WHERE app_id = $1',
+        [appId],
+      );
+      return {
+        appId,
+        rating: null,
+        ratingCount: stats.rows[0].n,
+        ratingAverage: stats.rows[0].avg === null ? null : Math.round(Number(stats.rows[0].avg) * 100) / 100,
+      };
+    });
   });
 }
 

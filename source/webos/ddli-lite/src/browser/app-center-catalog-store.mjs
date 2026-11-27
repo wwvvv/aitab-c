@@ -12,11 +12,11 @@ export function loadAppCenterCatalog({refresh=false}={}) {
   appCenterCatalogState.error='';
   pending=(async()=>{
     try {
-      const response=await fetch('/dtab/app-center/catalog',{credentials:'same-origin',cache:'no-store'});
+      const response=await fetch('/ddli.cn/app-center-native-catalog.json',{credentials:'same-origin',cache:'no-store'});
       const body=await response.json();
-      if(!response.ok||body.code!==200||!Array.isArray(body.data?.catalog)||!Array.isArray(body.data?.widgets))throw new Error(body.msg||'应用目录读取失败');
-      appCenterCatalogState.catalog=body.data.catalog;
-      appCenterCatalogState.widgets=body.data.widgets;
+      if(!response.ok||!Array.isArray(body.widgets))throw new Error('应用目录读取失败');
+      appCenterCatalogState.catalog=[];
+      appCenterCatalogState.widgets=body.widgets;
       appCenterCatalogState.loaded=true;
       return appCenterCatalogState;
     } catch(error) {

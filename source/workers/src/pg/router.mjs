@@ -123,7 +123,7 @@ const ROUTES = [
     const body = await ctx.request.json().catch(() => null);
     return json(200, {
       data: await toggleFavorite(ctx.env, {
-        appId: ctx.params.appId, ownerId: ctx.actorId, value: Boolean(body?.value),
+        appId: ctx.params.appId, ownerId: ctx.actorId, value: body?.value,
       }),
     });
   }],

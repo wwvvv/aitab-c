@@ -4,7 +4,7 @@ import {csrfFor} from '../../ddli-api/src/lib/contracts.mjs';
 import {APP_CENTER_STATS_PATHS as paths,appCenterKey,appCenterRating,appCenterStatsRoute} from '../src/app-center-stats-contract.mjs';
 import {transportMethods,requestBodyLimit} from '../src/cloud-routes.mjs';
 import {createAppCenterHandler} from '../src/app-center-handler.mjs';
-import {loadAppCenterStats,rateAppCenterApp} from '../src/browser/app-center-service.mjs';
+import {getDetail,loadLibrary,rateApp} from '../src/browser/app-center-service.mjs';
 
 const origin='https://fixture.invalid',secret='fixture-secret-'.repeat(4),token='a'.repeat(43);
 const web='web-'+ 'a'.repeat(24),widget='widget-'+ 'b'.repeat(24);
@@ -60,12 +60,13 @@ test('HTTP boundary enforces routes, trust, strict payloads and private errors',
 });
 
 test('a guest with no session can read public scores but cannot submit a rating',async t=>{
- const publicStats={authenticated:false,items:{[widget]:{ratingCount:1,ratingAverage:4}},mine:{}};
+ const detail={appId:'sample',ratingCount:1,ratingAverage:4};
  t.mock.method(globalThis,'fetch',async path=>{
   if(path==='/api/v1/auth/session')return Response.json({error:{code:'REQUEST_REJECTED',message:'未登录',retryable:false}},{status:401});
-  if(path===paths.stats)return Response.json({code:200,data:publicStats});
+  if(path==='/api/v1/catalog/apps/sample')return Response.json({data:detail});
   assert.fail('a guest must not send a rating');
  });
- assert.deepEqual(await loadAppCenterStats(),{...publicStats,user:null});
- await assert.rejects(rateAppCenterApp(widget,5),{status:401});
+ assert.deepEqual(await getDetail('sample'),detail);
+ assert.deepEqual(await loadLibrary(),{user:null,items:[]});
+ await assert.rejects(rateApp('sample',5,null),{status:401});
 });

@@ -94,14 +94,14 @@ test('native launch preserves the saved row and reports missing or unavailable i
   const groups = [{id:1,children:[saved]}], warnings = [], opened = [];
   const source = (await readFile(new URL('../src/browser/app-center-host.mjs',import.meta.url),'utf8'))
     .replace(/^import .*;\n/gm,'').replace(/^export \{useNavConfig\};\n/m,'').replace(/^export /gm,'');
-  const load = new Function('deps',`const {useNavConfig,activeGroupId,appWindows,elementPlus,findAppCenterWidget,isAvailableWidget,addToDesk,reportAppCenterAdd}=deps;${source};return openAppCenterWidget;`);
+  const load = new Function('deps',`const {useNavConfig,activeGroupId,appWindows,elementPlus,findAppCenterWidget,isAvailableWidget,addToDesk,appCenterCatalogState}=deps;${source};return openAppCenterWidget;`);
   const open = load({
     useNavConfig:()=>({value:groups}),activeGroupId:{value:1},
+    appCenterCatalogState:{widgets:[{component:'todo'}]},
     appWindows:{setDialogApp:row=>opened.push(row)},
     elementPlus:{ElMessage:{warning:text=>warnings.push(text)}},
     findAppCenterWidget,isAvailableWidget,
     addToDesk:()=>assert.fail('Opening must not add an icon'),
-    reportAppCenterAdd:()=>assert.fail('Opening must not count as an addition')
   });
   const before = JSON.stringify(groups);
   assert.equal(open({component:'todo',config:{list:[]}}),true);

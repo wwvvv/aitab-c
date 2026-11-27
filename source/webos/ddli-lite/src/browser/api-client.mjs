@@ -18,11 +18,16 @@ export function createApiClient({fetchImpl} = {}) {
     afterParse?.();
     return {response, payload};
   }
-  async function getPublicApi(relativePath) {
-    const suffix = relativePath.startsWith('/') ? relativePath : '/' + relativePath;
-    const {response, payload} = await request(PUBLIC_API_PREFIX + suffix, {
-      headers: {Accept: 'application/json'},
-      credentials: 'omit',
+  async function platform(relativePath,{method='GET',input,csrfToken,credentials='same-origin'}={}) {
+    const suffix=relativePath.startsWith('/')?relativePath:'/'+relativePath;
+    const headers={Accept:'application/json'};
+    if(method!=='GET'){
+      if(!csrfToken)throw Object.assign(Error('请先登录'),{status:401});
+      headers['X-CSRF-Token']=csrfToken;
+      headers['Content-Type']='application/json';
+    }
+    const {response,payload}=await request(PUBLIC_API_PREFIX+suffix,{
+      method,headers,credentials,body:input===undefined?undefined:JSON.stringify(input),
     });
     if (!response.ok) {
       throw Object.assign(new Error(payload?.error?.message || payload?.msg || '请求失败'), {
@@ -32,7 +37,8 @@ export function createApiClient({fetchImpl} = {}) {
     }
     return payload?.data;
   }
-  return {request, getPublicApi};
+  const getPublicApi=path=>platform(path,{credentials:'omit'});
+  return {request,getPublicApi,platform};
 }
 
 export const {getPublicApi} = createApiClient();
