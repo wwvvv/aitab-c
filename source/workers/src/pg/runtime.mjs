@@ -8,7 +8,7 @@
 // on the same row; the second sees `consumed_at IS NOT NULL` and returns zero
 // rows. There is no read-then-write window to lose.
 import {randomBytes, randomUUID, createHash} from 'node:crypto';
-import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
+import {withClient, transaction, setLocal} from '../db/pg.mjs';
 import {
   resolveAccess, publicStatus, statusMessage, canLaunch, STATUS,
 } from '../runtime/resolve.mjs';
@@ -158,7 +158,7 @@ async function decide(client, {env, actorId, appId, device}) {
 export async function resolveApp(env, {actorId, appId, device}) {
   const wanted = requireDevice(device);
   if (typeof appId !== 'string' || !appId) throw badInput('缺少 appId');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {body} = await decide(client, {env, actorId, appId, device: wanted});
     return {...body, device: wanted, framePolicy: framePolicy(env)};
   });
@@ -172,7 +172,7 @@ export async function issueTicket(env, {actorId, appId, device}) {
   if (typeof appId !== 'string' || !appId) throw badInput('缺少 appId');
   const origin = runtimeOrigin(env);
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {internal, body} = await decide(client, {env, actorId, appId, device: wanted});
     if (!canLaunch(internal)) {
       throw Object.assign(new Error(body.message || '当前不可启动'), {
@@ -221,7 +221,7 @@ export async function consumeTicket(env, {actorId, ticketId, secret, runtimeOrig
   if (typeof ticketId !== 'string' || !ticketId) throw badInput('缺少 ticketId');
   if (typeof secret !== 'string' || secret.length < 32) throw badInput('缺少票据凭据');
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT id, owner_id, app_id, release_id, device, display, origin, expires_at, consumed_at
          FROM aitab_lite.launch_tickets WHERE id = $1`,
@@ -281,7 +281,7 @@ export async function consumeTicket(env, {actorId, ticketId, secret, runtimeOrig
 
 export async function endSession(env, {actorId, sessionId}) {
   if (typeof sessionId !== 'string' || !sessionId) throw badInput('缺少 sessionId');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `UPDATE aitab_lite.app_sessions
           SET ended_at = now(), last_seen_at = now()
@@ -307,7 +307,7 @@ export async function bridgeCall(env, {actorId, sessionId, nonce, origin, permis
     throw reject(403, '能力不在允许范围', 'BRIDGE_PERMISSION');
   }
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT id, owner_id, app_id, origin, nonce, ended_at
          FROM aitab_lite.app_sessions WHERE id = $1`,

@@ -10,7 +10,7 @@
 // predicate, so a private or invitation-only row cannot leak through a side
 // door such as an OG payload.
 import {randomUUID} from 'node:crypto';
-import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
+import {withClient, transaction, setLocal} from '../db/pg.mjs';
 
 export const SHARE_BASE = 'https://aitab.de/store';
 const PAGE_MAX = 60;
@@ -80,7 +80,7 @@ function normalise(row) {
 export async function listPublicApps(env, {query = '', kind = '', tag = '', page = 1, pageSize = 24} = {}) {
   const size = Math.min(Math.max(Number(pageSize) || 24, 1), PAGE_MAX);
   const offset = (Math.max(Number(page) || 1, 1) - 1) * size;
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT ${APP_COLUMNS}, ${DEVICES},
               s.rating_count, s.rating_average
@@ -129,7 +129,7 @@ async function readApp(client, appId, viewerId) {
 }
 
 export async function getApp(env, appId, viewerId = '') {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const row = await readApp(client, appId, viewerId);
     if (!row) {
       // A row that exists but is not visible to this viewer is a permissions
@@ -166,7 +166,7 @@ export async function shareMetadata(env, appId) {
 // the desktop intent are both INSERT ... ON CONFLICT DO NOTHING, then read back.
 // A retried request returns the same shape and never doubles a count.
 export async function addToLibrary(env, {appId, ownerId, requestId}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', ownerId);
       const app = await tx.query(
@@ -208,7 +208,7 @@ export async function addToLibrary(env, {appId, ownerId, requestId}) {
 }
 
 export async function listLibrary(env, ownerId) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT ${APP_COLUMNS}, u.source, u.added_at,
               EXISTS (SELECT 1 FROM aitab_lite.desktop_intents d
@@ -232,7 +232,7 @@ export async function listLibrary(env, ownerId) {
 }
 
 export async function toggleFavorite(env, {appId, ownerId, value}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     if (value) {
       const app = await client.query(
         'SELECT 1 FROM aitab_lite.catalog_apps WHERE app_id = $1', [appId],
@@ -257,7 +257,7 @@ export async function toggleFavorite(env, {appId, ownerId, value}) {
 export async function rateApp(env, {appId, ownerId, rating, requestId}) {
   const score = Number(rating);
   if (!Number.isInteger(score) || score < 1 || score > 5) throw reject(400, '评分必须是 1 到 5', 'BAD_RATING');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', ownerId);
       const app = await tx.query(
@@ -292,7 +292,7 @@ export async function rateApp(env, {appId, ownerId, rating, requestId}) {
 }
 
 export async function removeRating(env, {appId, ownerId}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     await client.query(
       'DELETE FROM aitab_lite.app_ratings WHERE owner_id = $1 AND app_id = $2',
       [ownerId, appId],

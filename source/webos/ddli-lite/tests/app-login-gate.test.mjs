@@ -73,7 +73,7 @@ test('failed catalog and malformed session never authorize mount',async()=>{
  let state;const gate=createGateController({getApp:()=>({component:'missing'}),loadCatalog:async()=>{throw Error('offline');},session:async()=>({userId:'x'}),update:s=>state=s});
  gate.start();await new Promise(resolve=>setImmediate(resolve));assert.equal(state.kind,'error');gate.stop();
  assert.equal(await readCookieSession(async()=>new Response('',{status:401})),null);
- await assert.rejects(readCookieSession(async()=>Response.json({code:200,data:{authenticated:true,user:{userId:'x'}}})));
+ await assert.rejects(readCookieSession(async()=>Response.json({data:{user:{id:'x'}}})));
 });
 test('standalone protected apps still reach the login gate when the catalog is unavailable',async()=>{
  let state;

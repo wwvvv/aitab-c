@@ -1,13 +1,15 @@
 import {createGuestReader} from './reader-guest.mjs';
+import {createIdentityApi} from '../identity-api.mjs';
 // Bind each open reader to either one account or the independent guest library.
 export function createReaderApi({fetchImpl=globalThis.fetch,guest=createGuestReader()}={}){
  let csrf='',owner,user=null,invalid=false;
+ const identityApi=createIdentityApi({fetchImpl});
  const changed=()=>Object.assign(Error('账号已变化，请关闭后重新打开阅读组件。'),{status:409,code:'READER_IDENTITY_CHANGED'});
  async function session(){
   if(invalid)throw changed();
-  const r=await fetchImpl('/dtab/auth/session',{credentials:'same-origin',cache:'no-store'});
   let next=null,nextCsrf='';
-  if(r.status!==401){const j=await r.json();if(!r.ok||!j.data?.csrfToken||!j.data?.user?.userId)throw Error(j.msg||'登录状态读取失败');next=j.data.user;nextCsrf=j.data.csrfToken;}
+  try{const value=await identityApi.session();next=value.user;nextCsrf=value.csrfToken;}
+  catch(error){if(error?.status!==401)throw Error(error?.message||'登录状态读取失败');}
   const nextOwner=next?.userId||'guest';
   if(owner!==undefined&&owner!==nextOwner){invalid=true;csrf='';user=null;throw changed();}
   owner=nextOwner;csrf=nextCsrf;user=next;return user;

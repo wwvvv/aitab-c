@@ -1,22 +1,27 @@
-// Identity on PostgreSQL: register, login, session, logout, password change.
+// Identity on PostgreSQL: register, login, session, profile, logout, password
+// change and account deletion.
 //
 // Every call opens one client on the caching-disabled binding and closes it in
-// `finally`. Authentication, session validity, and password writes must never be
-// served from a Hyperdrive cache entry, so this module never touches the cached
-// binding.
+// `finally`. Authentication, session validity, the registration switch and all
+// profile writes must never be served from a Hyperdrive cache entry, so this
+// module never touches the cached binding.
 import {randomBytes, randomUUID, createHash} from 'node:crypto';
-import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
+import {withClient, transaction, setLocal} from '../db/pg.mjs';
 import {hashPassword, verifyPassword, needsRehash} from '../security/argon2.mjs';
 import {csrfFor} from '../../../webos/ddli-api/src/lib/contracts.mjs';
+import {profileUpdate} from '../../../webos/ddli-lite/src/profile.mjs';
+import {getRegistration} from './registration.mjs';
 
 export const SESSION_COOKIE = 'aitab_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 10;
 
-const reject = (status, message) => Object.assign(new Error(message), {status});
-const authFailed = () => reject(401, '用户名或密码不正确');
-const badRequest = (message = '请求被拒绝') => reject(400, message);
+const reject = (status, message, code) => Object.assign(new Error(message), {status, code});
+const authFailed = () => reject(401, '用户名或密码不正确', 'AUTH_FAILED');
+const badRequest = (message = '请求被拒绝') => reject(400, message, 'BAD_REQUEST');
+const registrationClosed = () => reject(403, '注册未开放', 'REGISTRATION_CLOSED');
+const protectedResources = () => reject(409, '账号仍有受保护资源，无法注销', 'PROTECTED_RESOURCE');
 
 export function canonicalUsername(value) {
   if (typeof value !== 'string') throw badRequest();
@@ -41,6 +46,7 @@ function userDTO(row) {
     id: row.id,
     username: row.username,
     nickname: row.nickname || '',
+    avatar: row.avatar || '',
     email: row.email || '',
     roles: row.roles || [],
   };
@@ -110,14 +116,31 @@ async function clearAttempts(client, username) {
 }
 
 const USER_COLUMNS = `
-  m.id, m.username, m.password_hash, m.nickname, m.email, m.disabled,
+  m.id, m.username, m.password_hash, m.nickname, m.avatar, m.email, m.disabled,
   COALESCE((SELECT array_agg(r.role ORDER BY r.role)
             FROM aitab_lite.admin_roles r WHERE r.member_id = m.id), '{}') AS roles
 `;
 
-export function createIdentity({env, csrfSecret}) {
+// Owned resources whose deletion would orphan stored bytes, erase a financial
+// record, or remove an app that other accounts have added. Account deletion is
+// all-or-nothing: the caller clears these first, then retries.
+const PROTECTED_SQL = `
+SELECT
+  EXISTS (SELECT 1 FROM aitab_lite.files f
+           WHERE f.owner_id = $1 AND f.status <> 'deleted') AS files,
+  EXISTS (SELECT 1 FROM aitab_lite.catalog_apps a
+           WHERE a.developer_id = $1) AS apps,
+  EXISTS (SELECT 1 FROM aitab_lite.commerce_orders o
+           WHERE o.owner_id = $1) AS orders,
+  EXISTS (SELECT 1 FROM aitab_lite.admin_roles r
+           WHERE r.member_id = $1) AS admin
+`;
+
+export function createIdentity({env, csrfSecret, withClientImpl = withClient}) {
   if (!env) throw new Error('env required');
   const secure = String(env.APP_ORIGIN || '').startsWith('https:');
+  // Tests replace the client factory; production always uses the direct binding.
+  const db = (fn) => withClientImpl(env, fn);
 
   const json = (status, body, extraHeaders = {}) =>
     Response.json(body, {
@@ -136,18 +159,30 @@ export function createIdentity({env, csrfSecret}) {
     if (!body) throw badRequest();
     const username = canonicalUsername(body.username);
     const password = passwordInput(body.password);
+
+    // Refuse before spending an Argon2 hash, then re-check under the row lock in
+    // the insert transaction below. Only the second read decides.
+    const {registrationOpen} = await getRegistration(env, {withClientImpl});
+    if (!registrationOpen) throw registrationClosed();
+
     const hash = await hashPassword(password);
     const id = randomUUID();
 
-    return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+    return db(async (client) => {
       let row;
       try {
         row = await transaction(client, async (tx) => {
           await setLocal(tx, 'actor', id);
+          // Share lock: an operator closing the switch waits for this insert, and
+          // a registration that starts after the close reads `false`.
+          const settings = await tx.query(
+            'SELECT registration_open FROM aitab_lite.platform_settings WHERE singleton FOR SHARE',
+          );
+          if (settings.rows[0]?.registration_open !== true) throw registrationClosed();
           const inserted = await tx.query(
             `INSERT INTO aitab_lite.members(id, username, password_hash, nickname)
              VALUES ($1,$2,$3,$2)
-             RETURNING id, username, nickname, email`,
+             RETURNING id, username, nickname, avatar, email`,
             [id, username, hash],
           );
           await audit(tx, {
@@ -157,7 +192,7 @@ export function createIdentity({env, csrfSecret}) {
           return inserted.rows[0];
         });
       } catch (error) {
-        if (error?.code === '23505') throw reject(409, '用户名已被占用');
+        if (error?.code === '23505') throw reject(409, '用户名已被占用', 'USERNAME_TAKEN');
         throw error;
       }
 
@@ -182,7 +217,7 @@ export function createIdentity({env, csrfSecret}) {
     const username = canonicalUsername(body.username);
     const password = passwordInput(body.password, 1);
 
-    return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+    return db(async (client) => {
       await chargeAttempt(client, username);
       const {rows} = await client.query(
         `SELECT ${USER_COLUMNS} FROM aitab_lite.members m WHERE m.username = $1`,
@@ -239,7 +274,7 @@ export function createIdentity({env, csrfSecret}) {
   async function currentSession(request) {
     const token = readCookie(request, SESSION_COOKIE);
     if (!token) throw reject(401, '未登录');
-    return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+    return db(async (client) => {
       const {rows} = await client.query(
         `SELECT ${USER_COLUMNS}
            FROM aitab_lite.sessions s
@@ -261,7 +296,7 @@ export function createIdentity({env, csrfSecret}) {
   async function logout(request, requestId) {
     const token = readCookie(request, SESSION_COOKIE);
     if (token) {
-      await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+      await db(async (client) => {
         await client.query('UPDATE aitab_lite.sessions SET revoked = true WHERE token_hash = $1', [tokenHash(token)]);
         await audit(client, {
           action: 'identity.logout', resourceType: 'session',
@@ -279,7 +314,7 @@ export function createIdentity({env, csrfSecret}) {
     const current = passwordInput(body.current, 1);
     const next = passwordInput(body.next);
 
-    return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+    return db(async (client) => {
       const ok = await verifyPassword(member.password_hash, current);
       if (!ok) throw authFailed();
       const hash = await hashPassword(next);
@@ -309,13 +344,112 @@ export function createIdentity({env, csrfSecret}) {
     });
   }
 
-  return Object.freeze({register, login, session, logout, changePassword, currentSession});
+  async function profile(request) {
+    const {member} = await currentSession(request);
+    return json(200, {data: {user: userDTO(member)}});
+  }
+
+  // The body carries the profile field only. `profileUpdate` accepts exactly one
+  // of nickname/avatar and rejects every extra key, so a client cannot name a
+  // target user or smuggle a role change into the same request.
+  async function updateProfile(request, requestId) {
+    const {member} = await currentSession(request);
+    const body = await request.json().catch(() => null);
+    let update;
+    try {
+      update = profileUpdate(body);
+    } catch {
+      throw badRequest('昵称或头像不符合要求');
+    }
+    const nickname = Object.hasOwn(update, 'nickname') ? update.nickname : null;
+    const avatar = Object.hasOwn(update, 'avatar') ? update.avatar : null;
+
+    return db(async (client) => {
+      const user = await transaction(client, async (tx) => {
+        await setLocal(tx, 'actor', member.id);
+        const updated = await tx.query(
+          `UPDATE aitab_lite.members
+              SET nickname = COALESCE($2, nickname),
+                  avatar = COALESCE($3, avatar)
+            WHERE id = $1 AND disabled = false
+            RETURNING id`,
+          [member.id, nickname, avatar],
+        );
+        // The session can be revoked between the read above and this write; an
+        // update that matched no row is treated as a dead session.
+        if (!updated.rowCount) throw reject(401, '未登录', 'NO_SESSION');
+        await audit(tx, {
+          actorId: member.id,
+          action: Object.hasOwn(update, 'nickname') ? 'identity.profile.nickname' : 'identity.profile.avatar',
+          resourceType: 'member', resourceId: member.id, requestId, result: 'allow',
+        });
+        const {rows} = await tx.query(
+          `SELECT ${USER_COLUMNS} FROM aitab_lite.members m WHERE m.id = $1`,
+          [member.id],
+        );
+        return rows[0];
+      });
+      return json(200, {data: {user: userDTO(user)}});
+    });
+  }
+
+  // Account deletion happens in one transaction: password check, protected
+  // resource check, session removal and member removal commit together. A
+  // failure at any step leaves the account and every session intact.
+  async function deleteAccount(request, requestId) {
+    const {member} = await currentSession(request);
+    const body = await request.json().catch(() => null);
+    if (!body || Object.keys(body).length !== 1 || !Object.hasOwn(body, 'currentPassword')) {
+      throw badRequest();
+    }
+    const password = passwordInput(body.currentPassword, 1);
+
+    return db(async (client) => {
+      try {
+        await transaction(client, async (tx) => {
+          const locked = await tx.query(
+            'SELECT id, password_hash, disabled FROM aitab_lite.members WHERE id = $1 FOR UPDATE',
+            [member.id],
+          );
+          const row = locked.rows[0];
+          if (!row || row.disabled) throw reject(401, '未登录', 'NO_SESSION');
+          if (!(await verifyPassword(row.password_hash, password))) throw authFailed();
+
+          const {rows} = await tx.query(PROTECTED_SQL, [member.id]);
+          const held = rows[0] || {};
+          if (held.files || held.apps || held.orders || held.admin) throw protectedResources();
+
+          await tx.query('DELETE FROM aitab_lite.sessions WHERE member_id = $1', [member.id]);
+          await audit(tx, {
+            actorId: member.id, action: 'identity.account.delete', resourceType: 'member',
+            resourceId: member.id, requestId, result: 'allow',
+          });
+          await tx.query('DELETE FROM aitab_lite.members WHERE id = $1', [member.id]);
+        }, {actor: member.id});
+      } catch (error) {
+        // A leftover legacy row still points at this member: that is a protected
+        // resource, not an internal error, and nothing was committed.
+        if (error?.code === '23503') throw protectedResources();
+        throw error;
+      }
+      return json(200, {data: {ok: true}}, {'Set-Cookie': clearedCookie({secure})});
+    });
+  }
+
+  return Object.freeze({
+    register, login, session, logout, changePassword, currentSession,
+    profile, updateProfile, deleteAccount,
+  });
 }
 
 export const IDENTITY_ROUTES = Object.freeze([
+  ['GET', '/api/v1/auth/registration'],
   ['POST', '/api/v1/auth/register'],
   ['POST', '/api/v1/auth/login'],
   ['POST', '/api/v1/auth/logout'],
   ['GET', '/api/v1/auth/session'],
   ['POST', '/api/v1/auth/password'],
+  ['GET', '/api/v1/me/profile'],
+  ['PATCH', '/api/v1/me/profile'],
+  ['DELETE', '/api/v1/me/account'],
 ]);

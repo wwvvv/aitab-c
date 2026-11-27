@@ -7,7 +7,7 @@
 //   3. A grant records its source. Revoking a test invitation cannot touch a
 //      purchase, and a purchase cannot be cancelled by expiring a trial.
 import {createHash, randomBytes, randomUUID} from 'node:crypto';
-import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
+import {withClient, transaction, setLocal} from '../db/pg.mjs';
 
 // 32-character alphabet: uppercase letters and digits with 0/O/1/I removed so a
 // code read off a screen cannot be mistyped into a different valid code.
@@ -156,7 +156,7 @@ export async function createInvitation(env, {creatorId, input, requestId}) {
     throw reject(400, '试用天数不正确', 'BAD_TRIAL');
   }
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     // Ownership check: a creator may only invite a range they manage.
     if (scope === 'app') {
       const {rows} = await client.query(
@@ -234,7 +234,7 @@ export async function createInvitation(env, {creatorId, input, requestId}) {
 // a social preview bot costs nothing.
 export async function previewInvitation(env, {code}) {
   const normalised = normaliseCode(code);
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT i.id, i.scope, i.app_id, i.creator_id, i.quota, i.redeemed_count,
               i.trial_days, i.disabled, i.claim_deadline
@@ -272,7 +272,7 @@ export async function redeemInvitation(env, {code, ownerId, requestId, address})
   const normalised = normaliseCode(code);
   const digest = hashCode(normalised);
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     // Rate limits run before any state read so guessing is expensive, and they
     // commit independently of the outcome below.
     await chargeFailures(client, [
@@ -373,7 +373,7 @@ export async function redeemInvitation(env, {code, ownerId, requestId, address})
 // Disabling stops future claims. Grants already issued stay valid; removing them
 // is a separate, audited decision.
 export async function disableInvitation(env, {id, actorId, requestId}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actorId);
       const {rows} = await tx.query(
@@ -397,7 +397,7 @@ export async function disableInvitation(env, {id, actorId, requestId}) {
 // Revoking one grant removes only that source. A purchase row for the same app
 // is a different row and stays untouched.
 export async function revokeGrant(env, {grantId, actorId, requestId}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actorId);
       const {rows} = await tx.query(
@@ -434,7 +434,7 @@ export async function revokeGrant(env, {grantId, actorId, requestId}) {
 // Effective access for one account and app, in the documented priority order:
 // account state, any live access source, then the target release.
 export async function effectiveAccess(env, {ownerId, appId}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT g.source, g.expires_at, g.revoked_at
          FROM aitab_lite.access_grants g

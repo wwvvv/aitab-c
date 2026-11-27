@@ -1,4 +1,5 @@
 import {identityGuard} from './identity-guard.mjs';
+import {createIdentityApi} from './identity-api.mjs';
 
 async function json(path, options={}) {
   const response=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});
@@ -8,10 +9,10 @@ async function json(path, options={}) {
 }
 async function session(){
   let value;
-  try{value=await json('/dtab/auth/session',{headers:{'X-Dtab-Client':'newtab-v1'}});}
-  catch(error){if(error.status!==401)throw error;value={authenticated:false,user:null};}
-  identityGuard.check(value.authenticated?value.user:null);
-  return value;
+  try{value=await createIdentityApi().session();}
+  catch(error){if(error.status!==401)throw error;value=null;}
+  identityGuard.check(value?.user??null);
+  return value?{authenticated:true,user:value.user,csrfToken:value.csrfToken}:{authenticated:false,user:null};
 }
 export async function loadAppCenterStats(){
   const before=await session(),value=await json('/dtab/app-center/stats'),after=await session();

@@ -18,10 +18,9 @@ export function adaptItabResetModule(bytes){
 export function adaptItabResetConfig(bytes){
  pinned(bytes,'59541bf712cc2d03ed13dbef25c908632ecc0a85370b9a462d7741b7ca630cf8');
  return Buffer.from(`import {L as messageBox} from './vendor-element-plus-n6HoeMX0.js';
-import {nativeBridge} from '/ddli.cn/native-bridge.mjs';
 import {FLUSH_CONFIG} from './save_config-C9LmUyD5.js';
 import {createDesktopReset} from '/ddli.cn/desktop-reset.mjs';
-const reset=createDesktopReset({storage:localStorage,fetchImpl:fetch,bridge:nativeBridge,flush:FLUSH_CONFIG,reload:()=>location.reload(),
+const reset=createDesktopReset({storage:localStorage,fetchImpl:fetch,flush:FLUSH_CONFIG,reload:()=>location.reload(),
  confirm:async({kind,template})=>{
  const scope=kind==='icon'?'只替换图标分组及链接映射，保留壁纸和布局':'只替换壁纸、布局等设置，保留图标分组';
  try{await messageBox.confirm('采用本站默认模板版本 '+template.version+'。'+scope+'。便签和待办不变，取消不会重置。','重置预览',{

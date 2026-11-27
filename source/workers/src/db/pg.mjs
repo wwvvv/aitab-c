@@ -1,14 +1,11 @@
 // PostgreSQL access for the platform baseline.
 //
-// Two Hyperdrive bindings exist and are chosen by purpose, never by call site:
-//   HYPERDRIVE_CACHED  caching enabled  - read-only, cacheable catalogue queries
-//   HYPERDRIVE_DIRECT  caching disabled - writes, transactions, auth, grants,
-//                                          payments, quota, sync versions
+// One binding only: HYPERDRIVE_DIRECT, caching disabled. Every path - reads
+// included - must observe the value just committed, so no call site chooses a
+// binding and no query result is cached or memoized in this module.
 //
-// A write never invalidates an entry the cached binding already holds, so any
-// read that must observe a just-committed value goes through the direct binding.
-//
-// One client per request, released in `finally`. No module-level singleton.
+// `getDb(env)` creates a fresh client; `withClient(env, fn)` owns its lifecycle
+// and always closes it. No module-level singleton, no connection reuse.
 import {Client} from 'pg';
 
 export const CONNECT_TIMEOUT_MS = 15_000;
@@ -18,7 +15,6 @@ export const STATEMENT_TIMEOUT_MS = 60_000;
 export const LOCK_TIMEOUT_MS = 5_000;
 export const IDLE_TX_TIMEOUT_MS = 30_000;
 
-export const HYPERDRIVE_CACHED = 'HYPERDRIVE_CACHED';
 export const HYPERDRIVE_DIRECT = 'HYPERDRIVE_DIRECT';
 
 // Every user-visible failure from this layer is the same message: the platform
@@ -26,26 +22,18 @@ export const HYPERDRIVE_DIRECT = 'HYPERDRIVE_DIRECT';
 export const serviceUnavailable = () =>
   Object.assign(new Error('服务暂不可用'), {status: 503, retryable: true, code: 'DB_UNAVAILABLE'});
 
-function bindingFor(env, mode) {
-  return mode === HYPERDRIVE_CACHED ? env?.HYPERDRIVE_CACHED : env?.HYPERDRIVE_DIRECT;
-}
-
-// Hyperdrive bindings expose `connectionString`. Local development without a
-// Hyperdrive config falls back to an explicit URL variable so the same code path
-// is exercised against the isolated PostgreSQL container.
-export function connectionString(env, mode) {
-  const binding = bindingFor(env, mode);
+// Only Hyperdrive supplies the Worker's authority database connection.
+function resolveConnectionString(env) {
+  const binding = env?.[HYPERDRIVE_DIRECT];
   if (binding && typeof binding.connectionString === 'string' && binding.connectionString) {
     return binding.connectionString;
   }
-  const fallback = mode === HYPERDRIVE_CACHED ? env?.DATABASE_URL_CACHED : env?.DATABASE_URL_DIRECT;
-  if (typeof fallback === 'string' && fallback) return fallback;
   throw serviceUnavailable();
 }
 
-export function createClientConfig(env, mode) {
+function createClientConfig(env) {
   return {
-    connectionString: connectionString(env, mode),
+    connectionString: resolveConnectionString(env),
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
     idleTimeoutMillis: IDLE_TIMEOUT_MS,
     query_timeout: QUERY_TIMEOUT_MS,
@@ -58,14 +46,15 @@ export function createClientConfig(env, mode) {
   };
 }
 
-export function createClient(env, mode) {
-  return new Client(createClientConfig(env, mode));
+// A new client per call. Callers never hold one across requests.
+export function getDb(env) {
+  return new Client(createClientConfig(env));
 }
 
 // Opens a client, runs `fn`, always closes. Connection failures surface as the
 // single service-unavailable error rather than a driver stack.
-export async function withClient(env, mode, fn) {
-  const client = createClient(env, mode);
+export async function withClient(env, fn) {
+  const client = getDb(env);
   try {
     try {
       await client.connect();
@@ -108,6 +97,3 @@ export async function transaction(client, fn, {actor} = {}) {
 export async function advisoryXactLock(client, key) {
   await client.query('SELECT pg_advisory_xact_lock($1)', [key]);
 }
-
-export const DEFAULT_DB_MODE = HYPERDRIVE_DIRECT;
-export const READ_CACHE_MODE = HYPERDRIVE_CACHED;

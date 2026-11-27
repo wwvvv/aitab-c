@@ -7,18 +7,40 @@
 // Routes are (method, pattern, operation) triples. `operation` is the RBAC key
 // checked before the handler runs, so a route cannot exist without a permission
 // that guards it.
+//
+// CSRF: the token is derived from the verified Access assertion and handed out
+// by GET /open/api/v1/session. A mutation must send it back in X-CSRF-Token;
+// Origin and Sec-Fetch-Site are checked in the same step.
 import {withCors, assertCsrf} from '../security/cors.mjs';
 import {verifyAccessJwt} from '../security/access.mjs';
 import {resolveActor, authorize, grantRole, revokeRole, readAudit, ROLES} from './rbac.mjs';
+import {getRegistration, setRegistration} from './registration.mjs';
+import {csrfFor} from '../../../webos/ddli-api/src/lib/contracts.mjs';
 import {
   listReviewQueue, claimReview, decideReview, listReviews, publishRelease,
   suspendApp, resumeApp, rollbackApp, listPublicationEvents,
 } from './publication.mjs';
 
+const DEFAULT_REGISTRATION = Object.freeze({getRegistration, setRegistration});
+
 const json = (status, body) => Response.json(body, {
   status,
   headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'},
 });
+
+const badInput = (message = '请求参数不正确') =>
+  Object.assign(new Error(message), {status: 400, code: 'BAD_INPUT'});
+
+// The switch is a single boolean and nothing else. Extra keys are refused so a
+// caller cannot smuggle a second setting into the same write.
+function registrationInput(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw badInput();
+  const keys = Object.keys(body);
+  if (keys.length !== 1 || keys[0] !== 'registrationOpen' || typeof body.registrationOpen !== 'boolean') {
+    throw badInput();
+  }
+  return body.registrationOpen;
+}
 
 function compile(pattern) {
   const names = [];
@@ -31,8 +53,19 @@ function compile(pattern) {
 
 const ROUTES = [
   ['GET', '/open/api/v1/session', 'admin.session.read', async (ctx) => ({
-    actor: ctx.actor, roles: ROLES, requestId: ctx.requestId,
+    actor: ctx.actor, roles: ROLES, csrfToken: ctx.csrfToken,
+    requestId: ctx.requestId,
   })],
+
+  // Registration switch. Reads require the permission too, so the value does
+  // not become an anonymous oracle through this surface. The write is attributed
+  // to the resolved actor; the register endpoint re-checks the value inside its
+  // own database transaction, so closing here takes effect on the next attempt.
+  ['GET', '/open/api/v1/settings/registration', 'admin.settings.registration',
+    async (ctx) => ctx.registration.getRegistration(ctx.env)],
+
+  ['PUT', '/open/api/v1/settings/registration', 'admin.settings.registration',
+    async (ctx) => ctx.registration.setRegistration(ctx.env, registrationInput(ctx.body), ctx.actor.id)],
 
   ['GET', '/open/api/v1/audit', 'admin.audit.read', async (ctx) => ({
     events: await readAudit(ctx.env, {limit: ctx.url.searchParams.get('limit')}),
@@ -142,15 +175,33 @@ function match(method, path) {
   return null;
 }
 
-export function createAdminApi({env, csrfSecret, fetcher = fetch}) {
+export function createAdminApi({
+  env, csrfSecret, fetcher = fetch,
+  verifyAccess = verifyAccessJwt,
+  resolveAccessActor = resolveActor,
+  authorizeOperation = authorize,
+  registration = DEFAULT_REGISTRATION,
+}) {
+  if (typeof csrfSecret !== 'string' || csrfSecret.length < 32) {
+    throw new Error('WORKER_CONFIGURATION_INVALID');
+  }
   return async function handleAdminApi(request) {
     const url = new URL(request.url);
     const requestId = crypto.randomUUID();
 
     return withCors(env, request, 'admin', async () => {
       let claims;
+      let csrfToken = '';
       try {
-        claims = await verifyAccessJwt({request, env, fetcher});
+        claims = await verifyAccess({request, env, fetcher});
+        // Bound to the Access subject, not to one assertion: Access rotates the
+        // JWT during a long session, and a token that expired with it would
+        // reject a legitimate write mid-page. The subject only ever leaves the
+        // server through the session response.
+        csrfToken = csrfFor(
+          typeof claims.sub === 'string' && claims.sub ? claims.sub : String(claims.email || ''),
+          csrfSecret,
+        );
       } catch (error) {
         // Recorded without an actor: the caller never proved a platform identity.
         return json(403, {
@@ -161,7 +212,7 @@ export function createAdminApi({env, csrfSecret, fetcher = fetch}) {
 
       let actor;
       try {
-        actor = await resolveActor(env, claims);
+        actor = await resolveAccessActor(env, claims);
       } catch {
         return json(403, {
           error: {code: 'NOT_ADMIN', message: '请求被拒绝', retryable: false},
@@ -175,14 +226,16 @@ export function createAdminApi({env, csrfSecret, fetcher = fetch}) {
         if (!route) throw Object.assign(new Error('请求不存在'), {status: 404, code: 'NOT_FOUND'});
 
         if (method !== 'GET' && method !== 'HEAD') {
+          // Access proves who the caller is, not that the request came from the
+          // management page: the double-submit token closes that gap, and the
+          // origin check inside assertCsrf refuses a cross-site form post.
           assertCsrf(env, request, {
             scope: 'admin',
-            expectedToken: request.headers.get('X-CSRF-Token'),
-            requireToken: false,
+            expectedToken: csrfToken,
           });
         }
 
-        await authorize(env, {
+        await authorizeOperation(env, {
           actor, operation: route.operation,
           resourceType: 'admin_api', resourceId: url.pathname, requestId,
         });
@@ -196,6 +249,7 @@ export function createAdminApi({env, csrfSecret, fetcher = fetch}) {
 
         const data = await route.handler({
           env, actor, request, url, params: route.params, requestId, body,
+          csrfToken, csrfSecret, registration,
         });
         return json(200, {data});
       } catch (error) {

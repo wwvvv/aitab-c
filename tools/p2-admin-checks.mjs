@@ -22,7 +22,9 @@ const container = 'aitab-v3-pg';
 const db = 'aitab_v3';
 
 const password = readFileSync(path.join(root, 'runtime/p2/pg.password'), 'utf8').trim();
-const env = {DATABASE_URL_DIRECT: `postgresql://postgres:${encodeURIComponent(password)}@127.0.0.1:15439/${db}`};
+// Host-side run: only the published local URL is known. The data layer maps it
+// onto HYPERDRIVE_DIRECT when no Hyperdrive binding is present.
+const env = {HYPERDRIVE_DIRECT: {connectionString: `postgresql://postgres:${encodeURIComponent(password)}@127.0.0.1:15439/${db}`}};
 
 const results = [];
 const record = (id, name, ok, detail) => {
@@ -76,7 +78,7 @@ const accessEnv = {ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD_TAG: AUD};
 
 const {verifyAccessJwt, resetCertsCache} = await import('../source/workers/src/security/access.mjs');
 const {resolveActor, can, authorize, grantRole, revokeRole, readAudit} = await import('../source/workers/src/pg/rbac.mjs');
-const {withClient, transaction, setLocal, advisoryXactLock, HYPERDRIVE_DIRECT, CONNECT_TIMEOUT_MS,
+const {withClient, transaction, setLocal, advisoryXactLock, CONNECT_TIMEOUT_MS,
        QUERY_TIMEOUT_MS, STATEMENT_TIMEOUT_MS, LOCK_TIMEOUT_MS, IDLE_TX_TIMEOUT_MS, IDLE_TIMEOUT_MS} =
   await import('../source/workers/src/db/pg.mjs');
 
@@ -253,7 +255,7 @@ record('P2-06a', '并发授予不产生重复角色', concurrent.rows === 1,
 
 // A write inside a revoked transaction must not persist.
 const rollback = await (async () => {
-  await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  await withClient(env, async (client) => {
     try {
       await transaction(client, async (tx) => {
         await setLocal(tx, 'actor', 'p2-rollback');
@@ -270,7 +272,7 @@ record('P2-06b', '事务失败整体回滚', rollback !== 'should-not-persist', 
 const poolProbe = await (async () => {
   const before = Number(psql('SELECT count(*) FROM pg_stat_activity'));
   await Promise.all(Array.from({length: 8}, () =>
-    withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+    withClient(env, async (client) => {
       await client.query('SELECT 1');
     })));
   // Give the server a moment to reap the closed backends.
@@ -283,7 +285,7 @@ record('P2-07a', '每请求客户端在结束后释放',
   `并发 8 次后 pg_stat_activity ${poolProbe.before} → ${poolProbe.after}`);
 
 const settingsProbe = await (async () => {
-  const out = await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  const out = await withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT current_setting('statement_timeout') AS st,
               current_setting('lock_timeout') AS lt,
@@ -299,14 +301,14 @@ record('P2-14a', '库端三项超时生效',
 
 // SET LOCAL must not survive its transaction.
 const localScope = await (async () => {
-  await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  await withClient(env, async (client) => {
     await transaction(client, async (tx) => {
       await setLocal(tx, 'actor', 'p2-scoped');
     });
     const {rows} = await client.query("SELECT current_setting('aitab.actor', true) AS actor");
     return rows[0];
   });
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query("SELECT current_setting('aitab.actor', true) AS actor");
     return rows[0].actor;
   });
@@ -316,9 +318,9 @@ record('P2-14b', 'SET LOCAL 随事务结束清除', !localScope, `事务外读�
 // --- P2-08 fresh read through the direct binding ---------------------------
 const freshRead = await (async () => {
   const id = nobody.id;
-  await withClient(env, HYPERDRIVE_DIRECT, (client) =>
+  await withClient(env, (client) =>
     client.query(`UPDATE aitab_lite.members SET nickname='fresh-value' WHERE id='${id}'`));
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(`SELECT nickname FROM aitab_lite.members WHERE id='${id}'`);
     return rows[0].nickname;
   });

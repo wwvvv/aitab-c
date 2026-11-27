@@ -1,15 +1,20 @@
+import {createIdentityApi} from './identity-api.mjs';
+
 class UploadAuthError extends Error {
  constructor(message,openLogin=false){super(message);this.status=401;this.openLogin=openLogin;}
 }
 
 async function uploadAsset(file,purpose){
- const options={credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'X-Dtab-Client':'newtab-v1'}};
+ const api=createIdentityApi(),options={credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'X-Dtab-Client':'newtab-v1'}};
  const session=async()=>{
-  const response=await fetch('/dtab/auth/session',options);
-  if(response.status===401)throw new UploadAuthError('请先登录',true);
-  const result=await response.json(),current=result.data;
-  if(!response.ok||result.code!==200||!current?.authenticated||!current.user?.userId||!current.csrfToken)throw Error('登录状态读取失败');
-  return current;
+  try{
+   const current=await api.session();
+   if(!current.user?.userId||!current.csrfToken)throw Error('登录状态读取失败');
+   return current;
+  }catch(error){
+   if(error?.status===401)throw new UploadAuthError('请先登录',true);
+   throw Error('登录状态读取失败');
+  }
  };
  const owner=await session(),body=new FormData();body.append('file',file);body.append('purpose',purpose);
  const response=await fetch('/dtab/assets',{...options,method:'POST',headers:{...options.headers,'X-Dtab-CSRF':owner.csrfToken},body});
@@ -32,7 +37,7 @@ export async function ossUpload({path,file}){
    if(error.openLogin){
     let open;
     try{({default:open}=await import('/chunks/create_login-dQijezXJ.js'));open('login');}
-    catch{throw Error('请先登录后重试');}
+    catch{throw error;}
    }
    throw error;
   }

@@ -1,10 +1,9 @@
-import {clientIpForLogin,publicHealthzResponse,shouldExposeHealthzDetails} from './origin-gateway.mjs';
+import {publicHealthzResponse,shouldExposeHealthzDetails} from './origin-gateway.mjs';
 import initialDesktop from '../../../artifacts/workers/default-desktop.json' with {type: 'json'};
 import largeAssets from '../../../artifacts/workers/large-assets.json' with {type: 'json'};
 import {serveRuntimeAsset} from './runtime-assets.mjs';
 import {createLiveAssets,isLiveAssetPath} from './aitab-assets-live.mjs';
 import {createBingAssets,isBingAssetPath} from './bing-assets.mjs';
-import {createAuth} from './auth.mjs';
 import {createAdmin} from './admin.mjs';
 import {createSiteSettingsHandler} from './site-settings.mjs';
 import {createPersonalServices} from './personal.mjs';
@@ -22,7 +21,6 @@ import {createGallery} from './gallery.mjs';
 import {decodeDesktop} from './icon-map.mjs';
 import {privacyPage} from './privacy.mjs';
 import {readCookie,validCSRF} from '../../webos/ddli-api/src/lib/contracts.mjs';
-import {createAuthHandler} from '../../webos/ddli-lite/src/auth-handler.mjs';
 import {createAdminHandler} from '../../webos/ddli-lite/src/admin-handler.mjs';
 import {createDocumentHandler} from '../../webos/ddli-lite/src/handler.mjs';
 import {createNotesHandler} from '../../webos/ddli-lite/src/notes-v2-handler.mjs';
@@ -41,6 +39,36 @@ import {createPgApi} from './pg/router.mjs';
 import {createAdminApi} from './pg/admin-router.mjs';
 
 const json=(status,data)=>Response.json(status===200?{code:200,data}:{code:status,msg:data},{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+
+// The legacy desktop credential. S4-b retires it: it is never read for identity,
+// so every old protected route below answers as anonymous and the only place it
+// still appears is the expiry that removes it from the browser.
+const LEGACY_SESSION_COOKIE='ddli_web_token';
+const legacyCookieExpired=(path,secure)=>`${LEGACY_SESSION_COOKIE}=; Path=${path}; HttpOnly; SameSite=Lax; Max-Age=0${secure?' Secure':''}`;
+
+// A request with the old cookie present is re-issued without that cookie, in
+// place: no handler, session lookup or CSRF check below can see it. Other
+// cookies are untouched.
+function withoutLegacySession(request){
+ const raw=request.headers.get('Cookie');
+ if(!raw)return request;
+ const parts=raw.split(';').map(part=>part.trim()).filter(Boolean);
+ const kept=parts.filter(part=>part.slice(0,part.indexOf('=')).trim()!==LEGACY_SESSION_COOKIE);
+ if(kept.length===parts.length)return request;
+ const headers=new Headers(request.headers);
+ if(kept.length)headers.set('Cookie',kept.join('; '));else headers.delete('Cookie');
+ return new Request(request,{headers});
+}
+
+// `/` and `/dtab` are entry documents, not identity surfaces: the stale cookie is
+// expired on the way out and nothing else about the response changes.
+function expireLegacySession(response,secure){
+ if(!(response instanceof Response))return response;
+ const headers=new Headers(response.headers);
+ for(const path of ['/','/dtab'])headers.append('Set-Cookie',legacyCookieExpired(path,secure));
+ return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+}
+
 const runtimeAssets=new Map(Object.entries(largeAssets).flatMap(([path,asset])=>[[path,asset],['/'+asset.key,asset]]));
 // Workerd rejects redirect:"error"; manual + explicit rejection keeps the same
 // no-follow security boundary as the existing Node public-data clients.
@@ -57,6 +85,11 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  if(base.origin!==origin||(!allowLocal&&base.protocol!=='https:')||typeof env.CSRF_SECRET!=='string'||env.CSRF_SECRET.length<32)throw Error('WORKER_CONFIGURATION_INVALID');
  const isCdn=!!env.PUBLIC_ASSET_ORIGIN&&url.origin===env.PUBLIC_ASSET_ORIGIN;
  if(url.origin!==origin&&!isCdn)return json(403,'请求来源不正确');
+ // From here on the request carries no legacy identity. Anything below may still
+ // serve anonymous public reads, but a protected legacy route cannot resolve a
+ // session from the retired cookie.
+ request=withoutLegacySession(request);
+ const clearsLegacyCredential=path==='/'||path==='/dtab';
  if(isLiveAssetPath(path))return createLiveAssets()(request);
  if(isBingAssetPath(path))return createBingAssets()(request);
  // The bundled front end would post usage events to a third-party endpoint.
@@ -85,7 +118,12 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  if(path.startsWith('/api/v1/')){
   return createPgApi({env,csrfSecret:env.CSRF_SECRET})(request);
  }
- const db=env.DB,auth=createAuth({db}),options={origin,csrfSecret:env.CSRF_SECRET,cookieName:'ddli_web_token',allowLocal};
+ // The legacy auth surface is gone: register, login, session, password, profile,
+ // account deletion and logout all minted or read the D1 credential this batch
+ // retires. It is refused before any handler or database work, so no legacy
+ // session can be created, refreshed or inspected here.
+ if(path==='/dtab/auth'||path.startsWith('/dtab/auth/'))return json(410,'旧认证已停用');
+ const db=env.DB,options={origin,csrfSecret:env.CSRF_SECRET,cookieName:'ddli_web_token',allowLocal};
  if(/^\/dtab\/(?:admin\/)?billing(?:\/|$)/.test(path))return json(404,'请求不存在');
  if(['/dtab/feedback','/dtab/feedback/challenge','/dtab/feedback/verify','/dtab/admin/feedback'].includes(path))return createFeedbackHandler({db,...options})(request);
  if(path.startsWith('/ddli-ai/')||path.startsWith('/dtab/ai/'))return createAiHandler({db,...options})(request);
@@ -96,18 +134,13 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  if(path.startsWith('/dtab/admin/app-storage/'))return createAppStorage({db,env}).handle(request);
  if(path.startsWith('/dtab/admin/storage/'))return createStorageManagement({db,env}).handle(request);
  if(path==='/dtab/admin/gallery/settings'||path==='/dtab/gallery'||path.startsWith('/dtab/gallery/'))return createGallery({db,env}).handle(request);
- const catalogs=createCatalogServices({db,auth,...options,weather:createWeather({fetchImpl:publicFetch}),fetchImpl:publicFetch}),admin=createAdmin({db,catalogs}),personal=createPersonalServices({db}),reader=createReader({db,env});
+ const catalogs=createCatalogServices({db,...options,weather:createWeather({fetchImpl:publicFetch}),fetchImpl:publicFetch}),admin=createAdmin({db,catalogs}),personal=createPersonalServices({db}),reader=createReader({db,env});
  if(path==='/translate/text')return createRestoredTranslateHandler({fetcher:publicFetch})(request);
  if(['/dtab/site-settings','/dtab/site/help','/dtab/site/contact'].includes(path))return createSiteSettingsHandler({db,origin,site:gateway.site})(request);
  const template=createTemplate(initialDesktop),siteTemplate=createSiteTemplate({fallback:template,createTemplate,readDefault:async()=>{const row=await db.prepare('SELECT default_desktop FROM site_settings WHERE singleton=1').first();return row?.default_desktop?JSON.parse(row.default_desktop):null;}});
  if(path==='/dtab/sync')return createSyncHandler({sync:personal.createSync({initialDesktop:template.desktop}),...options})(request);
  if(templatePaths.has(path))return siteTemplate.handle(request);
  if(catalogs.publicApi.paths.has(path))return catalogs.publicApi.handle(request);
- if(path.startsWith('/dtab/auth/')){
-  if(gateway.registrationClosed&&path==='/dtab/auth/registration'&&request.method==='GET')return json(200,{registrationOpen:false});
-  if(gateway.registrationClosed&&path==='/dtab/auth/register'&&request.method==='POST')return json(403,'注册未开放');
-  return createAuthHandler({auth,...options,loginClient:clientIpForLogin(request,{allowLocal,gateway})})(request);
- }
  if(path==='/dtab/admin/assets/settings')return createAssetSettingsHandler({settings:fileServices.settings,...options})(request);
  if(path==='/dtab/admin/reader/cleanup'){
   if(request.method!=='POST')return json(405,'请求方式不支持');const token=readCookie(request.headers,options.cookieName);await session(db,token,{admin:true});if(request.headers.get('origin')!==origin||request.headers.get('x-dtab-client')!=='newtab-v1'||!validCSRF(request.headers.get('x-dtab-csrf'),token,options.csrfSecret))throw fail(403);return json(200,await reader.cleanup(token));
@@ -134,5 +167,6 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  if(path.startsWith('/memora/')&&!path.slice('/memora/'.length).split('/').some(part=>part.startsWith('_')||part.includes('.')))url.pathname='/memora/index.html';
  if(path==='/lightread/')url.pathname='/lightread/index.html';
  if(path==='/admin/')url.pathname='/admin/index.html';
- return env.ASSETS.fetch(new Request(url,request));
+ const served=await env.ASSETS.fetch(new Request(url,request));
+ return clearsLegacyCredential?expireLegacySession(served,base.protocol==='https:'):served;
 }

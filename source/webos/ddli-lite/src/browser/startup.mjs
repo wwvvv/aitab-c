@@ -2,40 +2,47 @@ import {identityGuard,watchIdentity} from './identity-guard.mjs';
 import {waitForLoginTransition} from './login-selection.mjs';
 // Run before any native store initializes: never display a former account's cache.
 export const ownerKey='ddli2331-cache-owner';
+const sessionHeaders={Accept:'application/json'};
+
 export async function prepareNativeSession({fetchImpl=fetch,storage=localStorage,clearCache}){
- const response=await fetchImpl('/dtab/auth/session',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'X-Dtab-Client':'newtab-v1'}});
- const body=await response.json();
- if(response.status!==401&&(!response.ok||body.code!==200))throw Error('无法确认登录状态，请刷新重试');
- const user=response.status===401?null:body.data?.user;
- if(response.status!==401&&(!body.data?.authenticated||!user?.userId))throw Error('登录状态响应不完整');
+ let response,body;
+ try{
+  response=await fetchImpl('/api/v1/auth/session',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:sessionHeaders});
+  if(response.status!==401)body=await response.json();
+ }catch{throw Error('无法确认登录状态，请刷新重试');}
+ if(response.status!==401&&!response.ok)throw Error('无法确认登录状态，请刷新重试');
+ const raw=response.status===401?null:body?.data?.user;
+ if(response.status!==401&&(!raw||typeof raw.id!=='string'||!raw.id||typeof body?.data?.csrfToken!=='string'||!body.data.csrfToken))throw Error('登录状态响应不完整');
+ const user=raw?{...raw,userId:raw.id}:null;
  const owner=storage.getItem(ownerKey),next=user?.userId||null;
- if(owner!==next || (!next&&storage.getItem('token')))await clearCache();
- for(const oldKey of ['itabAsyncTime','itab-visitorid','itab-city']){
-  const value=storage.getItem(oldKey);if(value===null)continue;
-  const key='a'+oldKey;
-  if(storage.getItem(key)===null)storage.setItem(key,value);
-  storage.removeItem(oldKey);
- }
+ // A new platform account never inherits a previous local cache, and a guest
+ // never sees a signed-in account's cache. Old server-side data is untouched.
+ if(owner!==next||(!next&&storage.getItem('token')))await clearCache();
  if(next){
-  storage.setItem(ownerKey,next);storage.setItem('token',JSON.stringify('ddli-cookie-session'));
-  const raw=storage.getItem('userInfo');
-  if(raw){let info;try{info=JSON.parse(raw);}catch{/* Preserve unreadable existing data. */}
-   if(info&&typeof info==='object'&&!Array.isArray(info)&&Object.hasOwn(info,'itabAsyncTime')){
-    if(!Object.hasOwn(info,'aitabAsyncTime'))info.aitabAsyncTime=info.itabAsyncTime;
-    delete info.itabAsyncTime;storage.setItem('userInfo',JSON.stringify(info));
-   }
-  }
+  storage.setItem(ownerKey,next);storage.setItem('token',JSON.stringify('aitab-session'));
+ }else{
+  storage.removeItem(ownerKey);storage.removeItem('token');
  }
- else{storage.removeItem(ownerKey);storage.removeItem('token');}
  return user;
 }
 export async function prepare(){
+ // Legacy native stores use the same unversioned keys and IndexedDB names.
+ // Never initialize or clear them in an existing browser storage partition.
+ if(localStorage.getItem('aitab-storage-generation')!=='s4b'){
+  const databases=await indexedDB.databases();
+  if(localStorage.length||databases.length){
+   const owner=localStorage.getItem(ownerKey);
+   if(!owner||localStorage.getItem('token')!==JSON.stringify('aitab-session'))throw Error('此浏览器保留有旧站数据，请使用新的浏览器个人资料打开桌面');
+   const response=await fetch('/api/v1/auth/session',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:sessionHeaders});
+   if(!response.ok||(await response.json()).data?.user?.id!==owner)throw Error('无法确认本地数据所属账号，请使用新的浏览器个人资料打开桌面');
+  }
+  localStorage.setItem('aitab-storage-generation','s4b');
+ }
  await waitForLoginTransition();
- await prepareSiteSettings();
+ prepareSiteSettings();
  const [{default:database},{appStoreNotes:notesTable},{clearPersonalCache}]=await Promise.all([
   import('/chunks/indexdb-WNwWzq2q.js'),import('/chunks/indexdbAppStore-DQsLbYMY.js'),import('./personal-cache.mjs')]);
  const user=await prepareNativeSession({clearCache:()=>clearPersonalCache({storage:localStorage,database,notesTable})});
- await prepareNotesMode({user,storage:localStorage});
  identityGuard.bind(user);watchIdentity();
  if(!user)await seedGuestTemplate({storage:localStorage});
  const [{retireMiniGamesNav},{removeRetiredNav,removedComponents},{ensureDesktopEntries}]=await Promise.all([
@@ -120,15 +127,6 @@ export function upgradeBuiltInWallpaper(storage){
  storage.setItem('baseConfig',JSON.stringify(config));
  return true;
 }
-export async function prepareNotesMode({user,storage,fetchImpl=fetch}){
- if(!user)return;
- const response=await fetchImpl('/dtab/apps',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'X-Dtab-Client':'newtab-v1'}});
- const body=await response.json();
- if(!response.ok||body.code!==200||!body.data?.apps)throw Error('无法确认便签同步状态，请刷新重试');
- // Presence of the boolean advertises V2 protocol availability, not migration
- // completion. Native probe/upgrade UI decides whether this account needs migration.
- if(typeof body.data.notesV2==='boolean')storage.setItem('notesEnableV2','true');
-}
 export async function seedGuestTemplate({fetchImpl=fetch,storage}){
  // Retain guest edits; only initialize a fresh or identity-cleared desktop.
  if(storage.getItem('navConfig'))return false;
@@ -141,17 +139,12 @@ export async function seedGuestTemplate({fetchImpl=fetch,storage}){
  return true;
 }
 
-// Public metadata only: no changes to the native body, desktop or personal cache.
-export async function prepareSiteSettings({fetchImpl=fetch,document=globalThis.document,scope=globalThis}={}){
+// Public metadata only: no personal data request, no cache of an old endpoint.
+export function prepareSiteSettings({document=globalThis.document,scope=globalThis}={}){
  let basics={name:'AiTab',icon:'',description:'AiTab 个性化新标签页',helpUrl:'',contactUrl:''};
  if(document.querySelector('meta[name="aitab-brand"]')?.getAttribute?.('content')==='dtab'){
   basics={...basics,name:'DTab',description:'DTab 个性化新标签页',title:'DTab 新标签页'};
  }
- try{
-  const response=await fetchImpl('/dtab/site-settings',{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)});
-  const body=await response.json(),value=body.data;
-  if(response.ok&&body.code===200&&value&&Object.keys(basics).every(k=>typeof value[k]==='string')&&value.name.trim())basics=value;
- }catch{/* A metadata outage must not prevent the personal desktop from loading. */}
  const title=basics.title||(basics.name==='AiTab'?'AiTab 新标签页':basics.name);
  scope.__DDLI_SITE_BASICS__=Object.freeze({...basics,title});
  document.title=title;
@@ -160,4 +153,3 @@ export async function prepareSiteSettings({fetchImpl=fetch,document=globalThis.d
  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href',basics.icon||'/ddli.cn/brand/aitab-180.png');
  return basics;
 }
-

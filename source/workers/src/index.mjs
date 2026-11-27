@@ -35,13 +35,16 @@ export default {
    const path=new URL(gateway.request.url).pathname;
    const raw=await handleRequest(gateway.request,requestEnv,ctx,gateway);
    const {site}=gateway;
+   // The entry documents carry one header the rewrite must not drop: the expiry
+   // of the retired desktop cookie.
+   const expiredLegacyCookie=raw.headers.get('Set-Cookie');
    const response=site&&raw.ok&&raw.headers.get('content-type')?.includes('text/html')&&['/','/newtab.html','/index.html','/app.html'].includes(path)
     ? new HTMLRewriter()
       .on('title',{element(e){e.setInnerContent(site.title);}})
       .on('meta[name="description"]',{element(e){e.setAttribute('content',site.description);}})
       .on('link[rel="icon"]',{element(e){e.setAttribute('href',site.icon);}})
       .on('head',{element(e){e.prepend(`<meta name="aitab-brand" content="${site.id}">`,{html:true});}})
-      .transform(new Response(raw.body,{status:raw.status,headers:{'Content-Type':raw.headers.get('content-type'),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}}))
+      .transform(new Response(raw.body,{status:raw.status,headers:{'Content-Type':raw.headers.get('content-type'),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin',...(expiredLegacyCookie?{'Set-Cookie':expiredLegacyCookie}:{})}}))
     : raw;
    if(path==='/dtab/sync'||path==='/dtab/desktop')return await localizeResponse(response,desktopData);
    if(request.method==='GET'&&displayPaths.has(path))return await localizeResponse(response,displayData,mediaUrlPaths.has(path),path==='/wallpaper/random');

@@ -10,7 +10,7 @@ const PROBE_TIMEOUT_MS = 5000;
 async function probePostgres(env) {
   const started = Date.now();
   try {
-    const row = await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+    const row = await withClient(env, async (client) => {
       const result = await client.query('SELECT 1 AS ready');
       return result.rows[0]?.ready;
     });
@@ -36,10 +36,10 @@ export async function healthReport({env, fetcher = fetch}) {
   const postgres = await probePostgres(env);
   const tunnel = await probeTunnel(env, fetcher);
   const hyperdrive = {
-    // The direct binding is required to answer at all; without a connection
-    // string there is no edge path to the origin database.
-    ok: Boolean(env?.HYPERDRIVE_DIRECT?.connectionString || env?.DATABASE_URL_DIRECT),
-    cached: Boolean(env?.HYPERDRIVE_CACHED?.connectionString || env?.DATABASE_URL_CACHED),
+    // The direct binding is the only path; without a connection string there is
+    // no edge route to the origin database.
+    binding: HYPERDRIVE_DIRECT,
+    ok: Boolean(env?.HYPERDRIVE_DIRECT?.connectionString),
   };
   const ok = hyperdrive.ok && postgres.ok && tunnel.ok;
   return {

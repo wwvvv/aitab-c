@@ -1,4 +1,5 @@
 import {foreignLoginTransition,loginTransitionKey} from './login-selection.mjs';
+import {createIdentityApi} from './identity-api.mjs';
 export function createIdentityGuard({onMismatch=()=>{}}={}){
  let identity,blocked=false;
  return {
@@ -20,7 +21,13 @@ export function watchIdentity({target=window,storage=localStorage,guard=identity
  const check=async()=>{
   if(checking||stopped||doc.visibilityState==='hidden')return;
   checking=true;
-  try{const response=await fetchImpl('/dtab/auth/session',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'X-Dtab-Client':'newtab-v1'}});const body=await response.json();if(response.status===401)guard.check(null);else if(response.ok&&body.code===200&&body.data?.authenticated)guard.check(body.data.user);}catch{/* Offline is not an identity change. Writes still require session and CSRF. */}finally{checking=false;}
+  const identityApi=createIdentityApi({fetchImpl});
+  try{
+   let user;
+   try{({user}=await identityApi.session());}
+   catch(error){if(error?.status!==401)throw error;user=null;}
+   guard.check(user);
+  }catch{/* Offline is not an identity change. Writes still require session and CSRF. */}finally{checking=false;}
  };
  target.addEventListener('storage',storageChanged);target.addEventListener('focus',check);doc.addEventListener('visibilitychange',check);
  const timer=setTimer(check,30000);

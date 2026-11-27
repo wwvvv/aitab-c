@@ -10,7 +10,7 @@
 // conditional UPDATE, so concurrent callers cannot both run the verification, and
 // a repeat call on a `ready` record answers with that record instead of failing.
 import {randomUUID} from 'node:crypto';
-import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
+import {withClient, transaction, setLocal} from '../db/pg.mjs';
 import {
   presign, signRequest, assertObjectKey, UPLOAD_TTL_SECONDS,
 } from '../storage/sigv4.mjs';
@@ -156,7 +156,7 @@ export async function createUpload(env, {actorId, input = {}, requestId}) {
     expires: UPLOAD_TTL_SECONDS,
   });
 
-  await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  await withClient(env, async (client) => {
     await transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actorId);
       await tx.query(
@@ -224,7 +224,7 @@ export async function presignParts(env, {actorId, uploadId, from = 1, count = 20
   if (!Number.isInteger(start) || start < 1) throw badInput('分片起始值不正确');
   if (!Number.isInteger(take) || take < 1 || take > 100) throw badInput('分片数量不正确');
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const row = await loadRecord(client, {actorId, uploadId});
     if (row.mode !== 'multipart') throw badInput('该上传不是分片模式');
     if (row.status !== 'registered' && row.status !== 'uploading') {
@@ -269,7 +269,7 @@ export async function presignParts(env, {actorId, uploadId, from = 1, count = 20
 // Closes a multipart upload. The part list is read back from the store rather
 // than taken from the caller, so the completed object is the one that was signed.
 export async function completeMultipart(env, {actorId, uploadId}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const row = await loadRecord(client, {actorId, uploadId});
     if (row.mode !== 'multipart') throw badInput('该上传不是分片模式');
     if (row.status === 'ready') return {...view(row), alreadyFinalized: true};
@@ -325,7 +325,7 @@ export async function completeMultipart(env, {actorId, uploadId}) {
 export async function finalizeUpload(env, {actorId, uploadId}) {
   if (typeof uploadId !== 'string' || !uploadId) throw badInput('缺少上传标识');
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const row = await loadRecord(client, {actorId, uploadId});
     if (row.status === 'ready') {
       return {...view(row), alreadyFinalized: true, verified: true};
@@ -396,7 +396,7 @@ export async function finalizeUpload(env, {actorId, uploadId}) {
 }
 
 export async function getUpload(env, {actorId, uploadId}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return view(await loadRecord(client, {actorId, uploadId}));
   });
 }
@@ -407,7 +407,7 @@ export async function getUpload(env, {actorId, uploadId}) {
 // never a candidate.
 export async function gcSweep(env, {graceMs = 60_000, limit = 50, dryRun = false} = {}) {
   const bounded = Math.min(Math.max(Number(limit) || 50, 1), 200);
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows: candidates} = await client.query(
       `SELECT id, object_key, mode, multipart_upload_id, status, expires_at
          FROM aitab_lite.upload_records

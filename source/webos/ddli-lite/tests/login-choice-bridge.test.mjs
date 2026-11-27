@@ -1,16 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeBridge} from '../src/browser/native-bridge.mjs';
-import {syncReadResult} from '../src/sync-protocol.mjs';
-const snapshot=theme=>({desktop:{schemaVersion:1,baseConfig:{theme},navConfig:[],unionConfig:[]},apps:{schemaVersion:1,notes:[],todo:[],todoFolder:[]},notes:[],expected:{desktopRevision:1,appsRevision:1,notesCursor:1,notesEnabled:false},timestamp:1});
-function fixture(choice,{owner=null,localTimestamp=2}={}){
- let cleared=0,hydrated=0,logout=0,writes=0,backups=0;const user={userId:'a'};let local=snapshot('local'),cloud=syncReadResult(snapshot('cloud'));
- const client={user,login:async()=>user,refresh:async()=>user,logout:async()=>{logout++},sync:async(op,input)=>{if(op==='read')return structuredClone(cloud);writes++;cloud=syncReadResult({...cloud,...input.modules,timestamp:cloud.timestamp+1,expected:{...input.expected,desktopRevision:2}});return cloud;}};
- const loginChoice={transition:async f=>f(),markDestructive:()=>{},capture:async()=>local,backup:async()=>{backups++;},owner:()=>owner,choose:async()=>choice};
- return {bridge:createNativeBridge({client,loginChoice,syncClock:{read:()=>localTimestamp,write:()=>{}},clearCache:async()=>{cleared++},hydrate:async()=>{hydrated++}}),state:()=>({cleared,hydrated,logout,writes}),get backups(){return backups;}};
-}
-test('cancel leaves local and cloud untouched and revokes new session',async()=>{const f=fixture(null);await assert.rejects(f.bridge.request('/user/login',{username:'a'}),/取消/);assert.deepEqual(f.state(),{cleared:0,hydrated:0,logout:1,writes:0});});
-test('choosing cloud hydrates only after confirmation',async()=>{const f=fixture('cloud');await f.bridge.request('/user/login',{username:'a'});assert.deepEqual(f.state(),{cleared:1,hydrated:1,logout:0,writes:0});});
-test('newer cloud skips selection and same-account recovery backup',async()=>{const f=fixture(null,{localTimestamp:0});await f.bridge.request('/user/login',{username:'a'});assert.equal(f.backups,0);assert.equal(f.state().writes,0);});
-test('another account cache is retained and cannot be uploaded',async()=>{const f=fixture('local',{owner:'other'});await assert.rejects(f.bridge.request('/user/login',{username:'a'}),/无法使用/);assert.equal(f.backups,1);assert.equal(f.state().writes,0);assert.equal(f.state().cleared,0);});
-test('choosing local replaces once then hydrates',async()=>{const f=fixture('local');await f.bridge.request('/user/login',{username:'a'});assert.deepEqual(f.state(),{cleared:1,hydrated:1,logout:0,writes:1});});
+
+test('login clears the local cache and never reads or uploads old sync documents',async()=>{
+ const calls=[];const user={userId:'a',username:'a'};
+ const client={login:async()=>{calls.push('login');return user;},refresh:async()=>user,
+  sync:async()=>assert.fail('old sync must not run'),notes:async()=>assert.fail('old notes must not run'),
+  logout:async()=>calls.push('logout')};
+ const bridge=createNativeBridge({client,clearCache:async()=>calls.push('clear'),rememberUser:()=>calls.push('remember')});
+ await bridge.request('/user/login',{username:'a',password:'synthetic'});
+ assert.deepEqual(calls,['login','clear','remember']);
+});
+
+test('a failed cache clear does not leave the new session or report success',async()=>{
+ let revoked=false,remembered=false;
+ const bridge=createNativeBridge({client:{login:async()=>({userId:'a'}),logout:async()=>{revoked=true;},refresh:async()=>null},
+  clearCache:async()=>{throw Error('quota')},rememberUser:()=>{remembered=true;}});
+ await assert.rejects(bridge.request('/user/login',{username:'a',password:'b'}),/quota/);
+ assert.equal(revoked,true);assert.equal(remembered,false);
+});
+
+test('switching accounts clears each time and queued old work cannot pass',async()=>{
+ let current={userId:'a'},release;const gate=new Promise(resolve=>{release=resolve}),clears=[],order=[];
+ const client={login:async name=>{order.push(name);if(name==='b')await gate;current={userId:name};return current;},refresh:async()=>current,logout:async()=>{}};
+ const bridge=createNativeBridge({client,clearCache:async()=>clears.push(current.userId),rememberUser:()=>{}});
+ await bridge.request('/user/login',{username:'a',password:'x'});
+ const switching=bridge.request('/user/login',{username:'b',password:'x'});
+ await assert.rejects(bridge.request('/user/info'),error=>error.code==='DDLI_ACCOUNT_TRANSITION');
+ release();await switching;
+ assert.deepEqual(clears,['a','b']);
+});

@@ -15,7 +15,7 @@
 //   * The price version is fixed at reserve time and re-read by primary key at
 //     settle. Publishing a new price cannot re-price a run that already started.
 import {randomUUID} from 'node:crypto';
-import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
+import {withClient, transaction, setLocal} from '../db/pg.mjs';
 import {COMMERCIAL_GATE} from '../payments/test-channel.mjs';
 
 const reject = (status, message, code) => Object.assign(new Error(message), {status, code});
@@ -45,7 +45,7 @@ function readTokens(value, name) {
 }
 
 export async function listModels(env) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT price_id, model, version, currency, input_micro_per_mtok, output_micro_per_mtok
          FROM aitab_lite.ai_prices WHERE published ORDER BY model`,
@@ -75,7 +75,7 @@ export async function grantBudget(env, {ownerId, appId, micro, currency, reason 
   if (!Number.isSafeInteger(amount) || amount <= 0) throw badInput('额度不正确');
   if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) throw badInput('币种不正确');
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `INSERT INTO aitab_lite.ai_budgets (owner_id, app_id, currency, granted_micro)
        VALUES ($1,$2,$3,$4)
@@ -103,7 +103,7 @@ export async function grantBudget(env, {ownerId, appId, micro, currency, reason 
 // the order's own app. Idempotent by (owner, app, feature) on the entitlement
 // side, so replaying it after a webhook retry is a no-op.
 export async function grantFromOrder(env, {orderId}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       const {rows} = await tx.query(
         // The entitlement columns are aliased: `e.quantity` would otherwise
@@ -154,7 +154,7 @@ export async function grantFromOrder(env, {orderId}) {
 
 export async function getBudgets(env, {ownerId}) {
   if (typeof ownerId !== 'string' || !ownerId) throw reject(401, '未登录');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT owner_id, app_id, currency, granted_micro, reserved_micro, used_micro
          FROM aitab_lite.ai_budgets WHERE owner_id = $1 ORDER BY app_id`,
@@ -203,7 +203,7 @@ export async function reserveCharge(env, {ownerId, appId, model, requestHash, in
   const inLimit = readTokens(inputLimit, '输入上限');
   const outLimit = readTokens(outputLimit, '输出上限');
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', ownerId);
 
@@ -280,7 +280,7 @@ export async function settleCharge(env, {chargeId, inputTokens, outputTokens, pr
     throw badInput('用量不正确');
   }
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       const {rows: claimed} = await tx.query(
         `UPDATE aitab_lite.ai_charges
@@ -359,7 +359,7 @@ export async function settleCharge(env, {chargeId, inputTokens, outputTokens, pr
 // Gives the reservation back. Only a `reserved` charge may be released, so a
 // settle that won the race makes this a no-op that reports the outcome.
 export async function releaseCharge(env, {chargeId, reason = 'released'}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       const {rows: claimed} = await tx.query(
         `UPDATE aitab_lite.ai_charges
@@ -391,7 +391,7 @@ export async function releaseCharge(env, {chargeId, reason = 'released'}) {
 // `uncertain`, not `settled` and not `released`. Reconciliation asks the
 // provider what happened; it never re-submits the request.
 export async function markUncertain(env, {chargeId, providerTaskId, reason = '响应丢失'}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `UPDATE aitab_lite.ai_charges
           SET status = 'uncertain', provider_task_id = COALESCE($2, provider_task_id), reason = $3
@@ -433,7 +433,7 @@ export async function reconcileCharge(env, {chargeId, observed = {}}) {
   }
   // The provider still has no answer. Leave the charge alone and say so: a
   // guess here is how a double charge happens.
-  const {chargeId: id, status} = await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  const {chargeId: id, status} = await withClient(env, async (client) => {
     const {rows} = await client.query(
       'SELECT id, status FROM aitab_lite.ai_charges WHERE id = $1', [chargeId],
     );
@@ -448,7 +448,7 @@ export async function reconcileCharge(env, {chargeId, observed = {}}) {
 // reconciliation instead of silently holding budget forever.
 export async function expireStaleReservations(env, {limit = 50} = {}) {
   const bounded = Math.min(Math.max(Number(limit) || 50, 1), 200);
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `UPDATE aitab_lite.ai_charges
           SET status = 'uncertain', reason = '租约过期'
@@ -465,7 +465,7 @@ export async function expireStaleReservations(env, {limit = 50} = {}) {
 
 export async function getCharge(env, {ownerId, chargeId}) {
   if (typeof ownerId !== 'string' || !ownerId) throw reject(401, '未登录');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       'SELECT * FROM aitab_lite.ai_charges WHERE id = $1 AND owner_id = $2',
       [chargeId, ownerId],

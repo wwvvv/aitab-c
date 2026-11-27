@@ -19,7 +19,7 @@
 // `project_id` is a namespace inside one account, never a grant. Two projects of
 // the same owner may share one object; no other account may read it.
 import {randomUUID} from 'node:crypto';
-import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
+import {withClient, transaction, setLocal} from '../db/pg.mjs';
 import {signRequest} from '../storage/sigv4.mjs';
 
 const GC_LEASE_MS = 5 * 60 * 1000;
@@ -103,7 +103,7 @@ export async function registerFile(env, {actorId, input = {}, requestId}) {
   const appId = readScope(input.appId);
   const projectId = readScope(input.projectId);
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows: uploads} = await client.query(
       `SELECT id, owner_id, app_id, object_key, content_type, declared_size,
               declared_sha256, actual_size, actual_content_type, actual_sha256,
@@ -161,7 +161,7 @@ export async function listFiles(env, {actorId, appId, projectId}) {
   if (typeof actorId !== 'string' || !actorId) throw reject(401, '未登录');
   const app = readScope(appId);
   const project = readScope(projectId);
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT ${FILE_COLUMNS.split(',').map((c) => `f.${c.trim()}`).join(', ')},
               (SELECT count(*) FROM aitab_lite.file_references r
@@ -179,7 +179,7 @@ export async function listFiles(env, {actorId, appId, projectId}) {
 
 export async function getFile(env, {actorId, fileId}) {
   if (typeof actorId !== 'string' || !actorId) throw reject(401, '未登录');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT f.${FILE_COLUMNS.split(',').map((c) => c.trim()).join(', f.')},
               (SELECT count(*) FROM aitab_lite.file_references r
@@ -194,7 +194,7 @@ export async function getFile(env, {actorId, fileId}) {
 
 export async function listReferences(env, {actorId, fileId}) {
   if (typeof actorId !== 'string' || !actorId) throw reject(401, '未登录');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows: files} = await client.query(
       'SELECT id FROM aitab_lite.files WHERE id = $1 AND owner_id = $2',
       [fileId, actorId],
@@ -228,7 +228,7 @@ export async function addReference(env, {actorId, fileId, input = {}}) {
   const projectId = readScope(input.projectId);
   const purpose = readPurpose(input.purpose);
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actorId);
       const {rows: locked} = await tx.query(
@@ -296,7 +296,7 @@ export async function addReference(env, {actorId, fileId, input = {}}) {
 export async function removeReference(env, {actorId, referenceId}) {
   if (typeof actorId !== 'string' || !actorId) throw reject(401, '未登录');
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actorId);
 
@@ -353,7 +353,7 @@ export async function removeReference(env, {actorId, referenceId}) {
 export async function openFile(env, {actorId, fileId, range, download = false}) {
   if (typeof actorId !== 'string' || !actorId) throw reject(401, '未登录');
 
-  const file = await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  const file = await withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT ${FILE_COLUMNS} FROM aitab_lite.files WHERE id = $1`,
       [fileId],
@@ -419,7 +419,7 @@ export async function openFile(env, {actorId, fileId, range, download = false}) 
 // Deletes one file's object. Takes the row lock and recounts before deleting: the
 // count that qualified the row for collection is not trusted across the lease.
 export async function reclaimFile(env, {fileId, dryRun = false}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows: locked} = await client.query(
       `SELECT ${FILE_COLUMNS} FROM aitab_lite.files WHERE id = $1 FOR UPDATE`,
       [fileId],
@@ -508,7 +508,7 @@ export async function reclaimFile(env, {fileId, dryRun = false}) {
 // so a reference added between selection and deletion still wins.
 export async function sweepFiles(env, {limit = 50, dryRun = false} = {}) {
   const bounded = Math.min(Math.max(Number(limit) || 50, 1), SWEEP_LIMIT_MAX);
-  const candidates = await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  const candidates = await withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT id FROM aitab_lite.files
         WHERE status = 'gc_candidate'
@@ -535,7 +535,7 @@ export async function sweepFiles(env, {limit = 50, dryRun = false} = {}) {
 // `broken`, not deleted: the metadata is the only remaining copy of what the file
 // was, and throwing it away would erase the evidence needed to restore it.
 export async function reconcileFile(env, {fileId}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT ${FILE_COLUMNS} FROM aitab_lite.files WHERE id = $1`,
       [fileId],
@@ -607,7 +607,7 @@ export async function reconcileFile(env, {fileId}) {
 
 export async function reconcileBatch(env, {limit = 50} = {}) {
   const bounded = Math.min(Math.max(Number(limit) || 50, 1), SWEEP_LIMIT_MAX);
-  const ids = await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  const ids = await withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT id FROM aitab_lite.files WHERE status IN ('ready','broken')
         ORDER BY updated_at LIMIT $1`,

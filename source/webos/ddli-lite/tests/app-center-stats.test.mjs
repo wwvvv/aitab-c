@@ -62,7 +62,7 @@ test('HTTP boundary enforces routes, trust, strict payloads and private errors',
 test('a guest with no session can read public scores but cannot submit a rating',async t=>{
  const publicStats={authenticated:false,items:{[widget]:{ratingCount:1,ratingAverage:4}},mine:{}};
  t.mock.method(globalThis,'fetch',async path=>{
-  if(path==='/dtab/auth/session')return Response.json({code:401},{status:401});
+  if(path==='/api/v1/auth/session')return Response.json({error:{code:'REQUEST_REJECTED',message:'未登录',retryable:false}},{status:401});
   if(path===paths.stats)return Response.json({code:200,data:publicStats});
   assert.fail('a guest must not send a rating');
  });

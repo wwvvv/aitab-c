@@ -6,7 +6,7 @@
 //
 // Every allow and deny lands in audit_events with the actor and request id, so a
 // reviewer can reconstruct who did what.
-import {withClient, transaction, setLocal, advisoryXactLock, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
+import {withClient, transaction, setLocal, advisoryXactLock} from '../db/pg.mjs';
 
 export const ROLES = Object.freeze([
   'platform_admin',
@@ -26,6 +26,9 @@ const PERMISSIONS = Object.freeze({
   'admin.publish.control': ['platform_admin', 'operations'],
   'admin.refund.issue': ['platform_admin', 'finance'],
   'admin.support.lookup': ['platform_admin', 'support'],
+  // The registration switch decides who may create an account, so it is an
+  // operational control rather than support tooling.
+  'admin.settings.registration': ['platform_admin', 'operations'],
 });
 
 export const OPERATIONS = Object.freeze(Object.keys(PERMISSIONS));
@@ -52,7 +55,7 @@ export async function resolveActor(env, claims) {
   const email = String(claims.email || '').toLowerCase();
   if (!email) throw notAdmin();
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT m.id, m.username, m.email, m.disabled,
               COALESCE((SELECT array_agg(r.role ORDER BY r.role)
@@ -70,7 +73,7 @@ export async function resolveActor(env, claims) {
 }
 
 export async function auditEvent(env, {actor, action, resourceType, resourceId, requestId, result, detail}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     await client.query(
       `INSERT INTO aitab_lite.audit_events
          (actor_id, actor_role, action, resource_type, resource_id, request_id, result, detail)
@@ -118,7 +121,7 @@ export async function grantRole(env, {actor, memberId, role, requestId}) {
     throw accessDenied();
   }
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const changes = await transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actor.id);
       // Lock on the target member id hashed to a bigint, transaction-scoped.
@@ -150,7 +153,7 @@ export async function grantRole(env, {actor, memberId, role, requestId}) {
 
 export async function revokeRole(env, {actor, memberId, role, requestId}) {
   if (!ROLES.includes(role)) throw Object.assign(new Error('角色不存在'), {status: 400});
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actor.id);
       await advisoryXactLock(tx, Number.parseInt(memberId.replace(/-/g, '').slice(0, 15), 16) & 0x7fffffffffffffff);
@@ -179,7 +182,7 @@ export async function revokeRole(env, {actor, memberId, role, requestId}) {
 
 export async function readAudit(env, {limit = 50} = {}) {
   const capped = Math.max(1, Math.min(Number(limit) || 50, 200));
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT id, actor_id, actor_role, action, resource_type, resource_id,
               request_id, result, detail, created_at

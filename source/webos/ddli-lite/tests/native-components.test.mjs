@@ -40,7 +40,8 @@ test('actual 2.3.31 assets expose component, published-template and reset APIs o
   // A data: module cannot resolve the session client's relative transport import;
   // point that specifier at the delivered api-client module instead.
   const apiClientUrl='data:text/javascript;base64,'+assets.get('/ddli.cn/api-client.mjs').toString('base64')
-  const sessionClient=assets.get('/ddli.cn/session-client.mjs').toString().replace("'./api-client.mjs'",JSON.stringify(apiClientUrl))
+  const identityApiUrl='data:text/javascript;base64,'+assets.get('/ddli.cn/identity-api.mjs').toString('base64')
+  const sessionClient=assets.get('/ddli.cn/session-client.mjs').toString().replace("'./api-client.mjs'",JSON.stringify(apiClientUrl)).replace("'./identity-api.mjs'",JSON.stringify(identityApiUrl))
   const {createSessionClient}=await load(Buffer.from(sessionClient))
   const client=createSessionClient({fetchImpl:()=>assert.fail('construction must not request network')})
   for(const name of ['component','read','write','resetDesktop'])assert.equal(typeof client[name],'function')
@@ -62,7 +63,7 @@ test('actual 2.3.31 assets expose component, published-template and reset APIs o
   values.set('navConfig','[{"id":"personal"}]')
   assert.equal(await seedGuestTemplate({storage,fetchImpl}),false)
   assert.equal(requests,1);assert.equal(JSON.parse(values.get('navConfig'))[0].id,'personal')
-  const reset=await load(assets.get('/ddli.cn/desktop-reset.mjs'))
+  const reset=await load(Buffer.from(assets.get('/ddli.cn/desktop-reset.mjs').toString().replace("'./identity-api.mjs'",JSON.stringify(identityApiUrl))))
   assert.equal(typeof reset.createDesktopReset,'function');assert.equal(typeof reset.createGuestDesktopReset,'function')
 })
 
@@ -152,11 +153,12 @@ test('2.3.31 adapted account mounts the real profile for two users across repeat
   const historyUrl=moduleUrl(`export async function logoutWithPendingSaves(){await globalThis.__ddliLogout();}`)
   const snapshotUrl=moduleUrl(await readBrowser('sync-snapshot-change.mjs'))
   const loginUrl=moduleUrl(replaceSpecifier(await readBrowser('login-selection.mjs'),"'./sync-snapshot-change.mjs'",JSON.stringify(snapshotUrl)))
-  const guardUrl=moduleUrl(replaceSpecifier(await readBrowser('identity-guard.mjs'),"'./login-selection.mjs'",JSON.stringify(loginUrl)))
+  const identityApiUrl=moduleUrl(await readBrowser('identity-api.mjs'))
+  const guardUrl=moduleUrl(replaceSpecifier(replaceSpecifier(await readBrowser('identity-guard.mjs'),"'./login-selection.mjs'",JSON.stringify(loginUrl)),"'./identity-api.mjs'",JSON.stringify(identityApiUrl)))
   // The profile module binds one guard instance; the bridge must bind that same
   // instance on login/logout, exactly as the production page does.
   const guardModule=await import(guardUrl)
-  const profileUrl=moduleUrl(replaceSpecifier(await readBrowser('account-profile.mjs'),"'./identity-guard.mjs'",JSON.stringify(guardUrl)))
+  const profileUrl=moduleUrl(replaceSpecifier(replaceSpecifier(await readBrowser('account-profile.mjs'),"'./identity-guard.mjs'",JSON.stringify(guardUrl)),"'./identity-api.mjs'",JSON.stringify(identityApiUrl)))
   let accountSource=adapted
   for(const [specifier,url] of [["'/chunks/vendor-vue-Nq1w0RH7.js'",vueUrl],["'/chunks/stocksCache-Bg9B71aN.js'",userStoreUrl],
     ["'/chunks/vendor-element-plus-n6HoeMX0.js'",elementUrl],["'./IconUser-MljoVcLR.js'",iconUrl],["'./user-avatar-CbsLe7mM.js'",iconUrl],
@@ -176,9 +178,9 @@ test('2.3.31 adapted account mounts the real profile for two users across repeat
   const saved={fetch:globalThis.fetch,location:globalThis.location,user:globalThis.__ddliUser,confirm:globalThis.__ddliConfirm,logout:globalThis.__ddliLogout}
   try{
     globalThis.fetch=async(path,options)=>{
-      assert.equal(path,'/dtab/auth/session');assert.equal(options.redirect,'error');profileReads++
-      return session?Response.json({code:200,data:{authenticated:true,user:session,csrfToken:'csrf-fixture'}})
-        :Response.json({code:200,data:{authenticated:false}},{status:401})
+      assert.equal(path,'/api/v1/auth/session');assert.equal(options.redirect,'error');profileReads++
+      return session?Response.json({data:{user:{id:session.userId,username:session.username,nickname:session.nickname},csrfToken:'csrf-fixture'}})
+        :Response.json({error:{code:'REQUEST_REJECTED',message:'未登录',retryable:false}},{status:401})
     }
     globalThis.location={reload(){reloads++}}
     globalThis.__ddliConfirm=async()=>{confirmations++}

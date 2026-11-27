@@ -1,3 +1,5 @@
+import {createIdentityApi} from './identity-api.mjs';
+
 const desktopKeys=['baseConfig','navConfig','unionConfig','ddli2331-guest-template'];
 const identityKeys=['ddli2331-cache-owner','token'];
 const capture=(storage,keys)=>Object.fromEntries(keys.map(key=>[key,storage.getItem(key)]));
@@ -55,13 +57,10 @@ export function createGuestDesktopReset({storage,fetchImpl,readIdentity,confirm,
 }
 
 export async function readResetIdentity(fetchImpl){
- const response=await fetchImpl('/dtab/auth/session',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'X-Dtab-Client':'newtab-v1'}});
- if(response.status===401)return null;
- const body=await response.json();
- if(!response.ok||body.code!==200||!body.data?.authenticated||!body.data.user?.userId)throw Error('无法确认账号状态，请刷新重试');
- return body.data.user;
+ try{return (await createIdentityApi({fetchImpl}).session()).user;}
+ catch(error){if(error?.status===401)return null;throw Error('无法确认账号状态，请刷新重试');}
 }
-export function createDesktopReset({storage,fetchImpl,bridge,flush,confirm,reload}){
+export function createDesktopReset({storage,fetchImpl,flush,confirm,reload}){
  let busy=false;
  const readIdentity=()=>readResetIdentity(fetchImpl);
  const guest=createGuestDesktopReset({storage,fetchImpl,readIdentity,flush,confirm});
@@ -72,19 +71,7 @@ export function createDesktopReset({storage,fetchImpl,bridge,flush,confirm,reloa
   try{
    const user=await readIdentity();
    if(!user){const result=await guest(kind);if(!result.cancelled)reload();return result;}
-   await flush();
-   const expected=await bridge.previewDesktop();
-   if(expected.userId!==user.userId)throw Error('账号已变化，请重新预览');
-   const before=capture(storage,[...desktopKeys,...identityKeys]);
-   const check=()=>{if(!same(before,capture(storage,[...desktopKeys,...identityKeys])))throw Error('预览期间桌面或账号已变化，请重新预览')};
-   const template=await readResetTemplate(fetchImpl);check();
-   if(await confirm({kind,template:structuredClone(template)})!==true)return {cancelled:true};
-   check();await flush();check();
-   const after=await readIdentity();check();
-   if(after?.userId!==user.userId)throw Error('账号已变化，请重新预览');
-   // Server validates the exact publication and CAS revision at commit time.
-   const result=await bridge.resetDesktop({kind,templateVersion:template.version,templateContentHash:template.contentHash},expected);
-   return {cancelled:false,kind,result};
+   throw Object.assign(Error('桌面同步尚未开放'),{status:501,code:'DDLI_FEATURE_UNAVAILABLE'});
   }finally{busy=false;}
  };
 }

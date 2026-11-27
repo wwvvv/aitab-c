@@ -48,18 +48,14 @@ function documentFixture(){
  const nodes=new Map(['meta[name="description"]','link[rel="icon"]','link[rel="apple-touch-icon"]'].map(s=>[s,{attributes:{},setAttribute(k,v){this.attributes[k]=v;}}]));
  return {nodes,document:{title:'新标签页',querySelector:s=>nodes.get(s)}};
 }
-test('browser applies metadata only, leaves native body and personal storage alone; failure keeps usable defaults',async()=>{
- const {document,nodes}=documentFixture(),scope={};
- const value=await prepareSiteSettings({document,scope,fetchImpl:async(path,opts)=>{
-  assert.equal(path,'/dtab/site-settings');assert.equal(opts.credentials,'omit');return Response.json({code:200,data:basics});
- }});
- assert.deepEqual(value,basics);assert.equal(document.title,basics.name);
- assert.equal(nodes.get('meta[name="description"]').attributes.content,basics.description);
- assert.equal(nodes.get('link[rel="icon"]').attributes.href,basics.icon);
- assert.equal(nodes.get('link[rel="apple-touch-icon"]').attributes.href,basics.icon);
- assert.equal(scope.__DDLI_SITE_BASICS__.name,basics.name);
- await prepareSiteSettings({document,scope,fetchImpl:async()=>{throw Error('offline fixture');}});
- assert.equal(document.title,'AiTab 新标签页');
+test('browser applies safe built-in metadata without requesting a retired personal endpoint',()=>{
+ const {document,nodes}=documentFixture(),scope={};let requests=0;
+ const value=prepareSiteSettings({document,scope,fetchImpl:async()=>{requests++;}});
+ assert.equal(value.name,'AiTab');assert.equal(document.title,'AiTab 新标签页');
+ assert.equal(nodes.get('meta[name="description"]').attributes.content,value.description);
+ assert.equal(nodes.get('link[rel="icon"]').attributes.href,'/ddli.cn/brand/aitab.svg');
+ assert.equal(nodes.get('link[rel="apple-touch-icon"]').attributes.href,'/ddli.cn/brand/aitab-180.png');
+ assert.equal(scope.__DDLI_SITE_BASICS__.name,'AiTab');assert.equal(requests,0);
 });
 
 

@@ -1,3 +1,4 @@
+import {createIdentityApi} from './identity-api.mjs';
 
 const guests=new Set(['reader','readerLegacy','notes','appcenter']);
 const protectedDefaults=new Set(['gallery','pdfConvert']);
@@ -37,11 +38,7 @@ export function createGateController({getApp,loadCatalog,session,update,external
  }
  return {start(){active=true;void refresh();},refresh,stop(){active=false;generation++;}};
 }
-export async function readCookieSession(fetchImpl=fetch){
- const response=await fetchImpl('/dtab/auth/session',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'X-Dtab-Client':'newtab-v1'}});
- if(response.status===401)return null;
- if(!response.ok)throw Error('session unavailable');
- const body=await response.json(),data=body?.data;
- if(body?.code!==200||!data?.authenticated||!data.user?.userId||!data.csrfToken)throw Error('invalid session');
- return data.user;
+export async function readCookieSession(fetchImpl=globalThis.fetch){
+ try{return (await createIdentityApi({fetchImpl}).session()).user;}
+ catch(error){if(error?.status===401)return null;throw Error('session unavailable');}
 }

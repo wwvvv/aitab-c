@@ -8,13 +8,14 @@ import {adaptItabAddIconPanel} from '../src/itab-2331-add-entry.mjs';
 import {adaptItabWallpaperPanel} from '../src/itab-2331-wallpapers.mjs';
 
 const original=name=>readFile(new URL('../../../vendor/itab-2.3.31/chunks/'+name,import.meta.url));
-const session=()=>Response.json({code:200,data:{authenticated:true,user:{userId:'owner'},csrfToken:'csrf'}});
+const session=()=>Response.json({data:{user:{id:'owner'},csrfToken:'csrf'}});
+const signIn=(id)=>Response.json({data:{user:{id},csrfToken:'csrf'}});
 
 test('native upload preserves the object signature and returned URL for each purpose',async()=>{
  const saved=globalThis.fetch,calls=[];
  globalThis.fetch=async(url,options)=>{
   calls.push([url,options]);
-  return url==='/dtab/auth/session'?session():Response.json({code:200,data:{item:{url:'https://img.example/public.png'}}});
+  return url==='/api/v1/auth/session'?session():Response.json({code:200,data:{item:{url:'https://img.example/public.png'}}});
  };
  try{
   for(const [path,purpose] of [['itab/wallpaper/202601/a.png','wallpaper'],['user-website-icon-v2/a.png','icon'],['icons-submit/a.png','icon'],['blog/avatar/a.png','component'],['itab/temp/app-stock/a.png','component']]){
@@ -37,12 +38,12 @@ test('unsupported files and unauthenticated or failed requests reject without ex
   assert.equal(calls,0);
   const file=new Blob(['x'],{type:'image/jpeg'});
   await assert.rejects(ossUpload({path:'blog/avatar/a.jpg',file}),/请先登录/);
-  globalThis.fetch=async(url)=>url==='/dtab/auth/session'?session():Response.json({code:500,msg:'sensitive backend detail'},{status:500});
+  globalThis.fetch=async(url)=>url==='/api/v1/auth/session'?session():Response.json({code:500,msg:'sensitive backend detail'},{status:500});
   await assert.rejects(ossUpload({path:'blog/avatar/a.jpg',file}),error=>error.message==='图片上传失败，请稍后重试');
   globalThis.fetch=async()=>{throw Object.assign(Error('Failed to fetch'),{status:401})};
   await assert.rejects(ossUpload({path:'blog/avatar/a.jpg',file}),error=>error.message==='图片上传失败，请稍后重试');
   let sessions=0;
-  globalThis.fetch=async(url)=>url==='/dtab/auth/session'?Response.json({code:200,data:{authenticated:true,user:{userId:++sessions===1?'owner':'other'},csrfToken:'csrf'}}):Response.json({code:200,data:{item:{url:'https://img.example/x'}}});
+  globalThis.fetch=async(url)=>url==='/api/v1/auth/session'?signIn(++sessions===1?'owner':'other'):Response.json({code:200,data:{item:{url:'https://img.example/x'}}});
   await assert.rejects(ossUpload({path:'blog/avatar/a.jpg',file}),/登录状态已变化/);
  }finally{globalThis.fetch=saved;}
 });

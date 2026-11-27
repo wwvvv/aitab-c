@@ -28,7 +28,7 @@
 
 - 会话 Cookie：`Secure`、`HttpOnly`、`SameSite=Lax`（登录回调链路实测后固定），可信 Origin 使用 host-only 域。
 - 所有非 GET/HEAD 请求校验两项：`Origin` 头必须命中白名单；`Sec-Fetch-Site` 为 `same-origin` 或 `same-site`。
-- 双提交 token：会话建立时下发随机 CSRF token，写入请求在 `X-CSRF-Token` 头回传，服务端与 Cookie 内值比对。
+- `aitab_session` 是唯一的用户会话 Cookie。服务端按会话派生 CSRF token，经会话响应下发，客户端仅在同源写请求的 `X-CSRF-Token` 中回传；登录、注册尚无会话，仅免此 token，不免来源校验。
 - 管理 API 额外要求 Access JWT，CSRF 检查同样适用。
 - 请求体为 `application/json`，不接受 `text/plain` 或表单跨站提交；`application/x-www-form-urlencoded` 仅用于支付回调（签名校验路径）。
 - GET 请求不产生任何状态变更；邀请预览、分享落地页保持 GET 无副作用。
@@ -63,21 +63,27 @@
 
 以上路径位于用户/Creator适当同源入口后。管理端独立 `open.aitab.de/api/*`，内部服务绑定拥有明确的管理Actor授权。
 
-## 3. 旧接口兼容地图
+## 3. S4 接口切换（契约，不代表已上线）
 
-| 原接口族 | 新业务所有者 | 必须保留 |
+新平台从零启用。新身份只从 PostgreSQL 解析，不导入旧账号或 D1，不按用户名关联，不接受旧 Cookie。旧 Cookie 在 `/` 和 `/dtab` 仅过期清除。浏览器旧桌面、笔记和待同步操作不归入新身份。用户响应均为 `no-store`；下表用户路径前缀 `/api/v1`。
+
+| S4-b 方法与路径 | 请求 | 成功响应 `data`／异常 |
 |---|---|---|
-| `/dtab/auth/*` | Identity | 登录会话、CSRF、错误及刷新 |
-| `/dtab/sync`、`/dtab/desktop` | Sync/Desktop | 幂等、revision、历史与冲突 |
-| `/dtab/notes/*`、`/dtab/history/*` | Personal/History | CRUD、备份与恢复 |
-| `/dtab/app-center/*` | Catalog | 目录、获取、评分及原生启动 |
-| `/dtab/files/*`、`/file/*` | Storage | 鉴权、Range、文件引用 |
-| `/dtab/reader/*` | Reader Adapter | 书籍、进度、同步 |
-| `/dtab/gallery/*` | Gallery Adapter | 原有相册操作与新provider策略 |
-| `/dtab/admin/*` | Admin Adapter | 从管理端安全入口承接 |
-| `/ddli-ai/v1/*` | AI Adapter | 根据启用状态接平台模型服务 |
+| `GET /auth/registration` | 匿名 | `{registrationOpen:boolean}`；数据库不可用返回 503，不默认开放 |
+| `POST /auth/register`、`POST /auth/login` | JSON `{username,password}` | `{user,csrfToken}`，设置 host-only 会话；注册关闭 403、重名 409；登录失败 401 |
+| `GET /auth/session` | 当前 Cookie | `{user,csrfToken}`；无有效会话 401 |
+| `POST /auth/password` | `{current,next}`，会话和 CSRF | `{ok:true,csrfToken}`，替换当前会话、撤销其他会话；不创建恢复点 |
+| `POST /auth/logout` | 当前会话和 CSRF | `{ok:true}`，服务端撤销会话并过期 Cookie |
+| `GET/PATCH /me/profile` | 读当前资料；写入 `nickname` 或 `avatar`（PNG，最多 32 KiB），写入须 CSRF | `{user}`，含 `id,username,nickname,avatar,email,roles`；字段非法 400，不接受客户端指定目标用户 |
+| `DELETE /me/account` | `{currentPassword}`，当前会话和 CSRF | `{ok:true}`，原子注销并撤销所有会话；口令错误 401，有受保护资源 409，不部分删除 |
+| 管理 `GET/PUT /open/api/v1/settings/registration` | Access、管理角色；写入 `{registrationOpen:boolean}`，需管理 CSRF | `{registrationOpen:boolean}`；注册入口在数据库写入时强制执行，不依赖按钮或缓存 |
 
-P0/P1用真实前端网络请求补齐精确契约，示例表不代替逐route盘点。原项目未启用的商业能力作为新开发，不宣称已继承完成。
+后续批次单独验收，接前端前先补齐各自契约：
+
+- S4-c：账号应用库、获取、收藏、评分与原生组件目录。放置到桌面不等于加入账号应用库。
+- S4-d：仅布局保存的 `expectedRevision` 与 `/sync/pull`、`/sync/push` 同步冲突；版本过时返回 409，不覆盖、不自动重放其他账号的写入。
+- S4 最后一批停止旧 `/dtab/*`、`/ddli-ai/v1/*` 路由及 D1 绑定，不删除 D1 数据库。反馈挑战统一用 Turnstile，服务端验证，不保留另一套挑战。
+- **后续排期，不作为 S4 放行条件：** 相册、阅读器完整接口、其余管理能力、历史恢复点。旧路由下线时相关模块显示「暂不可用」，不得回退 D1 或显示保存成功。
 
 ## 4. SDK结构
 

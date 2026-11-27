@@ -9,6 +9,7 @@
 // A database outage always surfaces as 503 「服务暂不可用」, never as a driver stack.
 import {withCors, assertCsrf} from '../security/cors.mjs';
 import {createIdentity, readCookie, SESSION_COOKIE} from './identity.mjs';
+import {getRegistration} from './registration.mjs';
 import {
   listPublicApps, getApp, addToLibrary, listLibrary, toggleFavorite,
   rateApp, removeRating, shareMetadata,
@@ -46,6 +47,7 @@ const MAX_PACKAGE_BYTES = 210 * 1024 * 1024;
 
 // Routes reachable without a session. Everything else answers 401.
 const ANONYMOUS_OK = new Set([
+  'GET /api/v1/auth/registration',
   'GET /api/v1/catalog/apps',
   'GET /api/v1/catalog/apps/:appId',
   'GET /api/v1/share/:appId',
@@ -64,11 +66,20 @@ function json(status, body, extra = {}) {
 }
 
 const ROUTES = [
+  ['GET', '/api/v1/auth/registration', async (ctx) => {
+    return json(200, {data: await getRegistration(ctx.env, {withClientImpl: ctx.withClientImpl})});
+  }],
   ['POST', '/api/v1/auth/register', (ctx) => ctx.identity.register(ctx.request, ctx.requestId)],
   ['POST', '/api/v1/auth/login', (ctx) => ctx.identity.login(ctx.request, ctx.requestId)],
   ['POST', '/api/v1/auth/logout', (ctx) => ctx.identity.logout(ctx.request, ctx.requestId)],
   ['GET', '/api/v1/auth/session', (ctx) => ctx.identity.session(ctx.request)],
   ['POST', '/api/v1/auth/password', (ctx) => ctx.identity.changePassword(ctx.request, ctx.requestId)],
+
+  // Profile reads and writes always act on the session's own member; the body
+  // carries no target user, so an id in the payload is rejected as a bad field.
+  ['GET', '/api/v1/me/profile', (ctx) => ctx.identity.profile(ctx.request)],
+  ['PATCH', '/api/v1/me/profile', (ctx) => ctx.identity.updateProfile(ctx.request, ctx.requestId)],
+  ['DELETE', '/api/v1/me/account', (ctx) => ctx.identity.deleteAccount(ctx.request, ctx.requestId)],
 
   ['GET', '/api/v1/catalog/apps', async (ctx) => {
     const q = ctx.url.searchParams;
@@ -530,8 +541,8 @@ function match(method, path) {
   return null;
 }
 
-export function createPgApi({env, csrfSecret}) {
-  const identity = createIdentity({env, csrfSecret});
+export function createPgApi({env, csrfSecret, withClientImpl}) {
+  const identity = createIdentity({env, csrfSecret, withClientImpl});
 
   return async function handlePlatformApi(request) {
     const url = new URL(request.url);
@@ -588,6 +599,7 @@ export function createPgApi({env, csrfSecret}) {
 
         return await route.handler({
           env, request, url, params: route.params, requestId, actorId, identity, csrfSecret,
+          withClientImpl,
         });
       } catch (error) {
         const status = Number(error?.status) || 500;

@@ -1,39 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareNativeSession,ownerKey,localizeStoredAssets,localizeStoredPicture} from '../src/browser/startup.mjs';
+import {waitForLoginTransition,loginTransitionKey} from '../src/browser/login-selection.mjs';
+import {prepareNativeSession,ownerKey,prepareSiteSettings,localizeStoredAssets,localizeStoredPicture} from '../src/browser/startup.mjs';
 function fixture(status,user,entries=[]){
- const data=new Map(entries);let cleared=0;
- return {data,get cleared(){return cleared;},options:{storage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},clearCache:async()=>{cleared++;data.clear();},fetchImpl:async()=>({status,ok:status===200,json:async()=>({code:status,data:user?{authenticated:true,user}:null})})}};
+ const data=new Map(entries);let cleared=0,calls=0;
+ return {data,get cleared(){return cleared;},get calls(){return calls;},options:{storage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},clearCache:async()=>{cleared++;data.clear();},fetchImpl:async(path,init)=>{calls++;assert.equal(path,'/api/v1/auth/session');assert.equal(init.credentials,'same-origin');assert.equal(init.cache,'no-store');return status===401?Response.json({error:{code:'REQUEST_REJECTED',message:'未登录',retryable:false}},{status}):status===200?Response.json({data:{user,csrfToken:'csrf'}}):Response.json({error:{code:'SERVICE_UNAVAILABLE',message:'服务暂不可用',retryable:true}},{status});}}};
 }
 test('startup removes expired and switched user caches before native imports',async()=>{
- for(const f of [fixture(401,null,[['token','stale'],['navConfig','private']]),fixture(200,{userId:'new'},[[ownerKey,'old'],['navConfig','private']])]){
+ for(const f of [fixture(401,null,[['token','stale'],['navConfig','private']]),fixture(200,{id:'new'},[[ownerKey,'old'],['navConfig','private']])]){
   await prepareNativeSession(f.options);assert.equal(f.cleared,1);assert.equal(f.data.has('navConfig'),false);
  }
 });
-test('same account keeps pending cache; cookie-only login restores UI marker',async()=>{
- const f=fixture(200,{userId:'same'},[[ownerKey,'same'],['navConfig','pending']]);await prepareNativeSession(f.options);assert.equal(f.cleared,0);assert.equal(f.data.get('navConfig'),'pending');assert.equal(f.data.get('token'),'"ddli-cookie-session"');
+test('same account keeps its cache; cookie-only login restores the UI marker',async()=>{
+ const f=fixture(200,{id:'same',username:'same'},[[ownerKey,'same'],['navConfig','pending']]);
+ const user=await prepareNativeSession(f.options);
+ assert.equal(f.cleared,0);assert.equal(f.data.get('navConfig'),'pending');
+ assert.equal(f.data.get('token'),JSON.stringify('aitab-session'));assert.equal(user.userId,'same');
  const guest=fixture(401,null,[['navConfig','guest']]);await prepareNativeSession(guest.options);assert.equal(guest.cleared,0);
 });
-test('timestamp cache migration removes the old field and never crosses account boundaries',async()=>{
- const old={_id:'same',itabAsyncTime:{baseConfig:7},other:'keep'};
- const f=fixture(200,{userId:'same'},[[ownerKey,'same'],['userInfo',JSON.stringify(old)]]);
- await prepareNativeSession(f.options);
- assert.deepEqual(JSON.parse(f.data.get('userInfo')),{_id:'same',other:'keep',aitabAsyncTime:{baseConfig:7}});
- const current={...old,aitabAsyncTime:{baseConfig:9}};
- f.data.set('userInfo',JSON.stringify(current));await prepareNativeSession(f.options);
- assert.deepEqual(JSON.parse(f.data.get('userInfo')),{_id:'same',other:'keep',aitabAsyncTime:{baseConfig:9}});
- f.data.set('itabAsyncTime','{"notes":4}');await prepareNativeSession(f.options);
- assert.equal(f.data.get('aitabAsyncTime'),'{"notes":4}');assert.equal(f.data.has('itabAsyncTime'),false);
- f.data.set('itabAsyncTime','{"notes":2}');await prepareNativeSession(f.options);
- assert.equal(f.data.get('aitabAsyncTime'),'{"notes":4}');assert.equal(f.data.has('itabAsyncTime'),false);
- f.data.set('userInfo','{broken');await prepareNativeSession(f.options);assert.equal(f.data.get('userInfo'),'{broken');
- const switched=fixture(200,{userId:'new'},[[ownerKey,'same'],['userInfo',JSON.stringify(old)]]);
- await prepareNativeSession(switched.options);assert.equal(switched.cleared,1);assert.equal(switched.data.has('userInfo'),false);
+test('the platform session response maps id to the UI userId and ignores legacy fields',async()=>{
+ const f=fixture(200,{id:'member-1',username:'member',nickname:'昵称',roles:['user']},[[ownerKey,'member-1'],['userInfo','{"itabAsyncTime":{"baseConfig":7}}']]);
+ const user=await prepareNativeSession(f.options);
+ assert.equal(user.userId,'member-1');assert.equal(user.nickname,'昵称');assert.equal(user.authenticated,undefined);
+ assert.equal(f.data.get('userInfo'),'{"itabAsyncTime":{"baseConfig":7}}','old cache is preserved, not rewritten');
 });
 test('network/server failure blocks startup without deleting local changes',async()=>{
- const f=fixture(503,null,[[ownerKey,'old']]);await assert.rejects(prepareNativeSession(f.options),/无法确认/);assert.equal(f.cleared,0);
+ for(const status of [503,500]){
+  const f=fixture(status,null,[[ownerKey,'old'],['navConfig','private']]);
+  await assert.rejects(prepareNativeSession(f.options),/无法确认/);assert.equal(f.cleared,0);assert.equal(f.data.get('navConfig'),'private');
+ }
 });
-
+test('site metadata no longer requests a retired endpoint',()=>{
+ const document={title:'',querySelector:()=>null};
+ const scope={};
+ const basics=prepareSiteSettings({document,scope});
+ assert.equal(basics.name,'AiTab');assert.equal(document.title,'AiTab 新标签页');assert.equal(scope.__DDLI_SITE_BASICS__.name,'AiTab');
+});
 test('saved picture addresses are moved to this origin, once',async()=>{
  const store=new Map([
   ['todayBing',JSON.stringify({thumb:'https://cn.bing.com//th?id=a&w=360',enddate:'20261119'})],
@@ -50,4 +52,11 @@ test('saved picture addresses are moved to this origin, once',async()=>{
  assert.equal(await localizeStoredPicture(database),true);
  assert.equal(rows.get('todayBing').thumb,'/bing-assets/th?id=c');
  assert.equal(await localizeStoredPicture(database),false);
+});
+test('stale login markers are cleared without reading recovery snapshots',async()=>{
+ const values=new Map([[loginTransitionKey,'interrupted-transition']]);
+ const storage={getItem:key=>values.get(key)??null,removeItem:key=>values.delete(key)};
+ const locks={request:async(_key,_options,callback)=>callback(null)};
+ await waitForLoginTransition({storage,locks,target:{addEventListener(){},removeEventListener(){}}});
+ assert.equal(values.has(loginTransitionKey),false);
 });

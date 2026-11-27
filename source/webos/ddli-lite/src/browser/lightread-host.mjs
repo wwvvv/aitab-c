@@ -1,4 +1,5 @@
 // Theme tokens are read from the live DDLI UI, never from a second palette.
+import {createIdentityApi} from './identity-api.mjs';
 export const LIGHTREAD_URL='/lightread/';
 export const LIGHTREAD_THEME_KEY='ddli-lightread-theme-v1';
 export const LIGHTREAD_SUMMARY_KEY='ddli-lightread-summary-v2';
@@ -34,17 +35,18 @@ export function captureLightReadTheme(element=document.documentElement){
  localStorage.setItem(LIGHTREAD_THEME_KEY,JSON.stringify(theme));return theme;
 }
 export async function lightReadSummary(){
- const session=await fetch('/dtab/auth/session',{credentials:'same-origin',cache:'no-store'});
- const identity=session.status===401?null:(await session.json()).data?.user;
- if(!session.ok&&session.status!==401)return null;
+ const api=createIdentityApi();
+ let identity=null;
+ try{identity=(await api.session()).user;}catch(error){if(error?.status!==401)return null;}
  const scope=identity?.userId||'guest';let cached=null;
  try{cached=JSON.parse(localStorage.getItem(LIGHTREAD_SUMMARY_KEY+':'+scope)||(scope==='guest'?localStorage.getItem('ddli-lightread-summary-v1'):null)||'null')}catch{}
  if(scope==='guest')return cached;
  const result=await fetch('/dtab/reader/books',{credentials:'same-origin',cache:'no-store'});
  if(!result.ok)return null;
  const books=(await result.json()).data?.books||[],book=books[0];
- const check=await fetch('/dtab/auth/session',{credentials:'same-origin',cache:'no-store'});
- if(!check.ok||(await check.json()).data?.user?.userId!==scope)return null;
+ let confirmed=null;
+ try{confirmed=(await api.session()).user?.userId??null;}catch{return null;}
+ if(confirmed!==scope)return null;
  if(cached?.localOnly&&cached.lastReadAt>(book?.lastReadAt?Date.parse(book.lastReadAt):0))return cached;
  const recentBooks=books.slice(0,3).map(b=>({
   id:b.id,title:b.title,author:b.author||'',format:b.format||'txt',

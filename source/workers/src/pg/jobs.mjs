@@ -13,7 +13,7 @@
 //   * Notifications go through `outbox` inside the transaction that causes
 //     them, then a publisher marks them sent. No fire-and-forget send.
 import {randomUUID} from 'node:crypto';
-import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
+import {withClient, transaction, setLocal} from '../db/pg.mjs';
 
 const reject = (status, message, code) => Object.assign(new Error(message), {status, code});
 const badInput = (message = '作业参数不正确') => reject(400, message, 'JOB_INPUT');
@@ -53,7 +53,7 @@ export async function enqueueJob(env, {ownerId, input = {}, requestId}) {
   const engine = String(input.engine || '');
   if (!['workers-ai', 'container', 'external'].includes(engine)) throw badInput('引擎不正确');
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', ownerId);
       const id = randomUUID();
@@ -79,7 +79,7 @@ export async function enqueueJob(env, {ownerId, input = {}, requestId}) {
 
 export async function getJob(env, {ownerId, jobId}) {
   if (typeof ownerId !== 'string' || !ownerId) throw reject(401, '未登录');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       'SELECT * FROM aitab_lite.jobs WHERE id = $1 AND owner_id = $2',
       [jobId, ownerId],
@@ -108,7 +108,7 @@ export async function getJob(env, {ownerId, jobId}) {
 
 export async function listJobs(env, {ownerId}) {
   if (typeof ownerId !== 'string' || !ownerId) throw reject(401, '未登录');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT * FROM aitab_lite.jobs WHERE owner_id = $1
         ORDER BY created_at DESC LIMIT 100`,
@@ -122,7 +122,7 @@ export async function listJobs(env, {ownerId}) {
 // reclaim after the previous lease expired, which is what makes a stale worker
 // unable to finish.
 export async function claimJob(env, {jobId}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `UPDATE aitab_lite.jobs
           SET status = 'running',
@@ -152,7 +152,7 @@ export async function claimJob(env, {jobId}) {
 // Only the holder of the current fence may write. Any other caller gets
 // `applied: false` and learns nothing was written.
 export async function completeJob(env, {jobId, fencingToken, result, reason = ''}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       const {rows} = await tx.query(
         `UPDATE aitab_lite.jobs
@@ -188,7 +188,7 @@ export async function completeJob(env, {jobId, fencingToken, result, reason = ''
 }
 
 export async function failJob(env, {jobId, fencingToken, reason = 'failed'}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `UPDATE aitab_lite.jobs
           SET status = 'failed', reason = $3, lease_until = NULL,
@@ -209,7 +209,7 @@ export async function saveOutput(env, {jobId, kind, ref, digest = '', bytes = 0}
   if (!['result', 'artifact', 'log'].includes(kind)) throw badInput('输出类型不正确');
   if (typeof ref !== 'string' || !ref || ref.length > 512) throw badInput('输出引用不正确');
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       const {rows} = await tx.query(
         `INSERT INTO aitab_lite.job_outputs (id, job_id, kind, ref, digest, bytes)
@@ -250,7 +250,7 @@ export async function deliverJobEvent(env, {jobId, eventId, type, payload = {}})
   }
   if (typeof type !== 'string' || !type) throw badInput('事件类型不正确');
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       const {rows: inserted} = await tx.query(
         `INSERT INTO aitab_lite.job_events (id, job_id, event_id, type, payload)
@@ -300,7 +300,7 @@ export async function deliverJobEvent(env, {jobId, eventId, type, payload = {}})
 // owns the delivery and a retry is visible as `attempts`.
 export async function publishOutbox(env, {limit = 50, deliver = null} = {}) {
   const bounded = Math.min(Math.max(Number(limit) || 50, 1), 200);
-  const pending = await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  const pending = await withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT id, topic, payload, attempts FROM aitab_lite.outbox
         WHERE published_at IS NULL ORDER BY created_at LIMIT $1`,
@@ -313,7 +313,7 @@ export async function publishOutbox(env, {limit = 50, deliver = null} = {}) {
   for (const row of pending) {
     try {
       if (deliver) await deliver(row.topic, row.payload);
-      await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+      await withClient(env, async (client) => {
         await client.query(
           `UPDATE aitab_lite.outbox SET published_at = now(), attempts = attempts + 1
             WHERE id = $1 AND published_at IS NULL`,
@@ -322,7 +322,7 @@ export async function publishOutbox(env, {limit = 50, deliver = null} = {}) {
       });
       sent.push({id: row.id, topic: row.topic});
     } catch (error) {
-      await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+      await withClient(env, async (client) => {
         await client.query(
           `UPDATE aitab_lite.outbox SET attempts = attempts + 1, last_error = $2 WHERE id = $1`,
           [row.id, String(error?.message || 'publish failed').slice(0, 200)],
@@ -338,7 +338,7 @@ export async function publishOutbox(env, {limit = 50, deliver = null} = {}) {
 // write lands.
 export async function listExpiredLeases(env, {limit = 20} = {}) {
   const bounded = Math.min(Math.max(Number(limit) || 20, 1), 100);
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT id, status, fencing_token, lease_until FROM aitab_lite.jobs
         WHERE status IN (${OPEN_STATES.map((_, i) => `$${i + 2}`).join(',')})

@@ -1,4 +1,5 @@
 import {identityGuard} from './identity-guard.mjs';
+import {createIdentityApi} from './identity-api.mjs';
 
 class ProfileError extends Error {}
 function profileError(error,fallback){
@@ -13,30 +14,38 @@ function profileError(error,fallback){
 }
 
 // Each mutation is bound to the mounted account and a freshly read CSRF token.
+// The session read is the platform session; profile and password writes use the
+// platform header and the platform body names.
 export async function profileRequest(identity,action,body,{fetchImpl=fetch,guard=identityGuard}={}){
- const options={credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'X-Dtab-Client':'newtab-v1'}};
- async function readSession(){
-  const response=await fetchImpl('/dtab/auth/session',options),payload=await response.json();
-  if(response.status===401||(response.ok&&payload.code===200&&!payload.data?.authenticated))throw new ProfileError('登录状态已变化，请刷新页面');
-  if(!response.ok||payload.code!==200)throw Error('Session request failed');
-  guard.check(payload.data.user);
-  if(payload.data.user.userId!==identity)throw new ProfileError('账号已切换，请重新打开个人信息');
-  return payload.data;
+ const api=createIdentityApi({fetchImpl});
+ let current;
+ try{current=await api.session();}
+ catch(error){
+  if(error?.status===401)throw new ProfileError('登录状态已变化，请刷新页面');
+  if(error?.status===503)throw new ProfileError('服务暂不可用，请稍后再试');
+  throw Error('Session request failed');
  }
- const session=await readSession();
- if(action==='read')return session.user;
+ guard.check(current.user);
+ if(current.user.userId!==identity)throw new ProfileError('账号已切换，请重新打开个人信息');
+ if(action==='read')return current.user;
  if(!['profile','password'].includes(action))throw Error('不支持的账号操作');
- const response=await fetchImpl('/dtab/auth/'+action,{...options,method:'POST',headers:{...options.headers,'Content-Type':'application/json','X-Dtab-CSRF':session.csrfToken},body:JSON.stringify(body)});
- const payload=await response.json();
- if(!response.ok||payload.code!==200){
-  if(response.status===429)throw new ProfileError('操作过于频繁，请稍后再试');
-  if(response.status===401)throw new ProfileError('登录状态已变化，请刷新页面');
-  if(response.status===400)throw new ProfileError(action==='password'?'当前密码不正确，或新密码不符合要求':'昵称或头像不符合要求');
+ let value;
+ try{
+  value=action==='password'
+   ? await api.changePassword(current.csrfToken,{current:body?.current??body?.currentPassword,next:body?.next??body?.newPassword})
+   : await api.updateProfile(current.csrfToken,body);
+ }catch(error){
+  if(error?.status===429)throw new ProfileError('操作过于频繁，请稍后再试');
+  if(error?.status===401)throw new ProfileError(action==='password'?'当前密码不正确，或新密码不符合要求':'登录状态已变化，请刷新页面');
+  if(error?.status===403)throw new ProfileError('登录状态已变化，请刷新页面');
+  if(error?.status===400)throw new ProfileError(action==='password'?'当前密码不正确，或新密码不符合要求':'昵称或头像不符合要求');
+  if(error?.status===503)throw new ProfileError('服务暂不可用，请稍后再试');
   throw new ProfileError('保存失败，请重试');
  }
  if(action==='password')return null;
- const current=await readSession();
- return current.user;
+ guard.check(value);
+ if(value.userId!==identity)throw new ProfileError('账号已切换，请重新打开个人信息');
+ return value;
 }
 
 // The server accepts PNGs up to 32 KiB; shrinking also bounds decoded images.
@@ -110,9 +119,6 @@ export function createProfileComponent(h,Button,Input,controls){
     if(this.newPassword.length<8||new TextEncoder().encode(this.newPassword).length>72||this.newPassword.includes('\0')){this.error='新密码至少8个字符，最多72字节';return}
     this.busy=true;this.error='';this.message='';const generation=this.generation,identity=this.identity;
     try{
-     const {createHistoryPoint}=await import('./history-ui.mjs');
-     await createHistoryPoint();
-     if(generation!==this.generation)throw Error('账号已切换');
      await profileRequest(identity,'password',{currentPassword:this.currentPassword,newPassword:this.newPassword});
      this.clearPasswords();location.reload();
     }catch(error){if(generation===this.generation)this.error=profileError(error,'修改未完成，请核对登录状态后重试')}
@@ -163,7 +169,7 @@ export function createProfileComponent(h,Button,Input,controls){
      header:()=>h('h2',{class:'d-main text-xl font-bold'},title),
      default:()=>h(controls.Form,{size:'large',onSubmit:nick?this.saveNickname:deleting?this.deleteAccount:this.savePassword},()=>[
       nick?h(controls.FormItem,{error:this.error},()=>h(Input,{modelValue:this.nickname,'onUpdate:modelValue':value=>{this.nickname=value;this.error=''},disabled:this.busy,showWordLimit:true,maxlength:12,minlength:1,placeholder:'请输入昵称','aria-label':'昵称',autocomplete:'nickname',prefixIcon:controls.UserIcon})):null,
-      !nick?h('p',{class:'f12 mb-2 d-sub'},deleting?'注销将永久删除账号及其云端数据，无法撤销。请输入当前密码确认。':'修改前会保存恢复点，成功后所有设备须重新登录。'):null,
+      !nick?h('p',{class:'f12 mb-2 d-sub'},deleting?'注销将永久删除账号及其云端数据，无法撤销。请输入当前密码确认。':'修改成功后其他设备的登录将失效，须重新登录。'):null,
       !nick?field('当前密码',deleting?'deletePassword':'currentPassword','current-password'):null,
       !nick&&!deleting?field('新密码','newPassword','new-password'):null,
       !nick&&!deleting?field('确认新密码','confirmPassword','new-password'):null,

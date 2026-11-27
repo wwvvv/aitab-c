@@ -25,7 +25,7 @@
 //      anywhere rolls back to the row that was there before, and the catalogue
 //      keeps serving the old build.
 import {randomBytes, randomUUID, createHash} from 'node:crypto';
-import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
+import {withClient, transaction, setLocal} from '../db/pg.mjs';
 import {signRequest, assertObjectKey} from '../storage/sigv4.mjs';
 import {inspectPackage, assertInspectable} from '../packages/inspect.mjs';
 import {runtimeOrigin, framePolicy} from '../runtime/domain.mjs';
@@ -122,7 +122,7 @@ export async function createCandidate(env, {actorId, input = {}, requestId}) {
   const version = readVersion(input.version);
   const channel = readChannel(input.channel);
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     await assertOwner(client, {actorId, appId});
     const releaseId = `rel-${appId}-${version}-${channel}-${randomBytes(4).toString('hex')}`;
 
@@ -166,7 +166,7 @@ export async function uploadPackage(env, {actorId, releaseId, buffer, requestId}
   if (!actorId) throw reject(401, '未登录');
   if (!Buffer.isBuffer(buffer) || !buffer.length) throw badInput('包内容为空');
 
-  const info = await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  const info = await withClient(env, async (client) => {
     const release = await loadRelease(client, releaseId);
     const role = await assertOwner(client, {actorId, appId: release.app_id, allowAdmin: true});
     if (release.package_upload_id) {
@@ -208,7 +208,7 @@ export async function uploadPackage(env, {actorId, releaseId, buffer, requestId}
     throw reject(503, '包写入失败', 'PACKAGE_WRITE');
   }
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actorId);
       const {rows} = await tx.query(
@@ -235,7 +235,7 @@ export async function uploadPackage(env, {actorId, releaseId, buffer, requestId}
 
 export async function submitForReview(env, {actorId, releaseId}) {
   if (!actorId) throw reject(401, '未登录');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actorId);
       const release = await loadRelease(tx, releaseId, {forUpdate: true});
@@ -265,7 +265,7 @@ export async function submitForReview(env, {actorId, releaseId}) {
 // summary in the description.
 export async function listReviewQueue(env, {limit = 50} = {}) {
   const bounded = Math.min(Math.max(Number(limit) || 50, 1), 200);
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT ${RELEASE_COLUMNS} FROM aitab_lite.catalog_releases
         WHERE status IN ('submitted','in_review')
@@ -278,7 +278,7 @@ export async function listReviewQueue(env, {limit = 50} = {}) {
 
 export async function claimReview(env, {reviewerId, releaseId}) {
   if (!reviewerId) throw reject(401, '未登录');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `UPDATE aitab_lite.catalog_releases
           SET status = 'in_review', updated_at = now()
@@ -307,7 +307,7 @@ export async function decideReview(env, {reviewerId, releaseId, input = {}}) {
   if (decision !== 'approve' && !comment.trim()) throw badInput('需要填写审核意见');
   const evidence = Array.isArray(input.deviceEvidence) ? input.deviceEvidence.slice(0, 12) : [];
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', reviewerId);
       const release = await loadRelease(tx, releaseId, {forUpdate: true});
@@ -381,7 +381,7 @@ export async function decideReview(env, {reviewerId, releaseId, input = {}}) {
 }
 
 export async function listReviews(env, {releaseId}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT id, reviewer_id, decision, comment, artifact_hash, manifest_hash,
               permissions, devices, device_evidence, created_at
@@ -413,7 +413,7 @@ export async function publishRelease(env, {actorId, releaseId, reason = ''}) {
 
   // Verify the object is really there and really the approved bytes. A row that
   // says `approved` is a claim; HeadObject is the evidence.
-  const pre = await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  const pre = await withClient(env, async (client) => {
     const release = await loadRelease(client, releaseId);
     if (release.status !== 'approved') {
       throw conflict(`当前状态不可发布：${release.status}`, 'RELEASE_STATE');
@@ -440,7 +440,7 @@ export async function publishRelease(env, {actorId, releaseId, reason = ''}) {
   }
 
   // The approval must be about the bytes on disk now.
-  const approval = await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  const approval = await withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT id, artifact_hash, manifest_hash FROM aitab_lite.release_reviews
         WHERE release_id = $1 AND decision = 'approve'
@@ -454,7 +454,7 @@ export async function publishRelease(env, {actorId, releaseId, reason = ''}) {
     throw conflict('审批与当前包摘要不一致，需重新审核', 'APPROVAL_STALE');
   }
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actorId);
       const release = await loadRelease(tx, releaseId, {forUpdate: true});
@@ -548,7 +548,7 @@ export async function publishRelease(env, {actorId, releaseId, reason = ''}) {
 }
 
 async function recordFailure(env, {releaseId, appId, actorId, reason}) {
-  await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  await withClient(env, async (client) => {
     await client.query(
       `INSERT INTO aitab_lite.publication_events (id, app_id, release_id, action, actor_id, detail)
        VALUES ($1,$2,$3,'publish',$4,$5)`,
@@ -561,7 +561,7 @@ async function recordFailure(env, {releaseId, appId, actorId, reason}) {
 export async function suspendApp(env, {actorId, appId, reason}) {
   const text = typeof reason === 'string' ? reason.trim() : '';
   if (!text) throw badInput('暂停需要填写原因');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actorId);
       await tx.query(
@@ -583,7 +583,7 @@ export async function suspendApp(env, {actorId, appId, reason}) {
 }
 
 export async function resumeApp(env, {actorId, appId, reason = ''}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actorId);
       const {rows} = await tx.query(
@@ -609,7 +609,7 @@ export async function resumeApp(env, {actorId, appId, reason = ''}) {
 // is why a rollback of a build that had a data migration still needs the
 // migration handled separately.
 export async function rollbackApp(env, {actorId, appId, channel = 'stable', version, reason = ''}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actorId);
       const {rows: target} = await tx.query(
@@ -664,7 +664,7 @@ export async function rollbackApp(env, {actorId, appId, channel = 'stable', vers
 // Which release the catalogue serves. This is the read every launch and every
 // detail page uses, so it is a single query against the pointer.
 export async function activeRelease(env, {appId, channel = 'stable'}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT r.release_id, r.app_id, r.version, r.channel, r.status,
               r.artifact_hash, r.manifest, r.manifest_hash, r.package_bytes,
@@ -695,7 +695,7 @@ export async function activeRelease(env, {appId, channel = 'stable'}) {
 export async function createPreviewTicket(env, {actorId, releaseId, role}) {
   if (!actorId) throw reject(401, '未登录');
 
-  const context = await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  const context = await withClient(env, async (client) => {
     const release = await loadRelease(client, releaseId);
     let audience = 'creator';
     if (release.app_id) {
@@ -725,7 +725,7 @@ export async function createPreviewTicket(env, {actorId, releaseId, role}) {
   const secret = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + PREVIEW_TTL_MS);
 
-  await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  await withClient(env, async (client) => {
     await transaction(client, async (tx) => {
       await setLocal(tx, 'actor', actorId);
       // A fresh ticket invalidates the previous one, so a reload cannot leave two
@@ -765,7 +765,7 @@ export async function consumePreviewTicket(env, {actorId, ticketId, secret}) {
   if (!actorId) throw reject(401, '未登录');
   if (typeof secret !== 'string' || secret.length < 32) throw badInput('缺少预览凭据');
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT id, release_id, owner_id, audience, origin, expires_at, consumed_at
          FROM aitab_lite.preview_tickets WHERE id = $1`,
@@ -808,7 +808,7 @@ export async function consumePreviewTicket(env, {actorId, ticketId, secret}) {
 
 export async function listPublicationEvents(env, {appId, limit = 50}) {
   const bounded = Math.min(Math.max(Number(limit) || 50, 1), 200);
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT id, release_id, action, actor_id, detail, created_at
          FROM aitab_lite.publication_events

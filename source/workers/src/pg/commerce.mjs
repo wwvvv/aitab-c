@@ -18,7 +18,7 @@
 //      that earns them, so there is no window where an order is paid and has no
 //      entitlement, or the reverse.
 import {randomUUID} from 'node:crypto';
-import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
+import {withClient, transaction, setLocal} from '../db/pg.mjs';
 import {
   verifySignature, webhookSecret, EVENT_STATE, ORDER_RANK, TERMINAL_STATES,
   canTransition, assertProvider, createTestCheckout, TEST_PROVIDER,
@@ -114,7 +114,7 @@ function orderView(row) {
 // Published prices only. A draft version is invisible until an operator
 // publishes it, and publishing a new version leaves old orders untouched.
 export async function listProducts(env, {appId = ''} = {}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT p.price_id, p.app_id, p.sku, p.currency, p.amount_minor,
               p.entitlement_kind, p.entitlement_feature, p.entitlement_quantity,
@@ -150,7 +150,7 @@ export async function createOrder(env, {ownerId, input = {}, requestId}) {
   const quantity = readQuantity(input.quantity);
   const idempotencyKey = readIdempotencyKey(input.idempotencyKey);
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       await setLocal(tx, 'actor', ownerId);
 
@@ -233,7 +233,7 @@ export async function createOrder(env, {ownerId, input = {}, requestId}) {
 
 export async function listOrders(env, {ownerId}) {
   if (typeof ownerId !== 'string' || !ownerId) throw reject(401, '未登录');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT * FROM aitab_lite.commerce_orders
         WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 100`,
@@ -245,7 +245,7 @@ export async function listOrders(env, {ownerId}) {
 
 export async function getOrder(env, {ownerId, orderId}) {
   if (typeof ownerId !== 'string' || !ownerId) throw reject(401, '未登录');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       'SELECT * FROM aitab_lite.commerce_orders WHERE id = $1 AND owner_id = $2',
       [orderId, ownerId],
@@ -285,7 +285,7 @@ export async function getOrder(env, {ownerId, orderId}) {
 
 export async function listEntitlements(env, {ownerId, appId = ''}) {
   if (typeof ownerId !== 'string' || !ownerId) throw reject(401, '未登录');
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `SELECT e.*, o.app_id AS order_app
          FROM aitab_lite.commerce_entitlements e
@@ -427,7 +427,7 @@ export async function handleWebhook(env, {provider, rawBody, signature, requestI
   // An unsigned event is recorded as failed and never touches an order. Keeping
   // the row is what lets an operator see that somebody tried.
   if (!verified) {
-    await withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+    await withClient(env, async (client) => {
       await client.query(
         `INSERT INTO aitab_lite.commerce_events
            (id, provider, event_id, provider_order_id, type, sequence, payload, signature_ok, outcome)
@@ -444,7 +444,7 @@ export async function handleWebhook(env, {provider, rawBody, signature, requestI
     throw reject(400, '回调事件类型未知', 'WEBHOOK_TYPE');
   }
 
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     return transaction(client, async (tx) => {
       const internalId = randomUUID();
       const {rows: inserted} = await tx.query(
@@ -499,7 +499,7 @@ export async function handleWebhook(env, {provider, rawBody, signature, requestI
 // Inventory check used by the acceptance run: every account's ledger must add
 // up to its last balance, and each currency is balanced on its own.
 export async function ledgerIntegrity(env, {ownerId = ''} = {}) {
-  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
+  return withClient(env, async (client) => {
     const {rows} = await client.query(
       `WITH sums AS (
          SELECT owner_id, currency,
