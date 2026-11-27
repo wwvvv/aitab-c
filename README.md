@@ -26,6 +26,10 @@ node tools/check-layout.mjs
 cd docs/platform-plan-v3 && python checks/validate_docs.py --schema
 ```
 
+## 环境变量
+
+部署与云端验收脚本只从环境变量读取凭据，不写入仓库：`CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`（`tools/deploy-imgbed-cloud.mjs`），`CLOUD_TEST_DB_PASSWORD`、`CLOUD_TEST_ADMIN_PASSWORD`（`tools/test-cloud-browser.mjs`、`tools/test-cloud-readiness.mjs`），图床遥测 DSN 用 `SENTRY_DSN`（缺失即不上报）。缺失上述必填项时脚本在产生任何副作用前即报出变量名并以非 0 退出。
+
 ## 工具链
 
 Node `>=24`（实测 v24.19.0）、npm 11.17.0、pnpm 11.16.0、Docker 29.8.2。各单元 engines 见各自 `package.json`。

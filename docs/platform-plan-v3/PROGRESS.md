@@ -6,6 +6,19 @@
 
 - **S2-a 已提交并实测。** 全工程（跟踪文件及 S1 五个暂缓文件）检索 `Cache-Control`、`caches.default`、`s-maxage`，修改前共 129 个命中文件。取消目录/详情/分享的缓存头及匿名查询缓存连接；清理图床列表、标签、随机图和文件，相册设置、媒体和分享卡片，旧桌面公共接口、天气、壁纸及用户上传图标的缓存。品牌素材、程序静态文件、权威存档不作 API 缓存处理。图床旧列表失效操作仅删除，不写入。
 - 提交后 Workers 构建通过；本地 `p3-acceptance.mjs --cache-only` 对同一详情连续得到 200、`no-store`，第二次读到 PostgreSQL 刚提交的新值。Node 对应测试 44/44；相册 Go 针对性测试、mock 服务语法检查通过。
+- **S2-b 本地验收通过。** Workers 构建及运行策略测试 10/10；重新加载本地运行域配置后 P4 验收退出 0，P8 的运行页与预览三个向量通过。直接访问（包括没有 `Sec-Fetch-Dest`）返回 302 到 `https://web.aitab.de/`；iframe 响应的 `frame-ancestors` 仅含主站源。真实浏览器在两个本地主机名下显示：子页读不到主站 Cookie，`localStorage` 被阻止。未部署运行域；完整包分发仍属 F3。
+- **S2-c 已提交并完成凭据专项验证。** 原暂缓五文件已全部跟踪，`.git/info/exclude` 已清空。五文件复扫无账号 ID、含口令连接串或遥测 DSN；本地可达 Git 历史与 S1 已分类基线比较，没有新增上述形态，没有命中留存的旧凭据。无远端。
+- 部署脚本缺账号时报变量名并非零退出；提供占位账号后停在下一项 Token 检查，未联系 Cloudflare。两个数据库脚本分别缺任一口令都在读取夹具前失败；给全变量后进入夹具读取。共用建角色和连接代码在一次性 PostgreSQL 中实际以注入口令登录并清理角色，含特殊字符。未注入 `SENTRY_DSN` 时，两层图床中间件均继续处理请求，未调用遥测插件或网络。Workers 构建通过，既有测试 75/75，`node tools/check-layout.mjs` 通过。
+- **验收边界：** S2-01–08、S2-10 已按上述本地口径验证；S2-09 的变量缺失、建角色及真实连接已验证，**两个旧脚本整套未验收**：浏览器脚本指定的本地夹具不存在；就绪脚本包含本次明确跳过的备份还原演练。未使用 HD-HL 或生产账号代替测试，未部署。
+
+**S2-a 取消缓存的位置**（路径相对下列目录，测试文件略）：
+
+| 目录 | 文件与涉及的数据 |
+|---|---|
+| `source/workers/src/` | `pg/{router,catalog}.mjs`、`security/cors.mjs`：API 响应及目录、详情、分享查询；`aitab-assets-live.mjs`：用户上传图标 |
+| `source/apps/imgbed/functions/` | `api/public/list.js`、`api/directoryTree.js`、`api/manage/tags/autocomplete.js`：列表、目录、标签；`file/[[path]].js`、`file/fileTools.js`、`random/index.js`：文件、随机图；`utils/purgeCache.js` 处理旧缓存失效 |
+| `source/apps/memora/` | `cmd/memora/{aitab,album_access,http,main,media_http,og_image,open_graph,settings}.go`：相册设置、媒体及分享；`web/app/composables/useLivePhotoProcessor.ts`、`web/mock/server.mjs`：对应客户端及本地响应 |
+| `source/webos/` | `ddli-lite/src/{alcy-wallpapers,degrade,weather}.mjs`、`ddli-lite/src/public-native/native.mjs`、`ddli-makers/public-module.mjs`：壁纸、天气、旧公共接口及离线复用 |
 
 > 已作废（2026-11-27）：以 [CREATOR_PUBLISHING.md（v3.1）](CREATOR_PUBLISHING.v3.1.md) 与 PROGRESS.md 为准，原因：下列历史进度中的 P8 范围和 G07 未选域结论不作为现行施工依据。
 

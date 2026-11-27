@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "aitab",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-11-13",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../../artifacts/workers/public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": true
+  },
+  "ai": {"binding": "AI", "remote": true},
+  "d1_databases": [{"binding": "DB", "database_name": "aitab-local", "migrations_dir": "migrations", "remote": false}],
+  "r2_buckets": [
+    {"binding": "PUBLIC_FILES", "bucket_name": "ddli-public", "remote": false},
+    {"binding": "PRIVATE_FILES", "bucket_name": "ddli-private", "remote": false}
+  ],
+  "vars": {"APP_ORIGIN": "http://127.0.0.1:8787", "PUBLIC_ASSET_ORIGIN": "", "WORKERS_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"},
+  "dev": {"ip": "0.0.0.0", "port": 8787, "local_protocol": "http"}
+}
