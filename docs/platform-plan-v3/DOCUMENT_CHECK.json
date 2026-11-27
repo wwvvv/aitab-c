@@ -1,0 +1,179 @@
+{
+  "documentVersion": "3.0",
+  "status": "passed",
+  "checkCount": 27,
+  "passedCount": 26,
+  "failedCount": 0,
+  "skippedCount": 1,
+  "checks": [
+    {
+      "name": "JSON syntax",
+      "status": "pass",
+      "passed": true,
+      "detail": "10 JSON files parsed"
+    },
+    {
+      "name": "UTF-8 document text",
+      "status": "pass",
+      "passed": true,
+      "detail": "61 Markdown files"
+    },
+    {
+      "name": "Markdown code fences",
+      "status": "pass",
+      "passed": true,
+      "detail": "All code fences balanced"
+    },
+    {
+      "name": "Relative links resolve",
+      "status": "pass",
+      "passed": true,
+      "detail": "All intra-pack paths exist"
+    },
+    {
+      "name": "Explicit source anchors",
+      "status": "pass",
+      "passed": true,
+      "detail": "All referenced source IDs resolve"
+    },
+    {
+      "name": "Portable source notation",
+      "status": "pass",
+      "passed": true,
+      "detail": "No chat-only citation tokens"
+    },
+    {
+      "name": "Decision IDs",
+      "status": "pass",
+      "passed": true,
+      "detail": "42 unique product baseline entries"
+    },
+    {
+      "name": "Stage IDs",
+      "status": "pass",
+      "passed": true,
+      "detail": "P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13"
+    },
+    {
+      "name": "Stage task files",
+      "status": "pass",
+      "passed": true,
+      "detail": "All 14 stage task files exist"
+    },
+    {
+      "name": "Stage dependency ordering",
+      "status": "pass",
+      "passed": true,
+      "detail": "Dependencies point to earlier declared stages"
+    },
+    {
+      "name": "Stage scope declarations",
+      "status": "pass",
+      "passed": true,
+      "detail": "Every stage declares deliverables, not_in_scope and stop_conditions"
+    },
+    {
+      "name": "Acceptance IDs unique",
+      "status": "pass",
+      "passed": true,
+      "detail": "144 checks"
+    },
+    {
+      "name": "Acceptance text matches in three places",
+      "status": "pass",
+      "passed": true,
+      "detail": "144 items identical across acceptance.json, ACCEPTANCE.md and steps/Px.md"
+    },
+    {
+      "name": "Acceptance status values",
+      "status": "pass",
+      "passed": true,
+      "detail": "Allowed states only"
+    },
+    {
+      "name": "Delivery acceptance remains pending",
+      "status": "skipped",
+      "passed": false,
+      "detail": "Pass --delivery for the pre-implementation snapshot check"
+    },
+    {
+      "name": "Passed checks have evidence",
+      "status": "pass",
+      "passed": true,
+      "detail": "A passed functional status requires linked evidence"
+    },
+    {
+      "name": "Gate leads its dependent stage",
+      "status": "pass",
+      "passed": true,
+      "detail": "11 gate rows checked; none scheduled after a dependent stage"
+    },
+    {
+      "name": "Latest fixed domains",
+      "status": "pass",
+      "passed": true,
+      "detail": "{'website': 'https://aitab.de', 'web': 'https://web.aitab.de', 'creator': 'https://creator.aitab.de', 'admin': 'https://open.aitab.de'}"
+    },
+    {
+      "name": "No obsolete product domains",
+      "status": "pass",
+      "passed": true,
+      "detail": "Only final product domains and unset isolation domain"
+    },
+    {
+      "name": "Unselected runtime domain remains unset",
+      "status": "pass",
+      "passed": true,
+      "detail": "No domain ownership fabricated"
+    },
+    {
+      "name": "No unpublished client downloads",
+      "status": "pass",
+      "passed": true,
+      "detail": "8 planned entries; no fake installers"
+    },
+    {
+      "name": "Capability resolver vectors",
+      "status": "pass",
+      "passed": true,
+      "detail": "13 vectors consistent, 10 public statuses covered"
+    },
+    {
+      "name": "Mobile viewport contract",
+      "status": "pass",
+      "passed": true,
+      "detail": "mobile=true 使用 viewport-fullscreen；mobile=false 不声明 runtime.mobile"
+    },
+    {
+      "name": "JSON Schema examples",
+      "status": "pass",
+      "passed": true,
+      "detail": "Schema and both manifests validated"
+    },
+    {
+      "name": "JSON Schema negative cases",
+      "status": "pass",
+      "passed": true,
+      "detail": "4 invalid manifests rejected"
+    },
+    {
+      "name": "No secret material",
+      "status": "pass",
+      "passed": true,
+      "detail": "8 patterns scanned, 0 hits"
+    },
+    {
+      "name": "Delivered file checksums",
+      "status": "pass",
+      "passed": true,
+      "detail": "65 file digests match"
+    }
+  ],
+  "scope": "documentation only; project functionality, cloud and VPS deployment were not tested",
+  "functionalAcceptance": {
+    "total": 144,
+    "passed": 74,
+    "pending": 12,
+    "deferred": 58
+  }
+}

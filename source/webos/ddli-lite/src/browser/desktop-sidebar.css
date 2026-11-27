@@ -1,0 +1,57 @@
+body { --ddli-sidebar-top-gap: 0px; --ddli-sidebar-bottom-gap: 0px; --ddli-taskbar-tools-width: 128px; --ddli-taskbar-edge: 12px; }
+body:has(#app-sidebar.is-top:not(.is-autoHide)) { --ddli-sidebar-top-gap: var(--sidebar-width, 50px); }
+body:has(#app-sidebar.is-bottom:not(.is-autoHide)) { --ddli-sidebar-bottom-gap: var(--sidebar-width, 50px); }
+#app-main { padding-top: var(--ddli-sidebar-top-gap); padding-bottom: var(--ddli-sidebar-bottom-gap); }
+#app-main .app-icon-grid { padding-inline: 24px; }
+/* Override the native mobile rail's forced 40px width. */
+#app-sidebar { left: 0; right: 0; width: 100% !important; height: var(--sidebar-width, 50px); }
+#app-sidebar.is-top { top: 0; bottom: auto; }
+#app-sidebar.is-bottom { top: auto; bottom: 0; }
+#app-sidebar .app-sidebar-body { display: grid; grid-template-columns: minmax(var(--ddli-taskbar-tools-width), 1fr) minmax(0, max-content) minmax(var(--ddli-taskbar-tools-width), 1fr); align-items: center; padding-inline: var(--ddli-taskbar-edge); }
+#app-sidebar.is-autoHide.is-top .app-sidebar-body { transform: translateY(-100%); }
+#app-sidebar.is-autoHide.is-bottom .app-sidebar-body { transform: translateY(100%); }
+#app-sidebar.is-autoHide.active .app-sidebar-body { transform: translateY(0); }
+#app-sidebar.is-autoHide:focus-within .app-sidebar-body { transform: translateY(0); }
+#app-sidebar .app-sidebar-avatar { flex: none; justify-self: start; margin: 0 12px 0 0; }
+#app-sidebar .app-sidebar-avatar > span { display: flex; align-items: center; gap: 6px; }
+#app-sidebar .app-sidebar-avatar > span > p { display: none; }
+#app-sidebar .app-sidebar-group { display: flex; grid-column: 2; justify-self: center; align-items: center; align-self: stretch; width: max-content; max-width: 100%; min-width: 0; overflow: hidden; }
+#app-sidebar .app-sidebar-ul { display: flex; align-items: center; height: 100%; min-width: 0; flex: 0 1 auto; overflow-x: auto; overflow-y: hidden; }
+#app-sidebar .app-group-item { flex: none; width: 72px; height: 100%; margin: 0 3px; }
+#app-sidebar .app-group-item-title { width: 72px; padding: 0 4px; }
+#app-sidebar .ddli-group-button, #app-sidebar .ddli-group-add { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+#app-sidebar .ddli-group-button { width: 100%; height: 100%; }
+#app-sidebar .ddli-group-button:focus-visible, #app-sidebar .ddli-group-add:focus-visible { opacity: 1; outline: 2px solid var(--primary-color, #1890ff); outline-offset: -3px; }
+#app-sidebar .app-buttons { left: 8px; top: calc((var(--sidebar-width, 50px) - 36px) / 2); }
+body:has(#app-sidebar.is-bottom) .switch-wallpaper.fixed { bottom: var(--ddli-sidebar-bottom-gap); }
+#app-sidebar .ddli-taskbar-tools.mode-list { position: static; grid-column: 3; grid-row: 1; justify-self: end; display: flex; align-items: center; justify-content: flex-end; width: var(--ddli-taskbar-tools-width); height: 100%; background: transparent; }
+body .ddli-taskbar-tools.mode-list .d-icon { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 32px; height: 32px; margin: 0; padding: 6px; border: 0; background: transparent; color: var(--img-text); opacity: .7; }
+body .ddli-taskbar-tools .d-icon svg { width: 20px; height: 20px; }
+body .ddli-taskbar-tools .d-icon:hover, body .ddli-taskbar-tools .d-icon:focus-visible { opacity: 1; }
+body .ddli-taskbar-tools .d-icon:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+.sidebar-main .sidebar-item[data-v-267c01c1] span[data-v-267c01c1] { position: absolute; left: 0; right: 0; width: 100%; height: 10px; }
+.sidebar-main .sidebar-item.top[data-v-267c01c1] span { top: 0; }
+.sidebar-main .sidebar-item.bottom[data-v-267c01c1] span { bottom: 0; }
+.sidebar-main .sidebar-item[data-v-267c01c1] span[data-v-267c01c1]::before { top: 2px; left: 26px; width: 2px; height: 6px; box-shadow: 10px 0 rgba(var(--alpha-color), .3), 20px 0 rgba(var(--alpha-color), .3); }
+.sidebar-main .sidebar-item[data-v-267c01c1] span[data-v-267c01c1]::after { top: 2px; left: 10px; }
+.ddli-mobile-pagination { display: none; }
+@media (max-width: 900px) {
+ body { --ddli-sidebar-top-gap: 0px !important; --ddli-sidebar-bottom-gap: 0px !important; }
+ #app-sidebar, #app-main > .itab-date, #app-main #app-search-wrap, #app-main .app-search-box, #app-main .app-yiyan { display: none !important; }
+ #app-icon-grid-wrap { min-height: 0; }
+ #app-main .app-icon-grid { width: 100%; max-width: none; padding: 0 !important; pointer-events: auto; }
+ #app-main .app-icon-wrap { display: flex; width: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pinch-zoom; }
+ #app-main .app-icon-wrap > .app-icon-item { position: relative; flex: 0 0 auto; min-width: 100%; width: auto !important; overflow: visible; transform: none !important; transition: none !important; }
+ #app-main .app-icon-grid .icon-grid-scroll { width: var(--ddli-group-width, 100%) !important; overflow: visible !important; }
+ #app-main .app-icon-grid .app-grid { box-sizing: content-box; width: var(--ddli-content-width, var(--app-grid-width)); grid-template-columns: var(--ddli-grid-columns, var(--app-grid-template-columns)); grid-template-rows: var(--ddli-grid-rows); column-gap: 0; row-gap: var(--ddli-row-gap, var(--icon-gap-x)); margin: 0; padding: 12px var(--ddli-page-inset, 0px) 26px; transition: none; }
+ #app-main .app-icon-grid .app-item { grid-column: var(--ddli-tile-column, auto) / span var(--ddli-tile-columns, 1) !important; grid-row: var(--ddli-tile-row, auto) / span var(--ddli-tile-rows, 1) !important; width: calc(var(--ddli-tile-width, 1) * var(--ddli-cell-size) + (var(--ddli-tile-width, 1) - 1) * var(--ddli-col-gap)) !important; height: calc(var(--ddli-tile-rows, 1) * var(--ddli-cell-size) + (var(--ddli-tile-rows, 1) - 1) * var(--ddli-row-gap)) !important; touch-action: pan-x pinch-zoom !important; transition: none !important; }
+ .ddli-page-stop { position: absolute; top: 0; width: 1px; height: 100%; pointer-events: none; scroll-snap-align: start; scroll-snap-stop: always; }
+ .ddli-mobile-pagination { display: flex; align-items: center; flex: none; width: 100%; min-height: 44px; padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left)); overflow-x: auto; scrollbar-width: none; }
+ .ddli-mobile-pagination .d-tabs-x { flex: none; justify-content: center; width: max-content; max-width: none; margin: 0 auto; padding: 0; background: transparent; border: 0; box-shadow: none; border-radius: 999px; }
+ .ddli-mobile-pagination .d-tabs-x::before, .ddli-mobile-pagination .d-tabs-x::after { display: none; }
+ .ddli-mobile-pagination .d-tabs-x-item { flex: none; padding: 0; background: transparent; }
+ .ddli-mobile-pagination .el-button.is-circle { width: 28px; height: 44px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+ .ddli-mobile-pagination .el-button:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -3px; }
+ .ddli-page-dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--el-text-color-secondary); }
+ .ddli-mobile-pagination [aria-current="page"] .ddli-page-dot { width: 10px; height: 10px; background: var(--el-color-primary); }
+}

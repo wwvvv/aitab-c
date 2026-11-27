@@ -1,0 +1,29 @@
+{
+  "repository": "https://github.com/MarSeventh/CloudFlare-ImgBed",
+  "version": "v2.7.8",
+  "archive": "artifacts/imgbed-upstream/v2.7.8.tar.gz",
+  "archiveSha256": "17355599fe47079496a287f5b2e51c8d29e5d4691cd78ac2b5b66fafa16c5a67",
+  "license": "MIT",
+  "sourceFiles": 97,
+  "assets": 44,
+  "documentation": "docs/upstream/imgbed",
+  "workerEntry": "artifacts/imgbed/worker/index.js",
+  "localPatches": [
+    "worker.mjs: AiTab admin/API-only service, authenticated private file reads, no public browse/WebDAV/random API or cross-channel retry; fail closed on missing credentials/config",
+    "tools/import-imgbed.mjs / generated Worker adapter: remove shared response cache so deleted private files are not served from stale entries",
+    "functions/utils/auth/authCore.js: deny authentication when security configuration cannot be read",
+    "aitab-control.mjs / worker.mjs: dedicated service-token administration with masked channel credentials, atomic revisions, provider checks and private file management",
+    "functions/api/manage/delete/[[path]].js: preserve file records when remote provider deletion fails",
+    "aitab-files.mjs: canonical D1 folder browsing, filters, sorting and file/folder actions with awaited native index operations",
+    "functions/api/manage/rename/[[path]].js: exact validated paths for private control operations, preserving spaces, commas, percent sequences and Unicode",
+    "functions/file/[[path]].js: join wildcard path segments before one decode so literal commas cannot turn into directory separators"
+  ],
+  "excluded": [
+    "server adapters",
+    "maintenance scripts",
+    "dependency directories",
+    "source maps",
+    "compressed duplicates",
+    "private files"
+  ]
+}

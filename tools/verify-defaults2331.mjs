@@ -1,0 +1,4 @@
+import assert from 'node:assert/strict';import {writeFile} from 'node:fs/promises';import {fileURLToPath} from 'node:url';import {loadItab2331Defaults} from '../source/webos/ddli-lite/src/itab-2331-defaults.mjs';
+const root=new URL('../',import.meta.url);const expected=await loadItab2331Defaults(fileURLToPath(new URL('source/vendor/itab-2.3.31',root)));
+const r=await fetch('http://127.0.0.1:18148/catalog/desktop-template');assert.equal(r.status,200);const body=await r.json();assert.deepEqual(body.data.navConfig,expected.navConfig);assert.deepEqual(body.data.baseConfig,expected.baseConfig);
+const result={originalVersion:'2.3.31',fallbackMatchesOriginal:true,groups:expected.navConfig.length,templateVersion:body.templateVersion};await writeFile(new URL('artifacts/itab-2.3.31/defaults-http.json',root),JSON.stringify(result,null,2));console.log(result);

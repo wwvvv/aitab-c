@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFile} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import {adaptItabUnionModule,unionModulePath} from '../src/itab-2331-union.mjs';
+import {adaptItabSyncModule} from '../src/itab-2331-sync.mjs';
+const original=await readFile(new URL('../../../vendor/itab-2.3.31'+unionModulePath,import.meta.url));
+test('mapping adapter compiles, rejects changed originals, and never reads legacy shared cache',async()=>{
+ const source=adaptItabUnionModule(original).toString();
+ assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:source,encoding:'utf8'}).status,0);
+ assert.throws(()=>adaptItabUnionModule(Buffer.concat([original,Buffer.from(' ')])),/MODULE_CHANGED/);
+ let raw=JSON.stringify([{id:'a'}]),fetches=0;
+ const context=vm.createContext({localStorage:{getItem:()=>raw},t:{getItem:()=>assert.fail('must not read shared cache')},i:async()=>{fetches++;return {data:[{id:'default'}]}}});
+ const start=source.indexOf('const o=async()=>{'),end=source.indexOf(';export{o as default};',start);
+ const read=vm.runInContext(source.slice(start,end)+';o',context);
+ assert.equal((await read())[0].id,'a');raw='[]';assert.equal((await read()).length,0);assert.equal(fetches,0);
+ raw=JSON.stringify([{id:'b'}]);assert.equal((await read())[0].id,'b');
+ raw='null';await assert.rejects(read(),/格式异常/);raw='{';await assert.rejects(read());assert.equal(fetches,0);
+ raw=null;assert.equal((await read())[0].id,'default');assert.equal(fetches,1);
+});
+test('actual native hydrate stores exact mapping, rejects bad input and propagates storage failure',async()=>{
+ const bytes=await readFile(new URL('../../../vendor/itab-2.3.31/chunks/public-api-DXJvg-5P.js',import.meta.url));
+ const source=adaptItabSyncModule(bytes).toString(),start=source.indexOf('P=async i=>{'),end=source.indexOf(',O={baseConfig',start);
+ const writes=[];let failing=false;
+ const context=vm.createContext({localStorage:{setItem:(...args)=>{if(failing)throw Error('quota');writes.push(args)}}});
+ const hydrate=vm.runInContext('('+source.slice(start+2,end)+')',context);
+ await hydrate({unionConfig:[{id:'confirmed'}]});assert.deepEqual(writes,[['unionConfig','[{"id":"confirmed"}]']]);
+ await assert.rejects(hydrate({unionConfig:{}}),/格式异常/);assert.equal(writes.length,1);
+ failing=true;await assert.rejects(hydrate({unionConfig:[]}),/quota/);
+});

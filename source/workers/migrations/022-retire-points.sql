@@ -1,0 +1,14 @@
+DROP TABLE IF EXISTS billing_legacy_migration_runs;
+DROP TABLE IF EXISTS billing_legacy_migrations;
+DROP TABLE IF EXISTS billing_feature_runs;
+DROP TABLE IF EXISTS billing_ai_usage;
+DROP TABLE IF EXISTS billing_entitlements;
+DROP TABLE IF EXISTS billing_orders;
+DROP TABLE IF EXISTS billing_ledger;
+DROP TABLE IF EXISTS billing_wallets;
+DROP TABLE IF EXISTS billing_requests;
+DROP TABLE IF EXISTS billing_products;
+DROP TABLE IF EXISTS billing_packages;
+DROP TABLE IF EXISTS billing_ai_prices;
+DROP TABLE IF EXISTS billing_guards;
+DROP TABLE IF EXISTS billing_admin_audit;

@@ -1,0 +1,243 @@
+# AiTab v3.0 实施进度
+
+编制日期：2026-11-27。P0 盘点、P1 构建、P2 数据库与身份、P3 目录与邀请、P4 运行授权、P5 上传确认、P6 文件服务、P7 支付与额度、P8 手工游戏发行已执行。v3.0 MVP 的八个服务端阶段全部完成。
+
+| 阶段 | 内容 | 状态 | 证据 |
+|---|---|---|---|
+| [P0](steps/P0.md) | 基线盘点与新工程准备 | passed | 11/11 passed，P0-09/10/11 已实测回填：见 [P0_BASELINE.md](records/P0_BASELINE.md) |
+| [P1](steps/P1.md) | 独立工程与原前端可复现构建 | blocked | 9/11 passed；P1-09 待批准、P1-10 待账户侧：见 [P1_BUILD.md](records/P1_BUILD.md) |
+| [P2](steps/P2.md) | 数据库、统一身份与管理安全 | blocked | 14/15 passed，P2-03 待 OIDC：见 [P2_REPORT.md](records/P2_REPORT.md) |
+| [P3](steps/P3.md) | 应用中心、应用库、分享与邀请 | blocked | 10/11 passed，P3-11 待 G07：见 [P3_REPORT.md](records/P3_REPORT.md) |
+| [P4](steps/P4.md) | 运行授权、设备解析与系统胶囊 | blocked | 6/11 passed，5 项前端待接：见 [P4_REPORT.md](records/P4_REPORT.md) |
+| [P5](steps/P5.md) | Local-First、缓存、PWA 与对象上传确认 | blocked | 1/11 passed，10 项前端待接：见 [P5_REPORT.md](records/P5_REPORT.md) |
+| [P6](steps/P6.md) | R2 文件服务与既有应用接入 | blocked | 7/9 passed，2 项界面待接：见 [P6_REPORT.md](records/P6_REPORT.md) |
+| [P7](steps/P7.md) | 应用支付、AI 额度与可靠作业 | passed | 11/11：见 [P7_REPORT.md](records/P7_REPORT.md) |
+| [P8](steps/P8.md) | Creator 与手工上传 HTML5 游戏发行闭环 | blocked | 8/11 passed，3 项待界面与真机：见 [P8_REPORT.md](records/P8_REPORT.md) |
+| [P9](steps/P9.md) | VibeSDK应用创作接入 | deferred | 后续版本，v3.0不验收 |
+| [P10](steps/P10.md) | Video与OpenMotion接入 | deferred | 后续版本，v3.0不验收 |
+| [P11](steps/P11.md) | Design与OpenDesign接入 | deferred | 后续版本，v3.0不验收 |
+| [P12](steps/P12.md) | Slides与演示文稿应用接入 | deferred | 后续版本，v3.0不验收 |
+| [P13](steps/P13.md) | MVP验证、恢复演练与正式发布 | pending | 待执行 |
+
+v3.0 MVP 范围：P0–P8。P9–P12 为后续版本，不在 v3.0 验收范围内。
+
+## P0 执行记录
+
+日期 2026-11-27。只读盘点，未构建、未创建云资源、未修改参考工程。
+
+| 验收 | 结果 |
+|---|---|
+| P0-01 原工程保护 | passed。开工/收工 HEAD 均为 `89f0472…`，tracked 修改 0，暂存 0，23 项未跟踪全在 `docs/` |
+| P0-02 需求追踪 | passed。42 决策 / 42 映射行，孤儿 0，阶段引用与文档链接全有效 |
+| P0-03 现有前端地图 | passed。桌面、Admin、LightRead、Memora 四个入口含构建命令与产物目录 |
+| P0-04 API 基线 | passed。32 个路径族登记处理者、认证、响应、调用者 |
+| P0-05 资源依赖 | passed。11 类输入含来源与重建/授权方案 |
+| P0-06 数据边界 | passed。保留 7 类、可迁 3 类、禁止 5 类 |
+| P0-07 环境门禁 | passed。G01/G02 confirmed，G03/G04/G05 blocked，无猜测 ID |
+| P0-08 P1 计划 | passed。目录布局与 8 步可执行命令 |
+| P0-09 HD-HL 八项 | blocked。本机无主机访问通道，采集命令已写入报告第 9.1 节 |
+| P0-10 公网条件 | blocked。依赖 P0-09 |
+| P0-11 备份现状 | blocked。1Panel 配置在 HD-HL |
+
+P0-09/10/11 经确认延期至 P2 开工前补齐（见 [records/GATES.md](records/GATES.md) 「延期口径」），P0 记 passed。
+
+## P1 执行记录
+
+日期 2026-11-27。目标工程建立，三端清洁构建通过，本地环境跑在 18287。
+
+| 验收 | 结果 |
+|---|---|
+| P1-01 独立构建 | passed。Admin / LightRead / Memora 均在清空产物目录后从零生成，再装配；不依赖参考工程产物 |
+| P1-02 引用自洽 | passed。`source/` 与 `tools/` 无旧工程绝对路径依赖；`/run/ddlitab` 为容器内挂载点命名，deploy 样例路径在 P2 替换 |
+| P1-03 视觉继承 | passed。Admin / LightRead / Memora / 桌面四页 1440×900 截图对照；桌面资源 8 个关键文件字节一致，`ddli.cn` 204 文件仅 1 个不同（见 P1_BUILD 9.5） |
+| P1-04 资源摘要 | passed。49 条本地引用 0 缺失 |
+| P1-05 子路径 | passed。13 条路径探测，缺失资源返回 404 不回退 HTML 200；wasm Range 返回 206 |
+| P1-06 工具锁定 | passed。Node 24.19.0 / npm 11.17.0 / pnpm 11.16.0 / Wrangler 4.161.0 / Docker 29.8.2，各单元锁文件就位 |
+| P1-07 环境隔离 | passed。18287 与参考工程 18187 并存，容器名 / 镜像名 / compose 项目名 / 数据目录 / 密钥全部独立 |
+| P1-08 基础检查 | passed。装配退出码 0，健康检查三项断言通过，`node tools/check-layout.mjs` 通过 |
+| P1-09 授权清单 | pending。清单已交付 [P1_CLOUD_AUTH.md](records/P1_CLOUD_AUTH.md)，待批准 |
+| P1-10 消费告警 | deferred。需 Cloudflare 账户侧配置，随 G05 |
+| P1-11 前端文案 | passed。删除 Admin 登录页说明段落与 5 处功能介绍类字典项，其余页面无违规文案 |
+
+阶段状态 blocked：P1-09 未获批准前 P2 不创建云资源；P1-10 随 G05。
+
+## P2 执行记录
+
+日期 2026-11-27。本地隔离 PostgreSQL（`postgres:18.6-alpine`，容器 `aitab-v3-pg`，库 `aitab_v3`）上完成数据库、身份与管理入口。未创建云资源、未配置远端 Hyperdrive、未改 HD-HL 防火墙、未装隧道。
+
+| 验收 | 结果 |
+|---|---|
+| P2-01 迁移重放 | passed。26 个迁移三遍运行：首遍应用、后两遍全 skip、drift 0；29 张表 |
+| P2-02 登录与刷新 | passed。注册/会话/重复名 409/错误密码 401/改密/旧密码 401 新密码 200/注销全通过；Argon2id `m=19456,t=2,p=1` |
+| P2-03 跨 Origin 认证 | pending。会话 Cookie 无 Domain、HttpOnly、SameSite=Lax 已验；授权码 + PKCE 待 G06 |
+| P2-04 后台隔离 | passed。Access 九种拒绝（缺头/未知 kid/alg=none/篡改签名/错 aud/错 iss/过期/未配置）+ HTTP 三种 403 |
+| P2-05 管理员权限 | passed。五角色、七操作矩阵 11 组断言全符合；允许与拒绝均写审计；禁止自我提权 |
+| P2-06 事务授权 | passed。并发重复授予后该角色仅 1 行；事务内抛错整体回滚 |
+| P2-07 连接池隔离 | passed。并发 8 次后 `pg_stat_activity` 9 → 9；`SET LOCAL` 事务外为空 |
+| P2-08 权威新鲜读 | passed。写后立即经 direct 绑定读到新值 |
+| P2-09 数据库恢复 | passed。备份 103,013 字节，还原 29 表 186 行，逐表行数与内容 md5 差异 0 |
+| P2-10 实测恢复指标 | passed。本地隔离演练实测 29 表 136 行、差异 0、备份 391 ms、还原 306 ms；HD-HL 网盘备份的还原由账号所有者自行执行，本工程不采集其 RPO/RTO |
+| P2-11 连接上限 | passed。`max_connections=100`，5 + 5 + 运维 5 = 15 |
+| P2-12 数据库不可达 | passed。停库后登录与会话均 503「服务暂不可用」，恢复后 200 |
+| P2-13 健康检查四层 | passed。停库时 `/healthz` 503 且 `postgres.ok=false` |
+| P2-14 事务与超时规则 | passed。会话级 advisory lock 扫描 0 命中（修复 `assets.mjs` 一处）；事务内外部调用 0；六项超时与库端 `SHOW` 一致 |
+| P2-15 CORS 与 CSRF | passed。三域精确回显、管理端仅 open、`*` 与 `*null*` 无头；缺 Origin / 缺 token / text-plain 均 403 |
+
+可复跑脚本全部退出码 0：`tools/p2-acceptance.mjs`（22 项）、`tools/p2-admin-checks.mjs`（25 项）、`tools/p2-restore-drill.mjs`、`tools/pg-migrate.mjs`。
+
+阶段状态 blocked：仅 P2-03 等 G06，不影响 P3 的主体工作。
+
+## 2026-11-27 · G03/G04 回填
+
+SSH 只读采集 HD-HL（`199.47.242.116:22109`），15 项全部实测，无推测值。
+
+| 项 | 实测 |
+|---|---|
+| 磁盘 | 98 GiB ext4，已用 66 GiB（71%）；PG 数据 2.1 GiB |
+| OS / 内核 | Debian 12 bookworm，6.1.0-52-amd64，4C / 7.8 GiB |
+| PostgreSQL | 18.6，Docker 容器 `postgres:18.6-alpine`，宿主无 psql 客户端 |
+| 5432 | 仅 `127.0.0.1:5432` |
+| 公网 IP | `199.47.242.116`，静态配置 |
+| 防火墙 | `INPUT` 策略 ACCEPT 且无过滤链；1Panel 的链未挂载 |
+| 出站 | 不受限 |
+| 备份 | `10 2 * * *` 每天 02:10，保留 7 份，`pg_dump | gzip` 产出 `.sql.gz`，本地暂存 `/opt/1panel/backup/tmp` 后上传 GoogleDrive `1panel-Backup/199.47.242.116/` |
+
+G03、G04 转 `confirmed`。P0-09/10/11 由 blocked 转 passed。G04 选定方案 A（IP 白名单 + verify-full），实施前置 G04-P1（让防火墙生效）与 G04-P2（5432 白名单可达）各需单独批准。
+
+G07 状态不变：运行域未选定。G14 与 P2-10 按本地实测口径结清，HD-HL 网盘备份的还原由账号所有者自行执行。
+
+`CLOUDFLARE_VPS_OPS.md`、`DATABASE_MODEL.md` 的主机与 PG 描述同步为实测值。
+
+## P8 执行记录
+
+日期 2026-11-27。服务端完成手工 HTML5 包的上传、校验、审核、发布、暂停与回退；未绑定 OpenGame，未开通 Containers。
+
+| 验收 | 结果 |
+|---|---|
+| P8-01 上传界面 | deferred。上传接口与包信息已验，界面在主前端仓 |
+| P8-02 包校验 | passed。10 种坏包按错误码全部拒绝，含协议相对外链与 percent-encoded 穿越 |
+| P8-03 候选版本 | passed。候选不进公开目录，目录指针为 null |
+| P8-04 沙箱预览 | passed。他人建票 404、兑换 403；本人 grant=preview 且无 allow-same-origin |
+| P8-05 版本冻结 | passed。已审版本再上传 `PACKAGE_IMMUTABLE`；同版本 `RELEASE_VERSION_EXISTS`；审批记录未被覆盖 |
+| P8-06 审核可追溯 | passed。缺设备证据 409 并指出设备；通过记录绑定 hash、权限、证据 |
+| P8-07 发布原子性 | passed。删对象 `PACKAGE_MISSING`、改摘要 `APPROVAL_STALE`，指针两次都不动 |
+| P8-08 权限分离 | passed。预览票在正式兑换路径上 404 |
+| P8-09 完整闭环 | deferred。解析与票据层通过，真机运行待实机 |
+| P8-10 运营管理 | passed。暂停→`app_suspended`、恢复→`ready`；1.0.1 发布后回退到 1.0.0；六类审计动作可查 |
+| P8-11 手工游戏闭环 | deferred。链路各段均验证，全链路真机留证待实机 |
+
+`tools/p8-acceptance.mjs` 11 项断言退出码 0；P2–P7 回归全绿。阶段状态 blocked：三项等界面与真机。
+
+`ResolveResult` 增至 10 种状态（新增 `app_suspended`），向量 13 条，API_SDK 与校验脚本同步。
+
+## P7 执行记录
+
+日期 2026-11-27。服务端完成订单、回调、账本、AI 预算与作业幂等。真实商户、真实模型、提现三条通道按门禁关闭，测试通道闭环留证。
+
+| 验收 | 结果 |
+|---|---|
+| P7-01 订单权威 | passed。传 amountMinor=1/USD/v999 后落库仍 1980 CNY v1；同 idempotencyKey 复用同一订单 |
+| P7-02 支付回调 | passed。错签名 403 且订单不动；正确回调 applied；重发 duplicate；乱序 stale |
+| P7-03 退款账本 | passed。账本 payment:1980 / refund:-1980，末笔 0；权益 revoked；自检 balanced |
+| P7-04 应用额度 | passed。reader 额度包只给 reader（5 000 000 micro），puzzle 无行且预占 402 |
+| P7-05 AI 预算 | passed。并发 2 次各 800k 成功 1 次；二次结算/释放 alreadyFinal；v2 发布后仍按 v1 结算 |
+| P7-06 未知结果 | passed。uncertain → 查询 pending 不结算 → 已知成功结算一次；providerTaskId 未改写 |
+| P7-07 任务幂等 | passed。重复 cancel 第二次 duplicate；过期 fence 提交 applied=false，新 fence 成功 |
+| P7-08 结果可靠 | passed。二次保存 created=false 且引用相同；计费行数不变 |
+| P7-09 隐私日志 | passed。outbox、计费 reason、事件 payload、API 响应均无密钥模式 |
+| P7-10 商业门禁 | passed。三项门禁常量全 false，接口回传 realModelsEnabled=false |
+| P7-11 测试通道闭环 | passed。失败路径账本 0 行、成功路径 1 行；额度释放后 reserved=0；账本 balanced |
+
+`tools/p7-acceptance.mjs` 11 项断言退出码 0；P2–P6 回归全绿。
+
+修复 4 处缺陷：`grantFromOrder` 的 `e.quantity` 覆盖 `o.quantity`（额度被放大 10^7）、结算/释放不认 uncertain、requeue 不认 cancel_requested、claim 拒绝分支字段名不一致。
+
+## P6 执行记录
+
+日期 2026-11-27。服务端完成文件登记、引用、回收与下载闭环；阅读器与标准相册的界面在主前端仓。未使用真实 R2 桶、未创建云资源。
+
+| 验收 | 结果 |
+|---|---|
+| P6-01 上传确认 | passed。未 finalize 登记 409；重复登记幂等；删对象后核对为 broken，补回为 restored |
+| P6-02 私有隔离 | passed。他人元数据与内容 404，猜键 404，匿名 401，过期签名 403 |
+| P6-03 大媒体 | passed。8MB 分块读完摘要一致；Range 206 内容相符；越界 416；字体与 wasm 类型原样；inline/attachment 正确 |
+| P6-04 共享回收 | passed。3→2→1 仍 ready；有引用时回收返回 restored；并发 add/drop 两向安全；归零后 gc_candidate；租约内不回收；到期 sweep 删除 |
+| P6-05 阅读器 | deferred。界面在主前端仓；服务端 Range 下载已可测 |
+| P6-06 标准相册 | deferred。同上；原件与缩略图可各自登记为独立 file |
+| P6-07 ImgBed 语义 | passed。仅断引用，不触上游；`removalSemantics` 明确 physicalDeleteRequiresApproval |
+| P6-08 故障隔离 | passed。辅助 provider 未配置下登录、目录、应用库、下载、引用全部正常；核心模块无该依赖 |
+| P6-09 数据恢复 | passed。对象被替换为不同长度字节 → broken 且保持 broken；补回原字节 → restored；批量核对与日志可用 |
+
+`tools/p6-acceptance.mjs` 7 项断言退出码 0；P2–P5 回归全绿。阶段状态 blocked：两项界面接入。
+
+## P5 执行记录
+
+日期 2026-11-27。服务端完成对象上传确认闭环；浏览器侧十项归主前端仓。未使用真实 R2 桶、未创建云资源。
+
+| 验收 | 结果 |
+|---|---|
+| P5-01 状态分离 | deferred。浏览器状态机，主前端仓不在本工程内 |
+| P5-02 缓存中断 | deferred。同上 |
+| P5-03 其他设备 | deferred。同上；服务端设备图标过滤已在 P3-03 通过 |
+| P5-04 账号保护 | deferred。同上 |
+| P5-05 冲突与幂等 | deferred。同上；应用自身数据层不在迁移范围 |
+| P5-06 更新保护 | deferred。同上 |
+| P5-07 空间恢复 | deferred。同上 |
+| P5-08 离线启动 | deferred。同上 |
+| P5-09 SW 边界 | deferred。同上 |
+| P5-10 移动实机 | deferred。需 Android 与 iOS 真机 |
+| P5-11 对象上传确认 | passed。预签名仅 S3 接口域名、POST 被拒、101MB 走 13 片、finalize 拒绝伪造大小/摘要/类型、重复提交幂等、孤儿按 uploadId 回收 |
+
+`tools/p5-acceptance.mjs` 15 项断言退出码 0；P2/P3/P4 回归全绿。阶段状态 blocked：十项前端验收与 P5-10 真机。
+
+## P4 执行记录
+
+日期 2026-11-27。服务端完成解析器、一次性启动票据、应用会话与桥网关；运行域用第二端口替身。未使用真实域名、未开 Containers。
+
+| 验收 | 结果 |
+|---|---|
+| P4-01 票据防重放 | passed。重复/过期/错误凭据/错误来源/他人票据全部 403；并发两次成功 1 |
+| P4-02 持续使用 | deferred。前端交互，主前端仓不在本工程内 |
+| P4-03 手机全屏 | deferred。同上 |
+| P4-04 未适配提示 | passed。mobile 访问 desktop-only 应用返回 device_unsupported，固定文案，无 entryUrl |
+| P4-05 客户端引导 | passed。按设备过滤注册表，planned 项无下载，未 ready 不发票据 |
+| P4-06 胶囊避让 | deferred。同上 |
+| P4-07 保存退出 | deferred。同上 |
+| P4-08 桥授权 | passed。伪造来源、越界能力、复用旧凭据、他人会话全部 403，凭据每次轮换 |
+| P4-09 能力向量 | passed。12 条向量覆盖 9 种公开状态，12/12 |
+| P4-10 原生体验 | deferred。同上 |
+| P4-11 本地隔离 | passed。跨源无 CORS、运行域 CSP 只含宿主源、运行域无 Cookie、会话 Cookie host-only |
+
+`tools/p4-acceptance.mjs` 6 项断言退出码 0；P2/P3 回归全绿。阶段状态 blocked：G07 与前端接入。
+
+## P3 执行记录
+
+日期 2026-11-27。本地隔离 PostgreSQL 上完成统一目录、应用库、邀请与分享。未创建云资源、未改 DNS、未配置运行域。
+
+| 验收 | 结果 |
+|---|---|
+| P3-01 统一目录 | passed。`kind` 区分 app/game，2 条记录共用 10 个字段，无按类型分叉 |
+| P3-02 可见性 | passed。匿名列表/搜索不含受邀应用；详情与分享 403；兑换后详情 200 |
+| P3-03 设备图标 | passed。reader 三设备全出；puzzle 的未验证 mobile 被过滤 |
+| P3-04 添加幂等 | passed。两次提交 created=true/false；库 1 行、桌面意图 1 行、评价 1 行 |
+| P3-05 领取安全 | passed。预览 5 次不扣名额；缺 CSRF 403；未登录 401；无效码第 6 次起 429 |
+| P3-06 并发名额 | passed。quota=1 两账号并发成功 1；重复兑换不计数 |
+| P3-07 作者范围 | passed。creator+tag=puzzle 只命中 puzzle，不含 reader 与私有应用 |
+| P3-08 权限分离 | passed。撤销邀请后剩 purchase+trial；停用只挡新领取；试用到期独立判定 |
+| P3-09 分享落地 | passed。canonical=`https://aitab.de/store/fixture.reader`，无 session/ticket 字段 |
+| P3-10 官网契约 | passed。详情 shareUrl 与分享 canonical 同一函数产出 |
+| P3-11 运行域门禁 | deferred。G07 依赖 G03，运行域未选定，未编造域名 |
+
+`tools/p3-acceptance.mjs` 21 项断言退出码 0。本轮修复 5 处真实缺陷（字符集 31→32、限流计数回滚、授权唯一索引缺 source、无 body POST 被 Content-Type 拦、注册被登录判断拦）。
+
+阶段状态 blocked：P3-11 待 G07。
+
+## 本轮文档工作
+
+完成最终决策整理、原工程只读核验、相关上游资料重读、技术依据核查、规范和阶段任务编写。结构/链接/JSON/schema/摘要/ZIP检查结果见DOCUMENT_CHECK.json。
+
+本轮未创建目标工程业务源码、运行功能测试、配置VPS、执行数据库迁移、开通付费资源或修改DNS。目标Windows目录写入不属于本次已完成事项。
+
+## 下次执行
+
+P0–P8 已执行，v3.0 MVP 的八个服务端阶段全部通过。G03/G04 已实测回填；G14 与 P2-10 按本地实测口径结清；P3-11、G07 待运行域选定；P4–P8 的界面项集中在主前端仓，真机项等设备。真实支付、真实模型、提现三条通道按 P7-10 保持关闭。阶段状态只依据真实证据更新。

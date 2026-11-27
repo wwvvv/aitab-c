@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">AiTab — Folded Ear Cat</title>
+  <desc id="desc">Editable single-color vector logo with transparent background. Change --logo-color to recolor.</desc>
+  <style>
+    :root { --logo-color: #1238E8; }
+    .logo { fill: var(--logo-color); }
+  </style>
+  <!-- One scalable silhouette with transparent cutouts for the eyes and folded ear. -->
+  <path class="logo" fill-rule="evenodd" d="
+    M 178 473
+    C 176 410 179 310 193 252
+    C 203 207 222 177 246 178
+    C 270 178 318 220 375 279
+    L 420 326
+    Q 512 312 581 326
+    L 641 266
+    C 676 231 705 231 730 250
+    C 752 267 804 320 839 361
+    C 861 388 861 412 850 470
+    C 880 527 879 609 854 676
+    C 814 784 698 842 512 842
+    C 325 842 210 783 170 678
+    C 145 612 148 530 178 473 Z
+
+    M 694 274
+    L 694 363
+    Q 694 399 733 399
+    L 817 399
+    L 733 306
+    Q 710 281 694 274 Z
+
+    M 364 548
+    C 341 548 325 571 325 608
+    C 325 645 341 668 364 668
+    C 387 668 403 645 403 608
+    C 403 571 387 548 364 548 Z
+
+    M 660 548
+    C 637 548 621 571 621 608
+    C 621 645 637 668 660 668
+    C 683 668 699 645 699 608
+    C 699 571 683 548 660 548 Z
+  "/>
+</svg>

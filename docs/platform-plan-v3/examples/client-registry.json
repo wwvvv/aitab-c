@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "note": "产品规划样例，不是当前线上注册表；available在发布验收后才启用。",
+  "clients": [
+    {
+      "id": "web",
+      "phase": "initial",
+      "status": "planned",
+      "entryUrl": "https://web.aitab.de",
+      "downloadUrl": null
+    },
+    {
+      "id": "pwa",
+      "phase": "initial",
+      "status": "planned",
+      "entryUrl": "https://web.aitab.de",
+      "downloadUrl": null
+    },
+    {
+      "id": "android",
+      "phase": "later",
+      "status": "planned",
+      "entryUrl": null,
+      "downloadUrl": null
+    },
+    {
+      "id": "ios",
+      "phase": "later",
+      "status": "planned",
+      "entryUrl": null,
+      "downloadUrl": null
+    },
+    {
+      "id": "chrome-extension",
+      "phase": "later",
+      "status": "planned",
+      "entryUrl": null,
+      "downloadUrl": null
+    },
+    {
+      "id": "edge-extension",
+      "phase": "later",
+      "status": "planned",
+      "entryUrl": null,
+      "downloadUrl": null
+    },
+    {
+      "id": "windows",
+      "phase": "later",
+      "status": "planned",
+      "entryUrl": null,
+      "downloadUrl": null
+    },
+    {
+      "id": "macos",
+      "phase": "later",
+      "status": "planned",
+      "entryUrl": null,
+      "downloadUrl": null
+    }
+  ]
+}

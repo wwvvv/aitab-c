@@ -1,0 +1,24 @@
+# Build from the standard Node runtime.
+ARG DDLI_ADMIN_BASE=node:24
+FROM ${DDLI_ADMIN_BASE} AS build
+USER root
+WORKDIR /work
+RUN npm install --global pnpm@11.16.0 --ignore-scripts --no-audit --no-fund
+COPY . .
+ARG DDLI_ADMIN_REGISTRY=https://registry.npmjs.org
+RUN pnpm install --ignore-scripts --frozen-lockfile --registry=${DDLI_ADMIN_REGISTRY}
+RUN pnpm -r run --if-present stub
+ENV VITE_APP_TITLE="AiTab 管理" \
+    VITE_APP_NAMESPACE=ddlitab2331-admin \
+    VITE_APP_STORE_SECURE_KEY=ddlitab-public-cache-not-a-credential \
+    VITE_BASE=/admin/ \
+    VITE_GLOB_API_URL=/dtab \
+    VITE_ROUTER_HISTORY=hash \
+    VITE_COMPRESS=none \
+    VITE_PWA=false \
+    VITE_ARCHIVER=false \
+    VITE_INJECT_APP_LOADING=true
+WORKDIR /work/apps/web-antd
+RUN node ../../node_modules/vite/bin/vite.js build --mode production
+FROM scratch AS assets
+COPY --from=build /work/apps/web-antd/dist/ /

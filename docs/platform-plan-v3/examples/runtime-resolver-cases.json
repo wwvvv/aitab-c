@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 2,
+  "assumptions": "未列出的前置条件一律为真：已登录、已加入应用库、应用对该账号可见、存在已发布版本、邀请或购买资格有效。releasedCompatibleClient 指真的适配当前设备且已发布。",
+  "defaults": {
+    "dbAvailable": true,
+    "suspended": false,
+    "added": true,
+    "visibleToAccount": true,
+    "playable": true,
+    "grantLive": true,
+    "trialExpired": false,
+    "purchaseRequired": false,
+    "deviceSupported": true,
+    "runtimeSupported": true,
+    "capabilitiesSatisfied": true,
+    "releasedCompatibleClient": false
+  },
+  "cases": [
+    {
+      "id": "R01",
+      "device": "desktop",
+      "client": "web",
+      "deviceSupported": true,
+      "runtimeSupported": true,
+      "capabilitiesSatisfied": true,
+      "releasedCompatibleClient": false,
+      "expected": "ready"
+    },
+    {
+      "id": "R02",
+      "device": "mobile",
+      "client": "pwa",
+      "deviceSupported": true,
+      "runtimeSupported": true,
+      "capabilitiesSatisfied": true,
+      "releasedCompatibleClient": false,
+      "expected": "ready"
+    },
+    {
+      "id": "R03",
+      "device": "mobile",
+      "client": "pwa",
+      "deviceSupported": false,
+      "runtimeSupported": true,
+      "capabilitiesSatisfied": true,
+      "releasedCompatibleClient": false,
+      "expected": "device_unsupported"
+    },
+    {
+      "id": "R04",
+      "device": "desktop",
+      "client": "web",
+      "deviceSupported": true,
+      "runtimeSupported": false,
+      "capabilitiesSatisfied": true,
+      "releasedCompatibleClient": true,
+      "expected": "client_required"
+    },
+    {
+      "id": "R05",
+      "device": "desktop",
+      "client": "web",
+      "deviceSupported": true,
+      "runtimeSupported": false,
+      "capabilitiesSatisfied": true,
+      "releasedCompatibleClient": false,
+      "expected": "client_not_released"
+    },
+    {
+      "id": "R06",
+      "device": "tablet",
+      "client": "web",
+      "deviceSupported": false,
+      "runtimeSupported": true,
+      "capabilitiesSatisfied": true,
+      "releasedCompatibleClient": false,
+      "expected": "device_unsupported"
+    },
+    {
+      "id": "R07",
+      "device": "desktop",
+      "client": "web",
+      "deviceSupported": true,
+      "runtimeSupported": true,
+      "capabilitiesSatisfied": false,
+      "releasedCompatibleClient": false,
+      "expected": "device_unsupported"
+    },
+    {
+      "id": "R08",
+      "device": "desktop",
+      "client": "web",
+      "added": false,
+      "expected": "not_added"
+    },
+    {
+      "id": "R09",
+      "device": "desktop",
+      "client": "web",
+      "visibleToAccount": false,
+      "grantLive": false,
+      "expected": "access_required"
+    },
+    {
+      "id": "R10",
+      "device": "desktop",
+      "client": "web",
+      "grantLive": false,
+      "trialExpired": true,
+      "expected": "trial_expired"
+    },
+    {
+      "id": "R11",
+      "device": "desktop",
+      "client": "web",
+      "grantLive": false,
+      "purchaseRequired": true,
+      "expected": "purchase_required"
+    },
+    {
+      "id": "R12",
+      "device": "desktop",
+      "client": "web",
+      "dbAvailable": false,
+      "expected": "service_unavailable"
+    },
+    {
+      "id": "R13",
+      "device": "desktop",
+      "client": "web",
+      "suspended": true,
+      "expected": "app_suspended"
+    }
+  ]
+}

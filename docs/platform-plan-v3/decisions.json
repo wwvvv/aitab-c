@@ -1,0 +1,301 @@
+{
+  "version": "3.0",
+  "date": "2026-11-27",
+  "basis": "本会话用户最终确认的产品边界；工程参数另列实施默认值",
+  "decisions": [
+    {
+      "id": "D01",
+      "topic": "产品定位",
+      "decision": "AiTab 是以 WebOS 为入口，集应用、游戏分发、应用内商业化、开发者生态与 AI 服务于一体的平台。",
+      "source": "产品定位确认",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D02",
+      "topic": "工程关系",
+      "decision": "新工程为 D:\\opt\\aitab-Cloudflare；D:\\opt\\ddlitab 作为只读参考，保留原工程、账号、文件和运行环境。",
+      "source": "新目录重新开发",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D03",
+      "topic": "品牌范围",
+      "decision": "当前产品按 AiTab 单品牌实施。",
+      "source": "先不考虑其他品牌",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D04",
+      "topic": "首发终端",
+      "decision": "首期交付网页端与手机 PWA，共用现有 WebOS 前端。",
+      "source": "前期平台选择",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D05",
+      "topic": "后续终端",
+      "decision": "Android、iOS、Chrome/Edge 扩展、Windows/macOS 属于后续客户端计划；首期提供能力匹配与客户端注册协议。",
+      "source": "多终端规划与首期收敛",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D06",
+      "topic": "官网",
+      "decision": "aitab.de 为独立设计的官网；www.aitab.de 跳转官网。官网负责介绍、公开应用详情和已发布客户端入口。",
+      "source": "官网另外设计",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D07",
+      "topic": "用户端",
+      "decision": "web.aitab.de 为 WebOS 与手机 PWA 的统一入口。",
+      "source": "最终用户端子域名",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D08",
+      "topic": "创作者端",
+      "decision": "creator.aitab.de 承担应用与游戏创作、项目管理、审核提交、发行及收益管理。",
+      "source": "创作者中心独立",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D09",
+      "topic": "管理端",
+      "decision": "open.aitab.de 为管理员专用后台；独立 Origin、会话、管理 API、Worker 和访问保护。",
+      "source": "最新管理域名",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D10",
+      "topic": "前端继承",
+      "decision": "保留现有 WebOS、LightRead、Memora、Vben Admin 与所选 Studio 的成熟前端及核心交互；通过接口和构建适配接入。",
+      "source": "前端不要重新开发",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D11",
+      "topic": "UI 体系",
+      "decision": "提取客户端设计令牌、现有组件与平台业务组件；官网独立设计，Studio 内部保留原生 UI。",
+      "source": "统一组件库边界",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D12",
+      "topic": "应用中心",
+      "decision": "应用与游戏共用一个应用中心，统一详情、获取、评价、更新、订单与订阅管理。",
+      "source": "应用中心包括应用和游戏",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D13",
+      "topic": "创作工具",
+      "decision": "App Studio 采用 VibeSDK 接入方向，Game Studio 采用 OpenGame；保留各自引擎与前端。两项属于 P9 后续版本，v3.0 不交付引擎接入。",
+      "source": "AI 创作者中心选型",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D14",
+      "topic": "官方创作应用",
+      "decision": "Video、Design、Slides 作为面向用户的官方应用，分别接入 OpenMotion、OpenDesign、codex-slides。三项属于 P10–P12 后续版本，v3.0 不交付渲染能力。",
+      "source": "内容创作工具按应用经营",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D15",
+      "topic": "授权前提",
+      "decision": "OpenGame 源码、素材、模板及模型授权以用户已取得完整授权为设计前提，保存版本和授权范围记录。",
+      "source": "用户授权声明",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D16",
+      "topic": "启动边界",
+      "decision": "应用经 AiTab 获取和启动授权后使用；有效应用会话支持刷新、项目恢复和持续工作。",
+      "source": "平台入口与原生体验",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D17",
+      "topic": "桌面体验",
+      "decision": "电脑端沿用原有窗口、完整页面与全屏能力，按应用实测选择运行方式。",
+      "source": "运行模式不能影响体验",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D18",
+      "topic": "手机体验",
+      "decision": "手机端已适配应用统一占满 PWA 可用视口；关闭后回到原宿主状态。",
+      "source": "手机只能全屏",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D19",
+      "topic": "系统胶囊",
+      "decision": "全屏应用及游戏提供右上角统一系统胶囊：更多菜单与关闭返回；避让应用关键操作。",
+      "source": "微信式胶囊",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D20",
+      "topic": "设备展示",
+      "decision": "应用详情标题下方只显示已适配的电脑、平板、手机图标；保留无障碍名称。",
+      "source": "图标展示平台",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D21",
+      "topic": "兼容提示",
+      "decision": "手机访问仅支持电脑的应用时使用“设备未适配，请用电脑访问”；当前设备有已发布兼容客户端时提供下载或唤起。",
+      "source": "设备未适配与客户端引导",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D22",
+      "topic": "无感体验",
+      "decision": "正常路径以添加、打开为核心；设备检测、发行匹配、授权、缓存与同步由平台处理，数据、资金、权限及错误处置保留必要确认。",
+      "source": "尽量简单体验无感",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D23",
+      "topic": "本地优先",
+      "decision": "适合本地化的数据与计算优先在浏览器处理，云端承担共享、商业权威状态及重计算；成熟应用原生数据层经适配复用。",
+      "source": "浏览器本地化",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D24",
+      "topic": "添加与缓存",
+      "decision": "添加建立账号应用库与桌面入口；兼容设备按发行策略准备必要资源，其他设备在首次使用时按需准备。",
+      "source": "添加自动本地化",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D25",
+      "topic": "状态区分",
+      "decision": "已获取、已添加桌面、当前设备已缓存、可离线运行分别记录；缓存状态不代表购买权益。",
+      "source": "跨平台应用身份",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D26",
+      "topic": "发行模型",
+      "decision": "一个 AppID、一个公开详情与账号级权益，下面管理独立版本、运行目标和设备能力。首期以 Web 发行目标为主。",
+      "source": "多平台发行",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D27",
+      "topic": "分享",
+      "decision": "普通应用和游戏分享默认进入公开应用详情；保留关卡、作品、房间等明确业务目标的受控深度链接。",
+      "source": "详情页作为分享入口",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D28",
+      "topic": "邀请",
+      "decision": "支持公开、邀请、私有发行；支持应用级与创作者级邀请链接、邀请码及受控测试版本访问。",
+      "source": "邀请添加及作者应用体验",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D29",
+      "topic": "邀请与权益",
+      "decision": "访问资格、试用权益、购买权益分别记录；作者合集仅覆盖明确授权的应用与版本，未来应用覆盖需显式配置。",
+      "source": "作者邀请与收费分离",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D30",
+      "topic": "商业模式",
+      "decision": "基础平台免费，应用自主定价与收费界面，平台统一支付渠道、订单、应用权益和开发者账本；AI 收费纳入对应应用。",
+      "source": "应用内付费与 AI",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D31",
+      "topic": "主平台技术",
+      "decision": "平台后端采用 Cloudflare Workers、TypeScript、Hono、Zod、Drizzle，内部服务使用受控绑定。",
+      "source": "Cloudflare 新平台",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D32",
+      "topic": "权威数据",
+      "decision": "主平台主数据库为 HD-HL 上的 PostgreSQL，经 Hyperdrive 连接；HD-HL 位于荷兰，4C8G，磁盘容量在 P0 实测后登记；数据库安全、备份、恢复与容量纳入运维。",
+      "source": "主机 HD-HL",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D33",
+      "topic": "存储",
+      "decision": "核心资源、私有文件和重要交付采用 R2/Static Assets；ImgBed 为可选辅助应用服务，日常移除引用与必要实际删除分开。",
+      "source": "R2 为主 ImgBed 为辅",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D34",
+      "topic": "计费边界",
+      "decision": "文件容量作为平台与应用成本控制指标；用户付费对象是应用功能、服务和对应额度。",
+      "source": "取消平台云存储商品",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D35",
+      "topic": "运行隔离",
+      "decision": "第三方应用、AI 生成代码与可执行预览使用独立安全运行域；可信官方应用优先路径路由。",
+      "source": "精简域名与安全例外",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D36",
+      "topic": "范围聚焦",
+      "decision": "本工程不包含 DDLI 展示站、阿里云 OSS、ESA 短链和 ddli.cn 接入。产品入口仅为 aitab.de 及其已列子域，全部流量经 Cloudflare。",
+      "source": "先完成 AiTab",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D37",
+      "topic": "管理员身份",
+      "decision": "open.aitab.de 是平台管理后台，普通用户中心继续内置于用户端，创作者权限由 Creator 管理。",
+      "source": "最新管理域名职责",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D38",
+      "topic": "交付方式",
+      "decision": "开发采用分阶段 OMP 任务、真实测试证据、阶段验收与受控发布；产品文案简洁，技术解释留在文档。",
+      "source": "步骤实施与正向规范",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D39",
+      "topic": "访问路径",
+      "decision": "用户 → Cloudflare（大陆用户到达海外节点）→ 业务查询经 Hyperdrive 到荷兰 HD-HL 的 PostgreSQL。",
+      "source": "本会话实施默认值",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D40",
+      "topic": "数据库主机",
+      "decision": "主数据库主机为 HD-HL，位于荷兰，4C8G。磁盘容量、OS、已装服务、PostgreSQL 版本、公网 IP、防火墙与备份现状在 P0 盘点后填入 records/GATES.md G03，正文不预填容量。",
+      "source": "本会话实施默认值",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D41",
+      "topic": "数据库连接",
+      "decision": "Hyperdrive 配置两个绑定：cached（只读可缓存查询）与 caching-disabled（写、事务、鉴权、支付、额度扣减）。PostgreSQL 5432 不对整个公网开放。",
+      "source": "本会话实施默认值",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D42",
+      "topic": "v3.0 范围",
+      "decision": "v3.0 MVP = P0–P6 + P7 测试通道支付与 AI 额度；P8 为手工上传 HTML5 游戏的审核、发布、运行闭环，不绑定 OpenGame；P9–P12 为后续版本；P13 只验收 MVP。v3.0 不包含任何渲染能力（OpenGame、OpenMotion 及其他视频/游戏渲染），不开通 Containers，不部署渲染服务。",
+      "source": "本会话实施默认值",
+      "status": "confirmed_product_baseline"
+    }
+  ]
+}

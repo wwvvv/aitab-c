@@ -1,0 +1,16 @@
+{
+  "source": "D:/opt/dalios",
+  "head": "f501495ff8f7ab90cc3737411ffbe6e5e4a076c8",
+  "sourceHasUncommittedChanges": true,
+  "files": [
+    {
+      "path": "server/databaseLifecycle.js",
+      "sha256": "2d4ebda3c4ace956b8824f6c336654720fe399dda7c7ea25900565b37084c364"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "7a2b08c157e40c891cb01d1ccac1e60e84f98c834a53ad7360885793727260ad"
+    }
+  ],
+  "scope": "Database pool lifecycle only; no credentials, auth tables, business data or deployment config copied"
+}

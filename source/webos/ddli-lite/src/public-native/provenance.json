@@ -1,0 +1,17 @@
+{
+  "pins": {
+    "bridge.mjs": "911e15efcd542ee6f0c30b5311277110269691efe8fba053e744339ce7816343",
+    "public-only-policy.mjs": "12c7ab3024a4e1e714b8d6f7a94c2501161e7e51580f3ee1f8eacabebabb5f31",
+    "native-holiday-contract.mjs": "c45021ced1500f96806f15d1eaaa4ce850b252589dba8b71c51c287b0512abc9",
+    "native-wallpaper-contract.mjs": "4b822604fd3adc3251316960462ff4e5b1333407c2332eac207546b92c45d763",
+    "native-settings-contract.mjs": "bea807f5e5f5b092b3d58afd77f67f0779c8e50a42385e60fe3cb9c2624e2e56",
+    "native-preview-contract.mjs": "ebb41d2357843523551733d1c0ccd3c1496116f3d46335cf384079da029e5a24",
+    "native-exchange-contract.mjs": "34b82475fd49d288505029bd8c3412c2f1a2eddfd08aecca4e9abd0355352afa",
+    "native-stock-kline-contract.mjs": "4aa7d77a280e62fde001b1b716abe0ec7224ee7f1faf0120ce383183e1f7404f"
+  },
+  "changes": [
+    "Allow local18138 and explicitly enabled disposable-test local18139; default production validation unchanged",
+    "Add original wallpaper/list and website/list through existing catalog validator",
+    "Preserve missing native stock quote fields without coercion"
+  ]
+}

@@ -1,0 +1,14 @@
+FROM node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund --omit=dev && npm cache clean --force
+COPY webos/ddli-lite/tools/pdf-engine/package.json webos/ddli-lite/tools/pdf-engine/package-lock.json ./webos/ddli-lite/tools/pdf-engine/
+# Install on Linux, retaining optional platform-native Canvas and PDF.js resources.
+RUN cd webos/ddli-lite/tools/pdf-engine && npm ci --ignore-scripts --no-audit --no-fund --omit=dev && npm cache clean --force
+COPY webos ./webos
+COPY tools ./tools
+# Optional icon mirror: expanded by assemble-vps-api.mjs.
+COPY assembly-manifest.json ./assembly-manifest.json
+RUN node --input-type=module -e "import {prepareOcrModels} from './webos/ddli-lite/tools/pdf-engine/ocr-models.mjs'; await prepareOcrModels('/app/webos/ddli-lite/tools/pdf-engine/models')"
+USER node
+CMD ["node","webos/ddli-lite/scripts/serve-vps-api.mjs","--config","/run/ddli/config.json","--defaults","/app/webos/itab-probe/native-defaults.json"]

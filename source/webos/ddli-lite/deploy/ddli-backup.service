@@ -1,0 +1,22 @@
+[Unit]
+Description=DDLI PostgreSQL archive
+Wants=network-online.target
+After=network-online.target docker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+User=ddlitab
+Group=ddlitab
+ExecStart=/usr/bin/node /opt/ddlitab/current/tools/cloud-backup.mjs --config /etc/ddlitab/backup.config.json
+Restart=on-failure
+RestartSec=300
+TimeoutStartSec=300
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ddlitab/backups
+StandardOutput=journal
+StandardError=journal

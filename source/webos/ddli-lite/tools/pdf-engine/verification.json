@@ -1,0 +1,103 @@
+{
+  "baselineHead": "7ef9b84a2757ef7eee7f4805a121e96aa187d2e2",
+  "source": "baseline + preexisting dirty worktree + local pdf-engine options changes (uncommitted)",
+  "writeScope": "webos/ddli-lite/tools/pdf-engine/",
+  "platform": "win32-x64",
+  "verifiedAt": "2026-10-31T05:42:54.643981+00:00",
+  "sha256": {
+    "engine.mjs": "776b6da1e192f1a32b0704c896f93eef4f63c147ce05e843f1484db1cba3719b",
+    "worker.mjs": "86c4dcfc243158f2449a768279da7cb937ca5280ad0ae0556e3e7a865731aada",
+    "tests/engine.test.mjs": "bc0e109c8e5c50981b9020325cd8577fa774374c5134935ebc80107319f0d3fe",
+    "package.json": "9e55bccd05f6b8f77cfaade73ed8821bf38b985b961edd7d88945ecb47989c4c",
+    "package-lock.json": "05fa69976455b8000d979911c283598f8058382714c33cb1b0e79830cfc8909c",
+    "README.md": "e5ef84577b44d86787a51e548aff31e4855b06152b0af7dc4b7a50caf1c159c6"
+  },
+  "runs": [
+    {
+      "node": "24.19.0",
+      "command": "npm test",
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "evidence": "test-options-node24.log"
+    },
+    {
+      "node": "20.20.1",
+      "command": "./.compat/package/bin/node.exe --test --test-reporter=tap tests/engine.test.mjs",
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "evidence": "test-options-node20.tap"
+    }
+  ],
+  "baselineRegression": "All original 16 tests retained; 12 options tests added, with real parsed text, page order/count, image signature/dimensions/pixels and selected PPT PNG comparison.",
+  "dependencyChanges": false,
+  "historicalVerification": {
+    "baselineHead": "7ef9b84a2757ef7eee7f4805a121e96aa187d2e2",
+    "source": "baseline + preexisting dirty worktree + new pdf-engine scope",
+    "platform": "win32-x64",
+    "verifiedAt": "2026-10-31T05:32:41.8179533Z",
+    "sha256": {
+      "tests/engine.test.mjs": "457ca1e52be922729afbaabb6f6d5da85e61dd105fa0a35b32cf2de674695b5f",
+      "package.json": "9e55bccd05f6b8f77cfaade73ed8821bf38b985b961edd7d88945ecb47989c4c",
+      "package-lock.json": "05fa69976455b8000d979911c283598f8058382714c33cb1b0e79830cfc8909c",
+      "worker.mjs": "6f65c79bc8c7d735a7db4b00d2c72ff9bc5962e81e8b5c34f747599777a80f13",
+      "engine.mjs": "7d6bcf3cd2c4fe74b1d398c043db757979a52f3aca34bdbb648d74d5332062f4"
+    },
+    "installation": "npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org (passed)",
+    "runs": [
+      {
+        "node": "24.19.0",
+        "skipped": 0,
+        "exitCode": 0,
+        "evidence": "test-node24.tap",
+        "failed": 0,
+        "command": "node --test --test-reporter=tap tests/engine.test.mjs",
+        "passed": 16
+      },
+      {
+        "node": "20.20.1",
+        "skipped": 0,
+        "exitCode": 0,
+        "evidence": "test-node20.tap",
+        "failed": 0,
+        "command": "./.compat/package/bin/node.exe --test --test-reporter=tap tests/engine.test.mjs",
+        "passed": 16
+      }
+    ],
+    "notVerified": [
+      "Linux/Makers deployment",
+      "HTTP/UI integration",
+      "DB integration",
+      "desktop Office visual review",
+      "60-second real-time stress timeout",
+      "OS-level memory sandbox",
+      "dependency vulnerability/license release audit"
+    ]
+  },
+  "developmentFailures": [
+    "Initial Word pageRange test failed because old implementation exported unselected pages; fixed and passed.",
+    "Merge selected 50-page test failed because old implementation capped total source pages; now caps each source and total selected copies.",
+    "Intermediate full suite: 27 passed / 1 failed; negative test mistakenly treated valid splitRanges 1,2 as invalid. Corrected test and reran.",
+    "README update initially failed under Python default GBK decoding; explicit UTF-8 fixed it."
+  ],
+  "notVerified": [
+    "Linux/Makers deployment",
+    "HTTP/UI integration",
+    "DB integration",
+    "desktop Office visual review",
+    "60-second real-time stress timeout",
+    "OS-level memory sandbox",
+    "dependency vulnerability/license release audit"
+  ],
+  "externalActions": {
+    "deployed": false,
+    "paidResources": false,
+    "databaseAccess": false,
+    "gitCommitOrPush": false,
+    "delegated": false
+  },
+  "integrationHandoff": "convertPdf({operation,files,signal,options={}}); options is included in internal workerData; return remains {bytes,filename,contentType}. component-handler/UI wiring is outside this scope."
+}

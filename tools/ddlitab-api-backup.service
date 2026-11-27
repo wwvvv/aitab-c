@@ -1,0 +1,12 @@
+[Unit]
+Description=DDLI API PostgreSQL backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/ddli-api/bin/backup-existing-api.sh
+UMask=0077
+TimeoutStartSec=240
+Restart=on-failure
+RestartSec=300

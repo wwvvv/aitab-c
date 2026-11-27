@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily DDLI API PostgreSQL backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Asia/Shanghai
+Persistent=true
+RandomizedDelaySec=120
+Unit=ddlitab-api-backup.service
+
+[Install]
+WantedBy=timers.target

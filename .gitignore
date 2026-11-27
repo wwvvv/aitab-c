@@ -1,0 +1,43 @@
+node_modules/
+.pnpm-store/
+
+# 本地数据与私密配置
+runtime/*
+!runtime/.gitkeep
+.dev.vars
+.env
+.env.*
+*.env
+.dev.vars*
+.wrangler/
+*.db
+*.db-*
+*.sqlite*
+*.sql.gz
+*.pem
+*.p12
+/docs/platform-plan-v3.bak-*/
+
+# 构建产物
+artifacts/*
+!artifacts/.gitkeep
+dist/
+build/
+coverage/
+.turbo/
+.nuxt/
+.output/
+*.tsbuildinfo
+
+# 编辑器与系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+*.tap
+*.dump
+
+# 私钥类（测试夹具证书除外）
+*.pfx
+*.key

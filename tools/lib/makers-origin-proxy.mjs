@@ -1,0 +1,32 @@
+export {
+  CLIENT_IP_HEADER_NAME,
+  ENV_ORIGIN_HOST,
+  ENV_ORIGIN_SECRET,
+  FORWARD_EXACT,
+  FORWARD_PREFIXES,
+  NO_STORE_CACHE_CONTROL,
+  NO_STORE_VARY,
+  ORIGIN_SECRET_HEADER,
+  STATIC_ENTRY_PATHS,
+  STRIP_REQUEST_HEADER_NAMES,
+  applyNoStoreHeaders,
+  buildForwardRequestHeaders,
+  handleOriginProxy,
+  headerNameIsStripped,
+  isUsableOriginHost,
+  isUsableOriginSecret,
+  jsonErrorResponse,
+  mergeVary,
+  normalizePathname,
+  onRequest,
+  shouldForwardPath,
+  wrapOriginResponse,
+} from '../../source/makers/edge-functions/_lib/origin-proxy.js';
+
+export {
+  MAKERS_MAX_FILES,
+  MAKERS_MAX_FILE_BYTES,
+  inspectMakersLimits,
+  validateMakersPublicDir,
+  walkPublicFiles,
+} from './makers-limits.mjs';

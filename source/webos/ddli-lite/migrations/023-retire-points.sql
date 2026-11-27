@@ -1,0 +1,12 @@
+BEGIN;
+DROP TABLE aitab_lite.billing_legacy_migration_runs;
+DROP TABLE aitab_lite.billing_legacy_migrations;
+DROP TABLE aitab_lite.billing_feature_usage;
+DROP TABLE aitab_lite.billing_ai_usage;
+DROP TABLE aitab_lite.billing_requests;
+DROP TABLE aitab_lite.billing_entitlements;
+DROP TABLE aitab_lite.billing_orders;
+DROP TABLE aitab_lite.billing_configs;
+DROP TABLE aitab_lite.billing_ledger;
+DROP TABLE aitab_lite.billing_wallets;
+COMMIT;

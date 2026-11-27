@@ -1,0 +1,11 @@
+{
+  "host": "127.0.0.1",
+  "port": 15439,
+  "database": "ddli_lite_preview",
+  "user": "ddli_runtime_preview",
+  "passfile": "/etc/ddlitab/backup.pgpass",
+  "caFile": "/etc/ddlitab/postgres-ca.crt",
+  "directory": "/var/lib/ddlitab/backups/scheduled",
+  "pgDump": "/usr/lib/postgresql/18/bin/pg_dump",
+  "pgRestore": "/usr/lib/postgresql/18/bin/pg_restore"
+}

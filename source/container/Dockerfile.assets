@@ -1,0 +1,26 @@
+ARG AITAB_ASSETS_BASE=node:24
+FROM ${AITAB_ASSETS_BASE} AS album
+WORKDIR /work
+RUN corepack enable && corepack prepare pnpm@10.34.1 --activate
+COPY source/apps/memora/web/ /work/source/apps/memora/web/
+COPY source/apps/memora/UPSTREAM.json source/apps/memora/LICENSE /work/source/apps/memora/
+COPY tools/build-memora-web.mjs /work/tools/build-memora-web.mjs
+RUN node /work/tools/build-memora-web.mjs
+
+FROM ${AITAB_ASSETS_BASE} AS assemble
+WORKDIR /work/source/workers
+COPY source/workers/package.json source/workers/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
+WORKDIR /work
+COPY source/ ./source/
+COPY tools/build-workers.mjs tools/build-brand.mjs ./tools/
+COPY artifacts/admin-workers/ ./artifacts/admin-workers/
+COPY artifacts/lightread-web/ ./artifacts/lightread-web/
+COPY --from=album /work/artifacts/memora-web/ ./artifacts/memora-web/
+COPY artifacts/itab-2.3.31/ ./artifacts/itab-2.3.31/
+COPY artifacts/native-icons/ ./artifacts/native-icons/
+COPY artifacts/native-covers/ ./artifacts/native-covers/
+RUN node tools/build-workers.mjs
+
+FROM scratch AS assets
+COPY --from=assemble /work/artifacts/workers/ /

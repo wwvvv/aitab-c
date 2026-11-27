@@ -1,0 +1,349 @@
+@import 'tailwindcss';
+@import '@nuxt/ui';
+
+/* Rubik is the face this app declares, so it is served from the app rather
+ * than asked of a font service at runtime: a self-hosted gallery should not
+ * need someone else's server to draw its own words. Four subsets, 80KB
+ * together, and a page only fetches the ones its characters fall into. The
+ * Cyrillic pair is here because the interface is translated into Russian.
+ * Chinese, Japanese and Thai glyphs come from the reader's system fonts.
+ *
+ * The dashboard asks for Rubik; the public gallery keeps the stack it has
+ * today (see .app-dashboard below), so adding the files cannot change how the
+ * gallery renders. */
+@font-face {
+  font-family: 'Rubik';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/rubik-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Rubik';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/rubik-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Rubik';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/rubik-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: 'Rubik';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/rubik-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F,
+    U+FE2E-FE2F;
+}
+
+/* Self-hosted Google Fonts asset used by the gallery slogan. */
+@font-face {
+  font-family: 'Pacifico';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/pacifico-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* New text-autospace property */
+  /* see docs: https://developer.mozilla.org/en-US/docs/Web/CSS/text-autospace */
+  text-autospace: normal;
+
+  --ui-text-dimmed: var(--ui-color-neutral-400);
+  --ui-text-muted: var(--ui-color-neutral-500);
+  --ui-text-toned: var(--ui-color-neutral-600);
+  --ui-text: var(--ui-color-neutral-700);
+  --ui-text-highlighted: var(--ui-color-neutral-900);
+  --ui-text-inverted: var(--color-white);
+
+  --ui-bg: var(--color-white);
+  --ui-bg-muted: var(--ui-color-neutral-50);
+  --ui-bg-elevated: var(--ui-color-neutral-100);
+  --ui-bg-accented: var(--ui-color-neutral-200);
+  --ui-bg-inverted: var(--ui-color-neutral-900);
+
+  --ui-border: var(--ui-color-neutral-200);
+  --ui-border-muted: var(--ui-color-neutral-200);
+  --ui-border-accented: var(--ui-color-neutral-300);
+  --ui-border-inverted: var(--ui-color-neutral-800);
+}
+
+.dark {
+  --ui-text-dimmed: var(--ui-color-neutral-500);
+  --ui-text-muted: var(--ui-color-neutral-400);
+  --ui-text-toned: var(--ui-color-neutral-300);
+  --ui-text: var(--ui-color-neutral-200);
+  --ui-text-highlighted: var(--color-white);
+  --ui-text-inverted: var(--ui-color-neutral-900);
+
+  --ui-bg: var(--ui-color-neutral-900);
+  --ui-bg-muted: var(--ui-color-neutral-800);
+  --ui-bg-elevated: var(--ui-color-neutral-800);
+  --ui-bg-accented: var(--ui-color-neutral-700);
+  --ui-bg-inverted: var(--color-white);
+
+  --ui-border: var(--ui-color-neutral-800);
+  --ui-border-muted: var(--ui-color-neutral-700);
+  --ui-border-accented: var(--ui-color-neutral-700);
+  --ui-border-inverted: var(--color-white);
+}
+
+/* ==========================================================================
+ * The dashboard
+ *
+ * Everything below is scoped to .app-dashboard, which the dashboard layout and
+ * the sign-in page put on <body>. The public gallery is deliberately left
+ * alone: it is a different surface with its own design, and it should not
+ * change because the admin was reworked. Because the scope sits on <body>,
+ * anything Nuxt UI teleports — popovers, dropdowns, toasts — lands inside it
+ * and picks the same tokens up.
+ * ========================================================================== */
+
+.app-dashboard {
+  /* The neutral ramp is the Tailwind one warmed by a few thousandths of
+   * chroma at a hue between yellow and orange. Eleven steps of pure grey read
+   * as "no opinion", and the whole interface is built out of them; a warm grey
+   * reads as paper and ink, which is what a photo archive is made of. The
+   * shift is small enough that nobody sees sepia. */
+  --ui-color-neutral-50: oklch(0.984 0.003 80);
+  --ui-color-neutral-100: oklch(0.968 0.005 80);
+  --ui-color-neutral-200: oklch(0.928 0.006 80);
+  --ui-color-neutral-300: oklch(0.872 0.007 78);
+  --ui-color-neutral-400: oklch(0.712 0.009 76);
+  --ui-color-neutral-500: oklch(0.56 0.011 74);
+  --ui-color-neutral-600: oklch(0.442 0.011 72);
+  --ui-color-neutral-700: oklch(0.374 0.01 70);
+  --ui-color-neutral-800: oklch(0.272 0.008 70);
+  --ui-color-neutral-900: oklch(0.212 0.007 72);
+  --ui-color-neutral-950: oklch(0.152 0.006 72);
+
+  --font-sans: Rubik, 'Noto Sans SC', system-ui, sans-serif;
+
+  /* A corner is a size, so it is decided once and everything follows. */
+  --ui-radius: 0.5rem;
+
+  /* Preflight puts the family on <html>, which is outside this scope, so the
+   * element that carries the class has to name it again for the rest of the
+   * page to inherit it. */
+  font-family: var(--font-sans);
+
+  /* Paper: the page is the deepest surface and cards are cut out of it. */
+  --ui-bg: var(--color-white);
+  --ui-bg-muted: oklch(0.966 0.004 80);
+  --ui-bg-elevated: oklch(0.936 0.006 80);
+  --ui-bg-accented: oklch(0.9 0.008 80);
+
+  --ui-border: oklch(0.9 0.006 80);
+  --ui-border-muted: oklch(0.928 0.006 80);
+  --ui-border-accented: oklch(0.845 0.008 78);
+
+  /* Three semantic colours carry the meaning that colour is allowed to carry,
+   * and they never fill a whole card. */
+  --ui-success: oklch(0.56 0.13 155);
+  --ui-warning: oklch(0.63 0.13 72);
+  --ui-error: oklch(0.58 0.18 22);
+
+  /* The page itself is the muted step; cards stand on it. */
+  background-color: var(--ui-bg-muted);
+}
+
+.dark .app-dashboard {
+  --ui-bg: oklch(0.247 0.007 74);
+  --ui-bg-muted: oklch(0.193 0.006 74);
+  --ui-bg-elevated: oklch(0.298 0.008 74);
+  --ui-bg-accented: oklch(0.365 0.009 74);
+
+  --ui-border: oklch(0.316 0.008 74);
+  --ui-border-muted: oklch(0.272 0.008 74);
+  --ui-border-accented: oklch(0.408 0.01 74);
+
+  --ui-success: oklch(0.72 0.12 155);
+  --ui-warning: oklch(0.79 0.12 78);
+  --ui-error: oklch(0.69 0.15 22);
+}
+
+/* Numbers in a table, a statistic or a date line are read by comparing them
+ * with the numbers above and below, which only works if a digit is always the
+ * same width. */
+.app-dashboard table,
+.app-dashboard .tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@theme {
+  /* Rubik is asked for by the dashboard and by nothing else; see
+   * .app-dashboard below. The stack here is the one the public gallery has
+   * always rendered in — it named Rubik, but the font was never shipped, so
+   * every page has been drawn by the system fallback. Leaving the gallery
+   * stack alone means shipping the font cannot change how it looks. */
+  --font-sans: 'Noto Sans SC', sans-serif;
+
+  --leading-normal: normal;
+}
+
+/* ==========================================================================
+ * Scrolling
+ *
+ * One scrollbar for the whole site, and it is thin. The platform bar is a
+ * bright grey slab about fifteen pixels wide, which against a page of
+ * photographs is the loudest thing on screen; every list, panel and page here
+ * scrolls, so it is worth drawing once rather than leaving each of them to the
+ * system.
+ *
+ * It is drawn with the pseudo-element rather than asked for with
+ * scrollbar-width, because the standard property only goes as far as naming a
+ * size class — about ten pixels in Chrome, no matter what is wanted — and
+ * asking for it switches these rules off as well. A browser that understands
+ * the pseudo-element gets the bar drawn to the pixel; the ones that do not get
+ * the nearest standard thing, in the same colour.
+ * ========================================================================== */
+html {
+  /* Keep the gallery width stable while the photo viewer locks body scroll. */
+  scrollbar-gutter: stable;
+}
+
+/* The embedded gallery has its own window. Do not reserve an empty strip
+ * between its fixed toolbar and the frame when there is nothing to scroll. */
+html:has(> body.aitab-hosted) {
+  scrollbar-gutter: auto;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* A ten-pixel gutter holding a four-pixel bar. The transparent border is what
+ * makes the bar look thin while leaving something wide enough to grab. */
+::-webkit-scrollbar-thumb {
+  background-color: var(--ui-color-neutral-300);
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ui-color-neutral-400);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: var(--ui-color-neutral-700);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ui-color-neutral-600);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-color-neutral-300) transparent;
+  }
+
+  .dark * {
+    scrollbar-color: var(--ui-color-neutral-700) transparent;
+  }
+}
+
+.table-scroll {
+  scrollbar-gutter: stable;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 2px;
+  height: 2px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 0;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.38);
+}
+
+/* Hosted mode paints nothing of its own: the AiTab window behind the frame is
+ * the only frosted layer, so the document must stay fully transparent or a
+ * second white pane covers the wallpaper. */
+html:has(> body.aitab-hosted),
+body.aitab-hosted {
+  background: transparent !important;
+}
+
+body.aitab-hosted {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Only the embedded viewer changes its chrome; the photograph itself keeps
+ * its original colors. Other blurred surfaces retain their own UI backgrounds. */
+body.aitab-hosted .aitab-viewer-backdrop {
+  background-color: rgb(245 245 245 / 88%);
+}
+
+.dark body.aitab-hosted .aitab-viewer-backdrop {
+  background-color: rgb(0 0 0 / 62%);
+}
+
+body.aitab-hosted .aitab-viewer-chrome {
+  color: rgb(38 38 38);
+  background-color: rgb(255 255 255 / 90%);
+  border-color: rgb(0 0 0 / 12%);
+}
+
+.dark body.aitab-hosted .aitab-viewer-chrome {
+  color: rgb(255 255 255);
+  background-color: rgb(23 23 23 / 85%);
+  border-color: rgb(255 255 255 / 15%);
+}
+
+body.aitab-hosted .aitab-viewer-chrome [class*="text-white"] {
+  color: inherit;
+}
+
+body.aitab-hosted .gallery-thumbnail-container .thumbnail-active {
+  border-color: var(--ui-text-highlighted);
+}
+
+body.aitab-hosted .gallery-thumbnail-container .thumbnail-inactive {
+  border-color: var(--ui-border-accented);
+}
+
+body.aitab-hosted .aitab-viewer-error {
+  color: var(--ui-text-muted);
+}
+
+body.aitab-hosted .thumbnail-inactive {
+  filter: none;
+}
+

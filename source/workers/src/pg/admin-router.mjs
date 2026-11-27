@@ -1,0 +1,215 @@
+// Management API for /open/api/v1/*.
+//
+// Every request passes Access verification first. A valid Access assertion with
+// no matching administrator account, or with no role, is denied: the assertion
+// proves identity to Cloudflare, not authority inside the platform.
+//
+// Routes are (method, pattern, operation) triples. `operation` is the RBAC key
+// checked before the handler runs, so a route cannot exist without a permission
+// that guards it.
+import {withCors, assertCsrf} from '../security/cors.mjs';
+import {verifyAccessJwt} from '../security/access.mjs';
+import {resolveActor, authorize, grantRole, revokeRole, readAudit, ROLES} from './rbac.mjs';
+import {
+  listReviewQueue, claimReview, decideReview, listReviews, publishRelease,
+  suspendApp, resumeApp, rollbackApp, listPublicationEvents,
+} from './publication.mjs';
+
+const json = (status, body) => Response.json(body, {
+  status,
+  headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'},
+});
+
+function compile(pattern) {
+  const names = [];
+  const source = pattern.replace(/:([A-Za-z]+)/g, (_, name) => {
+    names.push(name);
+    return '([^/]+)';
+  });
+  return {regex: new RegExp(`^${source}$`), names};
+}
+
+const ROUTES = [
+  ['GET', '/open/api/v1/session', 'admin.session.read', async (ctx) => ({
+    actor: ctx.actor, roles: ROLES, requestId: ctx.requestId,
+  })],
+
+  ['GET', '/open/api/v1/audit', 'admin.audit.read', async (ctx) => ({
+    events: await readAudit(ctx.env, {limit: ctx.url.searchParams.get('limit')}),
+    requestId: ctx.requestId,
+  })],
+
+  ['POST', '/open/api/v1/roles', 'admin.role.grant', async (ctx) => ({
+    ...(await grantRole(ctx.env, {
+      actor: ctx.actor, memberId: ctx.body?.memberId, role: ctx.body?.role, requestId: ctx.requestId,
+    })),
+    requestId: ctx.requestId,
+  })],
+
+  ['DELETE', '/open/api/v1/roles', 'admin.role.revoke', async (ctx) => ({
+    ...(await revokeRole(ctx.env, {
+      actor: ctx.actor, memberId: ctx.body?.memberId, role: ctx.body?.role, requestId: ctx.requestId,
+    })),
+    requestId: ctx.requestId,
+  })],
+
+  // Review queue. A reviewer reads the report produced at upload, not a
+  // description written by the uploader.
+  ['GET', '/open/api/v1/reviews', 'admin.app.review', async (ctx) => ({
+    ...(await listReviewQueue(ctx.env, {limit: ctx.url.searchParams.get('limit')})),
+    requestId: ctx.requestId,
+  })],
+
+  ['POST', '/open/api/v1/reviews/:releaseId/claim', 'admin.app.review', async (ctx) => ({
+    ...(await claimReview(ctx.env, {reviewerId: ctx.actor.memberId, releaseId: ctx.params.releaseId})),
+    requestId: ctx.requestId,
+  })],
+
+  ['POST', '/open/api/v1/releases/:releaseId/decision', 'admin.app.review', async (ctx) => ({
+    ...(await decideReview(ctx.env, {
+      reviewerId: ctx.actor.memberId,
+      releaseId: ctx.params.releaseId,
+      input: ctx.body || {},
+    })),
+    requestId: ctx.requestId,
+  })],
+
+  ['GET', '/open/api/v1/releases/:releaseId/reviews', 'admin.app.review', async (ctx) => ({
+    ...(await listReviews(ctx.env, {releaseId: ctx.params.releaseId})),
+    requestId: ctx.requestId,
+  })],
+
+  // Publishing is a separate permission from reviewing: the person who approves
+  // a build is not required to be the person who pushes it live.
+  ['POST', '/open/api/v1/releases/:releaseId/publish', 'admin.publish.control', async (ctx) => ({
+    ...(await publishRelease(ctx.env, {
+      actorId: ctx.actor.memberId,
+      releaseId: ctx.params.releaseId,
+      reason: ctx.body?.reason || '',
+    })),
+    requestId: ctx.requestId,
+  })],
+
+  ['POST', '/open/api/v1/apps/:appId/suspend', 'admin.publish.control', async (ctx) => ({
+    ...(await suspendApp(ctx.env, {
+      actorId: ctx.actor.memberId, appId: ctx.params.appId, reason: ctx.body?.reason,
+    })),
+    requestId: ctx.requestId,
+  })],
+
+  ['POST', '/open/api/v1/apps/:appId/resume', 'admin.publish.control', async (ctx) => ({
+    ...(await resumeApp(ctx.env, {
+      actorId: ctx.actor.memberId, appId: ctx.params.appId, reason: ctx.body?.reason || '',
+    })),
+    requestId: ctx.requestId,
+  })],
+
+  ['POST', '/open/api/v1/apps/:appId/rollback', 'admin.publish.control', async (ctx) => ({
+    ...(await rollbackApp(ctx.env, {
+      actorId: ctx.actor.memberId,
+      appId: ctx.params.appId,
+      channel: ctx.body?.channel || 'stable',
+      version: ctx.body?.version,
+      reason: ctx.body?.reason || '',
+    })),
+    requestId: ctx.requestId,
+  })],
+
+  ['GET', '/open/api/v1/apps/:appId/events', 'admin.publish.control', async (ctx) => ({
+    ...(await listPublicationEvents(ctx.env, {
+      appId: ctx.params.appId,
+      limit: ctx.url.searchParams.get('limit'),
+    })),
+    requestId: ctx.requestId,
+  })],
+];
+
+const COMPILED = ROUTES.map(([method, pattern, operation, handler]) => ({
+  method, pattern, operation, handler, ...compile(pattern),
+}));
+
+function match(method, path) {
+  for (const route of COMPILED) {
+    if (route.method !== method) continue;
+    const found = route.regex.exec(path);
+    if (!found) continue;
+    const params = {};
+    route.names.forEach((name, index) => {
+      params[name] = decodeURIComponent(found[index + 1]);
+    });
+    return {...route, params};
+  }
+  return null;
+}
+
+export function createAdminApi({env, csrfSecret, fetcher = fetch}) {
+  return async function handleAdminApi(request) {
+    const url = new URL(request.url);
+    const requestId = crypto.randomUUID();
+
+    return withCors(env, request, 'admin', async () => {
+      let claims;
+      try {
+        claims = await verifyAccessJwt({request, env, fetcher});
+      } catch (error) {
+        // Recorded without an actor: the caller never proved a platform identity.
+        return json(403, {
+          error: {code: error?.code || 'ACCESS_DENIED', message: '请求被拒绝', retryable: false},
+          requestId,
+        });
+      }
+
+      let actor;
+      try {
+        actor = await resolveActor(env, claims);
+      } catch {
+        return json(403, {
+          error: {code: 'NOT_ADMIN', message: '请求被拒绝', retryable: false},
+          requestId,
+        });
+      }
+
+      try {
+        const method = request.method.toUpperCase();
+        const route = match(method, url.pathname);
+        if (!route) throw Object.assign(new Error('请求不存在'), {status: 404, code: 'NOT_FOUND'});
+
+        if (method !== 'GET' && method !== 'HEAD') {
+          assertCsrf(env, request, {
+            scope: 'admin',
+            expectedToken: request.headers.get('X-CSRF-Token'),
+            requireToken: false,
+          });
+        }
+
+        await authorize(env, {
+          actor, operation: route.operation,
+          resourceType: 'admin_api', resourceId: url.pathname, requestId,
+        });
+
+        // Only the routes that take a body read one; a GET must not consume the
+        // stream before the handler sees the request.
+        let body = null;
+        if (method !== 'GET' && method !== 'HEAD') {
+          body = await request.json().catch(() => null);
+        }
+
+        const data = await route.handler({
+          env, actor, request, url, params: route.params, requestId, body,
+        });
+        return json(200, {data});
+      } catch (error) {
+        const status = Number(error?.status) || 500;
+        const unavailable = status === 503 || error?.code === 'DB_UNAVAILABLE';
+        return json(unavailable ? 503 : status, {
+          error: {
+            code: error?.code || (unavailable ? 'DB_UNAVAILABLE' : 'REQUEST_REJECTED'),
+            message: unavailable ? '服务暂不可用' : String(error?.message || '请求被拒绝'),
+            retryable: unavailable,
+          },
+          requestId,
+        });
+      }
+    });
+  };
+}

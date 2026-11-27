@@ -1,0 +1,14 @@
+ARG AITAB_WORKERS_BASE=node:24-bookworm-slim
+FROM ${AITAB_WORKERS_BASE}
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /work/source/workers
+COPY workers/package.json workers/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
+COPY workers ./
+COPY webos/ddli-lite/src /work/source/webos/ddli-lite/src
+COPY webos/ddli-api/src/lib /work/source/webos/ddli-api/src/lib
+COPY webos/itab-probe/native-apps-contract.mjs /work/source/webos/itab-probe/native-apps-contract.mjs
+WORKDIR /work
+EXPOSE 8787
+CMD ["node","/work/tools/run-workers-local.mjs"]

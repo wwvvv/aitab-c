@@ -1,0 +1,20 @@
+/* Position the original toast and Element Plus messages as one stack. */
+body .d-toast, body .el-message, body .el-notification {
+  position: fixed;
+  top: auto !important;
+  bottom: calc(var(--ddli-notice-bottom, 16px) + env(safe-area-inset-bottom, 0px)) !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  max-width: calc(100vw - max(env(safe-area-inset-left, 0px), 16px) - max(env(safe-area-inset-right, 0px), 16px));
+  z-index: 1900 !important;
+}
+
+body .el-message, body .el-notification {
+  background-color: color-mix(in srgb, var(--d-bg-panel, Canvas) 84%, transparent);
+  backdrop-filter: blur(14px);
+}
+body .el-message .el-message__content { color: var(--d-label, CanvasText); }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  body .el-message, body .el-notification { background-color: Canvas; backdrop-filter: none; }
+}

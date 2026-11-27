@@ -1,0 +1,59 @@
+// 业务 Worker 配置样例（用户端 API 与 PWA 入口）。
+// 占位符 <...> 在部署前按实际资源替换；本文件不含真实账号 ID、资源 ID、token、连接串。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aitab-platform-<env>",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Placement 四选一只写一个：mode / region / host / hostname。
+  // 多次查库的业务 Worker 用 host 指向数据库主机端口。
+  "placement": {
+    "host": "<DB_HOST>:5432"
+  },
+
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // 静态资源优先直出；仅下列前缀走 Worker first。
+    "run_worker_first": ["/api/*", "/auth/*", "/apps/*/_preview/*"]
+  },
+
+  // 双绑定：按用途选择，不按调用点临时切换。
+  "hyperdrive": [
+    {
+      // 只读可缓存查询：公共目录、公开详情、列表
+      "binding": "HYPERDRIVE_CACHED",
+      "id": "<HYPERDRIVE_CACHED_ID>"
+    },
+    {
+      // 写、事务、鉴权、邀请领取、权益、支付、额度扣减
+      "binding": "HYPERDRIVE_DIRECT",
+      "id": "<HYPERDRIVE_DIRECT_ID>"
+    }
+  ],
+
+  "routes": [
+    { "pattern": "web.aitab.de/api/*", "zone_name": "aitab.de" },
+    { "pattern": "web.aitab.de/auth/*", "zone_name": "aitab.de" }
+  ],
+
+  // 未受保护的备用入口一律关闭，或同样挂 Access。
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "observability": {
+    "enabled": true
+  },
+
+  "vars": {
+    "ENVIRONMENT": "<env>",
+    "DB_STATEMENT_TIMEOUT_MS": "60000",
+    "DB_LOCK_TIMEOUT_MS": "5000",
+    "DB_IDLE_TX_TIMEOUT_MS": "30000"
+  }
+
+  // 密钥走 wrangler secret put，不写进本文件：
+  //   DATABASE_URL_DIRECT / DATABASE_URL_CACHED / PAYMENT_SECRET / AI_PROVIDER_KEY / SESSION_SIGNING_KEY
+}

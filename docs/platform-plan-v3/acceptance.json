@@ -1,0 +1,1366 @@
+{
+  "schemaVersion": 1,
+  "version": "3.0",
+  "createdAt": "2026-11-27",
+  "meaning": "工程功能验收；文档校验不改变这些状态",
+  "items": [
+    {
+      "id": "P0-01",
+      "stage": "P0",
+      "title": "原工程保护",
+      "expected": "比较开始/结束Git和runtime范围，确认未修改参考工程。",
+      "status": "passed",
+      "evidence": [
+        "records/P0_BASELINE.md#2-原工程保护p0-01"
+      ]
+    },
+    {
+      "id": "P0-02",
+      "stage": "P0",
+      "title": "需求追踪",
+      "expected": "42项决策均有对应专题或阶段，最新管理域名为open.aitab.de。",
+      "status": "passed",
+      "evidence": [
+        "records/P0_BASELINE.md#3-需求追踪p0-02"
+      ]
+    },
+    {
+      "id": "P0-03",
+      "stage": "P0",
+      "title": "现有前端地图",
+      "expected": "记录桌面适配、LightRead、Memora、Admin构建与运行入口，来源可定位。",
+      "status": "passed",
+      "evidence": [
+        "records/P0_BASELINE.md#4-现有前端地图p0-03"
+      ]
+    },
+    {
+      "id": "P0-04",
+      "stage": "P0",
+      "title": "API基线",
+      "expected": "逐模块登记路径、响应、认证、状态码和前端调用者；缺项明确标注。",
+      "status": "passed",
+      "evidence": [
+        "records/P0_BASELINE.md#5-api-基线p0-04"
+      ]
+    },
+    {
+      "id": "P0-05",
+      "stage": "P0",
+      "title": "资源依赖",
+      "expected": "inventory、图标、WASM、字体、预构建依赖有来源和重建/授权输入方案。",
+      "status": "passed",
+      "evidence": [
+        "records/P0_BASELINE.md#6-资源依赖p0-05"
+      ]
+    },
+    {
+      "id": "P0-06",
+      "stage": "P0",
+      "title": "数据边界",
+      "expected": "旧账号/文件/数据库完整保留；新库和公开资源导入范围分开。",
+      "status": "passed",
+      "evidence": [
+        "records/P0_BASELINE.md#7-数据边界p0-06"
+      ]
+    },
+    {
+      "id": "P0-07",
+      "stage": "P0",
+      "title": "环境门禁",
+      "expected": "VPS、账户、域名、支付、模型、上游依赖均登记验证条件，不填猜测ID。",
+      "status": "passed",
+      "evidence": [
+        "records/P0_BASELINE.md#8-门禁登记p0-07"
+      ]
+    },
+    {
+      "id": "P0-08",
+      "stage": "P0",
+      "title": "P1计划",
+      "expected": "提交最小复制/构建计划、风险、真实可用命令与独立目录布局。",
+      "status": "passed",
+      "evidence": [
+        "records/P0_BASELINE.md#10-p1-计划p0-08"
+      ]
+    },
+    {
+      "id": "P1-01",
+      "stage": "P1",
+      "title": "独立构建",
+      "expected": "清洁依赖安装后从授权输入生成用户端/Admin/应用前端，缺失输入明确失败。",
+      "status": "passed",
+      "evidence": [
+        "records/P1_BUILD.md#91-三端清洁构建"
+      ]
+    },
+    {
+      "id": "P1-02",
+      "stage": "P1",
+      "title": "引用自洽",
+      "expected": "构建和运行不依赖旧工程的绝对路径或业务服务器。",
+      "status": "passed",
+      "evidence": [
+        "records/P1_BUILD.md#8-引用自洽p1-02"
+      ]
+    },
+    {
+      "id": "P1-03",
+      "stage": "P1",
+      "title": "视觉继承",
+      "expected": "现有桌面/设置/分组/窗口关键截图与交互基线保持，不重画原组件。",
+      "status": "passed",
+      "evidence": [
+        "records/P1_BUILD.md#92-视觉继承p1-03"
+      ]
+    },
+    {
+      "id": "P1-04",
+      "stage": "P1",
+      "title": "资源摘要",
+      "expected": "最终发布资源经所有适配后计算hash，引用和实际文件匹配。",
+      "status": "passed",
+      "evidence": [
+        "records/P1_BUILD.md#7-资源引用完整性p1-04"
+      ]
+    },
+    {
+      "id": "P1-05",
+      "stage": "P1",
+      "title": "子路径",
+      "expected": "官方应用路径、深链、刷新、字体、WASM及missing JS正确返回。",
+      "status": "passed",
+      "evidence": [
+        "records/P1_BUILD.md#6-子路径与资源响应实测p1-05"
+      ]
+    },
+    {
+      "id": "P1-06",
+      "stage": "P1",
+      "title": "工具锁定",
+      "expected": "确切Node/包管理/CLI/配置schema记录在案，新旧部署单元工具所有者明确。",
+      "status": "passed",
+      "evidence": [
+        "records/P1_BUILD.md#1-工具链锁定p1-06"
+      ]
+    },
+    {
+      "id": "P1-07",
+      "stage": "P1",
+      "title": "环境隔离",
+      "expected": "新本地端口/数据库卷/密钥来源与旧18187运行环境独立。",
+      "status": "passed",
+      "evidence": [
+        "records/P1_BUILD.md#2-端口与容器命名p1-07"
+      ]
+    },
+    {
+      "id": "P1-08",
+      "stage": "P1",
+      "title": "基础检查",
+      "expected": "新工程构建、类型与运行时smoke实际执行，命令及日志留存。",
+      "status": "passed",
+      "evidence": [
+        "records/P1_BUILD.md#91-三端清洁构建"
+      ]
+    },
+    {
+      "id": "P2-01",
+      "stage": "P2",
+      "title": "迁移重放",
+      "expected": "空库创建及重复迁移无破坏，版本和索引符合schema。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#2-迁移基线p2-01"
+      ]
+    },
+    {
+      "id": "P2-02",
+      "stage": "P2",
+      "title": "登录与刷新",
+      "expected": "用户注册/登录/退出/刷新/改密按新身份和旧前端契约工作。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#3-统一身份p2-02"
+      ]
+    },
+    {
+      "id": "P2-03",
+      "stage": "P2",
+      "title": "跨Origin认证",
+      "expected": "授权码PKCE/state/nonce/redirect验证，Cookie按Origin隔离。",
+      "status": "pending",
+      "evidence": [
+        "records/P2_REPORT.md#4-跨-origin-认证p2-03-pending；缺 OIDC 授权码 + PKCE，等 G06"
+      ]
+    },
+    {
+      "id": "P2-04",
+      "stage": "P2",
+      "title": "后台隔离",
+      "expected": "普通用户和creator无法调用管理API；Access失败、错误audience、备用入口均被拒绝。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#5-管理入口与-accessp2-04"
+      ]
+    },
+    {
+      "id": "P2-05",
+      "stage": "P2",
+      "title": "管理员权限",
+      "expected": "不同角色只能执行授权操作，敏感操作审计可追溯。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#6-管理员权限p2-05"
+      ]
+    },
+    {
+      "id": "P2-06",
+      "stage": "P2",
+      "title": "事务授权",
+      "expected": "并发撤销/写入遵循服务端事务权限约束，不仅入口中间件验证。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#7-事务授权p2-06"
+      ]
+    },
+    {
+      "id": "P2-07",
+      "stage": "P2",
+      "title": "连接池隔离",
+      "expected": "重复请求和角色/RLS上下文不串用户，超时后client正确释放。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#8-连接与新鲜读p2-07--p2-08"
+      ]
+    },
+    {
+      "id": "P2-08",
+      "stage": "P2",
+      "title": "权威新鲜读",
+      "expected": "auth/grant/commerce主连接关闭Hyperdrive缓存，撤销后在线请求按策略失效。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#8-连接与新鲜读p2-07--p2-08"
+      ]
+    },
+    {
+      "id": "P2-09",
+      "stage": "P2",
+      "title": "数据库恢复",
+      "expected": "隔离库完成实际备份还原，记录检查结果而非仅备份成功。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#91-演练结果p2-09"
+      ]
+    },
+    {
+      "id": "P3-01",
+      "stage": "P3",
+      "title": "统一目录",
+      "expected": "应用游戏共用详情/获取/评价模型，公开设备目录保持一致。",
+      "status": "passed",
+      "evidence": [
+        "records/P3_REPORT.md#2-统一目录p3-01"
+      ]
+    },
+    {
+      "id": "P3-02",
+      "stage": "P3",
+      "title": "可见性",
+      "expected": "匿名目录/搜索/作者页/OG/缓存不能泄露邀请或私有记录。",
+      "status": "passed",
+      "evidence": [
+        "records/P3_REPORT.md#3-可见性p3-02"
+      ]
+    },
+    {
+      "id": "P3-03",
+      "stage": "P3",
+      "title": "设备图标",
+      "expected": "仅展示审核通过的支持图标，可访问名称存在，无额外常驻技术文案。",
+      "status": "passed",
+      "evidence": [
+        "records/P3_REPORT.md#4-设备图标p3-03"
+      ]
+    },
+    {
+      "id": "P3-04",
+      "stage": "P3",
+      "title": "添加幂等",
+      "expected": "重试添加不重复获取记录或桌面意图，接口结果可恢复。",
+      "status": "passed",
+      "evidence": [
+        "records/P3_REPORT.md#5-添加幂等p3-04"
+      ]
+    },
+    {
+      "id": "P3-05",
+      "stage": "P3",
+      "title": "领取安全",
+      "expected": "GET和社交预览不扣名额；POST绑定登录与CSRF；无效代码限流。",
+      "status": "passed",
+      "evidence": [
+        "records/P3_REPORT.md#6-领取安全p3-05"
+      ]
+    },
+    {
+      "id": "P3-06",
+      "stage": "P3",
+      "title": "并发名额",
+      "expected": "多并发账号在限额附近兑换，实际成功人数不超额；重复用户不再计数。",
+      "status": "passed",
+      "evidence": [
+        "records/P3_REPORT.md#7-并发名额p3-06"
+      ]
+    },
+    {
+      "id": "P3-07",
+      "stage": "P3",
+      "title": "作者范围",
+      "expected": "只覆盖显式合格应用，未来覆盖开关/转让/私有应用边界正确。",
+      "status": "passed",
+      "evidence": [
+        "records/P3_REPORT.md#8-作者范围p3-07"
+      ]
+    },
+    {
+      "id": "P3-08",
+      "stage": "P3",
+      "title": "权限分离",
+      "expected": "停用链接、撤销grant、试用过期、已有购买分别生效。",
+      "status": "passed",
+      "evidence": [
+        "records/P3_REPORT.md#9-权限分离p3-08"
+      ]
+    },
+    {
+      "id": "P3-09",
+      "stage": "P3",
+      "title": "分享落地",
+      "expected": "普通分享进入公开详情；私有资源、房间、作品使用独立授权。",
+      "status": "passed",
+      "evidence": [
+        "records/P3_REPORT.md#10-分享p3-09--p3-10"
+      ]
+    },
+    {
+      "id": "P3-10",
+      "stage": "P3",
+      "title": "官网契约",
+      "expected": "canonical与WebOS回退/打开意图联调，未交付官网标记发布门禁。",
+      "status": "passed",
+      "evidence": [
+        "records/P3_REPORT.md#10-分享p3-09--p3-10"
+      ]
+    },
+    {
+      "id": "P4-01",
+      "stage": "P4",
+      "title": "票据防重放",
+      "expected": "重复、过期、错误app/origin/user/nonce的兑换失败，单次消费事务正确。",
+      "status": "passed",
+      "evidence": [
+        "records/P4_REPORT.md#1-票据与解析p4-01p4-09"
+      ]
+    },
+    {
+      "id": "P4-02",
+      "stage": "P4",
+      "title": "持续使用",
+      "expected": "正常刷新/深链/恢复不反复要求桌面点击；关闭宿主不关闭独立编辑器。",
+      "status": "deferred",
+      "evidence": [
+        "records/P4_REPORT.md#5-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P4-03",
+      "stage": "P4",
+      "title": "手机全屏",
+      "expected": "应用占满可用视口，宿主窗口框架和桌面导航隐藏，退出恢复原状态。",
+      "status": "deferred",
+      "evidence": [
+        "records/P4_REPORT.md#5-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P4-04",
+      "stage": "P4",
+      "title": "未适配提示",
+      "expected": "手机访问电脑专用应用显示固定中文，下载和资源初始化未执行。",
+      "status": "passed",
+      "evidence": [
+        "records/P4_REPORT.md#2-设备与客户端p4-04p4-05"
+      ]
+    },
+    {
+      "id": "P4-05",
+      "stage": "P4",
+      "title": "客户端引导",
+      "expected": "仅推荐当前设备兼容且已发布客户端，planned版本没有下载按钮。",
+      "status": "passed",
+      "evidence": [
+        "records/P4_REPORT.md#2-设备与客户端p4-04p4-05"
+      ]
+    },
+    {
+      "id": "P4-06",
+      "stage": "P4",
+      "title": "胶囊避让",
+      "expected": "横屏、安全区、触控热区、键盘焦点、全屏canvas与关键工具栏不冲突。",
+      "status": "deferred",
+      "evidence": [
+        "records/P4_REPORT.md#5-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P4-07",
+      "stage": "P4",
+      "title": "保存退出",
+      "expected": "未保存/保存失败/取消退出保留内容，任务继续可查询。",
+      "status": "deferred",
+      "evidence": [
+        "records/P4_REPORT.md#5-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P4-08",
+      "stage": "P4",
+      "title": "桥授权",
+      "expected": "错误origin/source/nonce及越界permission消息被拒绝。",
+      "status": "passed",
+      "evidence": [
+        "records/P4_REPORT.md#3-桥边界p4-08"
+      ]
+    },
+    {
+      "id": "P4-09",
+      "stage": "P4",
+      "title": "能力向量",
+      "expected": "examples解析案例全部满足预期，未知设备不误判为已支持。",
+      "status": "passed",
+      "evidence": [
+        "records/P4_REPORT.md#1-票据与解析p4-01p4-09"
+      ]
+    },
+    {
+      "id": "P4-10",
+      "stage": "P4",
+      "title": "原生体验",
+      "expected": "拖拽、快捷键、导出、路由、视频、游戏输入与旧基线复测。",
+      "status": "deferred",
+      "evidence": [
+        "records/P4_REPORT.md#5-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P5-01",
+      "stage": "P5",
+      "title": "状态分离",
+      "expected": "已获取/桌面添加/local_ready/offline_ready分别可观测，失败不冒充完成。",
+      "status": "deferred",
+      "evidence": [
+        "records/P5_REPORT.md#6-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P5-02",
+      "stage": "P5",
+      "title": "缓存中断",
+      "expected": "下载中断/关闭再开继续，校验完成后才切换active版本。",
+      "status": "deferred",
+      "evidence": [
+        "records/P5_REPORT.md#6-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P5-03",
+      "stage": "P5",
+      "title": "其他设备",
+      "expected": "同步图标不下载全包，未适配设备跳过包缓存。",
+      "status": "deferred",
+      "evidence": [
+        "records/P5_REPORT.md#6-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P5-04",
+      "stage": "P5",
+      "title": "账号保护",
+      "expected": "游客/账号A/账号B的本地数据隔离，旧缓存不串号上传。",
+      "status": "deferred",
+      "evidence": [
+        "records/P5_REPORT.md#6-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P5-05",
+      "stage": "P5",
+      "title": "冲突与幂等",
+      "expected": "重复operation、并发编辑、过期revision和删除tombstone正确处理。",
+      "status": "deferred",
+      "evidence": [
+        "records/P5_REPORT.md#6-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P5-06",
+      "stage": "P5",
+      "title": "更新保护",
+      "expected": "编辑中不强制reload，旧页面chunk仍可用，用户文件不被清缓存误删。",
+      "status": "deferred",
+      "evidence": [
+        "records/P5_REPORT.md#6-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P5-07",
+      "stage": "P5",
+      "title": "空间恢复",
+      "expected": "quota不足/persist拒绝/浏览器清理给出真实状态和重建/导出路径。",
+      "status": "deferred",
+      "evidence": [
+        "records/P5_REPORT.md#6-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P5-08",
+      "stage": "P5",
+      "title": "离线启动",
+      "expected": "明确支持离线的应用通过断网与重开测试；在线业务不伪装离线成功。",
+      "status": "deferred",
+      "evidence": [
+        "records/P5_REPORT.md#6-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P5-09",
+      "stage": "P5",
+      "title": "SW边界",
+      "expected": "scope冲突/私有API缓存/跨Origin缓存分别验证，fallback仅用于合法导航。",
+      "status": "deferred",
+      "evidence": [
+        "records/P5_REPORT.md#6-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P5-10",
+      "stage": "P5",
+      "title": "移动实机",
+      "expected": "Android及iOS普通浏览器/安装PWA的安全区、软键盘、返回和后台恢复留证。",
+      "status": "deferred",
+      "evidence": [
+        "records/P5_REPORT.md#6-未完成项；主前端仓未在本工程内"
+      ]
+    },
+    {
+      "id": "P6-01",
+      "stage": "P6",
+      "title": "上传确认",
+      "expected": "伪造大小/hash、重复finalize、部分上传、超时与孤儿对象可核对。",
+      "status": "passed",
+      "evidence": [
+        "records/P6_REPORT.md#4-断言"
+      ]
+    },
+    {
+      "id": "P6-02",
+      "stage": "P6",
+      "title": "私有隔离",
+      "expected": "跨user/app/project下载、签名过期、猜key均无法越权。",
+      "status": "passed",
+      "evidence": [
+        "records/P6_REPORT.md#4-断言"
+      ]
+    },
+    {
+      "id": "P6-03",
+      "stage": "P6",
+      "title": "大媒体",
+      "expected": "Range、seek、字体/WASM、Content-Disposition和背压正确。",
+      "status": "passed",
+      "evidence": [
+        "records/P6_REPORT.md#4-断言"
+      ]
+    },
+    {
+      "id": "P6-04",
+      "stage": "P6",
+      "title": "共享回收",
+      "expected": "并发新引用/移除不会删除仍被引用CAS对象。",
+      "status": "passed",
+      "evidence": [
+        "records/P6_REPORT.md#3-回收为什么不会删掉仍在用的对象"
+      ]
+    },
+    {
+      "id": "P6-05",
+      "stage": "P6",
+      "title": "阅读器",
+      "expected": "本地书籍、进度、保存恢复及云文件下载按实际适配通过。",
+      "status": "deferred",
+      "evidence": [
+        "records/P6_REPORT.md#8-未完成项；界面在主前端仓"
+      ]
+    },
+    {
+      "id": "P6-06",
+      "stage": "P6",
+      "title": "标准相册",
+      "expected": "新相片/缩略图走R2，元数据和权限完整。",
+      "status": "deferred",
+      "evidence": [
+        "records/P6_REPORT.md#8-未完成项；界面在主前端仓"
+      ]
+    },
+    {
+      "id": "P6-07",
+      "stage": "P6",
+      "title": "ImgBed语义",
+      "expected": "辅助应用普通移除仅断引用，特殊实际删除另有授权路径。",
+      "status": "passed",
+      "evidence": [
+        "records/P6_REPORT.md#4-断言"
+      ]
+    },
+    {
+      "id": "P6-08",
+      "stage": "P6",
+      "title": "故障隔离",
+      "expected": "关闭ImgBed不影响登录、桌面、目录及核心R2应用。",
+      "status": "passed",
+      "evidence": [
+        "records/P6_REPORT.md#4-断言"
+      ]
+    },
+    {
+      "id": "P6-09",
+      "stage": "P6",
+      "title": "数据恢复",
+      "expected": "metadata/object写入部分失败能重试或修复，数据错误可识别。",
+      "status": "passed",
+      "evidence": [
+        "records/P6_REPORT.md#4-断言"
+      ]
+    },
+    {
+      "id": "P7-01",
+      "stage": "P7",
+      "title": "订单权威",
+      "expected": "伪造价格/商户/币种不能改变服务端订单快照。",
+      "status": "passed",
+      "evidence": [
+        "records/P7_REPORT.md#2-订单是快照不是计算式"
+      ]
+    },
+    {
+      "id": "P7-02",
+      "stage": "P7",
+      "title": "支付回调",
+      "expected": "签名错误/重复/乱序/延迟事件不误发或重复权益。",
+      "status": "passed",
+      "evidence": [
+        "records/P7_REPORT.md#3-回调先验签再去重最后才动订单"
+      ]
+    },
+    {
+      "id": "P7-03",
+      "stage": "P7",
+      "title": "退款账本",
+      "expected": "退款/拒付/订阅变化有冲正和授权影响，币种余额平衡。",
+      "status": "passed",
+      "evidence": [
+        "records/P7_REPORT.md#4-账本只追加冲正是新行"
+      ]
+    },
+    {
+      "id": "P7-04",
+      "stage": "P7",
+      "title": "应用额度",
+      "expected": "appA购买不成为appB全局余额，访问邀请不隐式变免费商品。",
+      "status": "passed",
+      "evidence": [
+        "records/P7_REPORT.md#5-额度按应用隔离"
+      ]
+    },
+    {
+      "id": "P7-05",
+      "stage": "P7",
+      "title": "AI预算",
+      "expected": "并发预留不超额，结算/释放只执行一次并使用固定价格版本。",
+      "status": "passed",
+      "evidence": [
+        "records/P7_REPORT.md#6-ai-预算的三条性质"
+      ]
+    },
+    {
+      "id": "P7-06",
+      "stage": "P7",
+      "title": "未知结果",
+      "expected": "供应商已接受但响应丢失进入核对，不重复付费提交。",
+      "status": "passed",
+      "evidence": [
+        "records/P7_REPORT.md#7-未知结果进核对不重新提交"
+      ]
+    },
+    {
+      "id": "P7-07",
+      "stage": "P7",
+      "title": "任务幂等",
+      "expected": "重复消息/lease过期/worker重启不重复有效副作用。",
+      "status": "passed",
+      "evidence": [
+        "records/P7_REPORT.md#8-作业fence-决定谁的话算数"
+      ]
+    },
+    {
+      "id": "P7-08",
+      "stage": "P7",
+      "title": "结果可靠",
+      "expected": "结果入库失败可恢复，保存重试不重复模型生成。",
+      "status": "passed",
+      "evidence": [
+        "records/P7_REPORT.md#9-结果保存不触发重新生成"
+      ]
+    },
+    {
+      "id": "P7-09",
+      "stage": "P7",
+      "title": "隐私日志",
+      "expected": "模型密钥/私人正文/token不出现在默认日志与前端。",
+      "status": "passed",
+      "evidence": [
+        "records/P7_REPORT.md#12-校验"
+      ]
+    },
+    {
+      "id": "P7-10",
+      "stage": "P7",
+      "title": "商业门禁",
+      "expected": "真实商户/模型/提现在批准前关闭，测试证据与真实验证分开。",
+      "status": "passed",
+      "evidence": [
+        "records/P7_REPORT.md#1-结论"
+      ]
+    },
+    {
+      "id": "P8-01",
+      "stage": "P8",
+      "title": "上传界面",
+      "expected": "手工上传 HTML5 包界面可用，进度、重试、包信息展示正确，无解释性文案。",
+      "status": "deferred",
+      "evidence": [
+        "records/P8_REPORT.md#11-未完成项；上传界面在主前端仓，服务端接口与包信息已验"
+      ]
+    },
+    {
+      "id": "P8-02",
+      "stage": "P8",
+      "title": "包校验",
+      "expected": "拒绝缺失入口文件、非法路径、越权外链与超限体积；篡改包 hash 不匹配时失败。",
+      "status": "passed",
+      "evidence": [
+        "records/P8_REPORT.md#2-包校验十条规则一个出口"
+      ]
+    },
+    {
+      "id": "P8-03",
+      "stage": "P8",
+      "title": "候选版本",
+      "expected": "上传生成候选版本，未审核候选不进入公开目录。",
+      "status": "passed",
+      "evidence": [
+        "records/P8_REPORT.md#2-包校验十条规则一个出口"
+      ]
+    },
+    {
+      "id": "P8-04",
+      "stage": "P8",
+      "title": "沙箱预览",
+      "expected": "预览可运行且仅上传者与审核人可见，预览不继承正式运行权限。",
+      "status": "passed",
+      "evidence": [
+        "records/P8_REPORT.md#5-预览与正式权限分离"
+      ]
+    },
+    {
+      "id": "P8-05",
+      "stage": "P8",
+      "title": "版本冻结",
+      "expected": "候选修改使旧审批失效；已发布游戏不被新上传覆盖。",
+      "status": "passed",
+      "evidence": [
+        "records/P8_REPORT.md#4-包不可变与版本冻结"
+      ]
+    },
+    {
+      "id": "P8-06",
+      "stage": "P8",
+      "title": "审核可追溯",
+      "expected": "审核意见与包 hash、manifest 权限、设备证据绑定。",
+      "status": "passed",
+      "evidence": [
+        "records/P8_REPORT.md#6-审核记录"
+      ]
+    },
+    {
+      "id": "P8-07",
+      "stage": "P8",
+      "title": "发布原子性",
+      "expected": "资源准备部分失败保留旧有效版本，目录不指向坏包。",
+      "status": "passed",
+      "evidence": [
+        "records/P8_REPORT.md#3-发布原子性指针是最后一步"
+      ]
+    },
+    {
+      "id": "P8-08",
+      "stage": "P8",
+      "title": "权限分离",
+      "expected": "预览权限与正式运行权限分离，未授权访问被拒绝。",
+      "status": "passed",
+      "evidence": [
+        "records/P8_REPORT.md#5-预览与正式权限分离"
+      ]
+    },
+    {
+      "id": "P8-09",
+      "stage": "P8",
+      "title": "完整闭环",
+      "expected": "上传→审核→发布→应用中心添加→电脑与已验证手机运行。",
+      "status": "deferred",
+      "evidence": [
+        "records/P8_REPORT.md#11-未完成项；真机运行需 Android 与 iOS 实机留证"
+      ]
+    },
+    {
+      "id": "P8-10",
+      "stage": "P8",
+      "title": "运营管理",
+      "expected": "发布暂停/恢复/回退与用户数据保护在 open 后台可审计。",
+      "status": "passed",
+      "evidence": [
+        "records/P8_REPORT.md#9-运营暂停恢复回退"
+      ]
+    },
+    {
+      "id": "P9-01",
+      "stage": "P9",
+      "title": "功能准入",
+      "expected": "实际绑定、DO/Artifacts/Dynamic/WFP等依赖经验证，不以README代替。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P9-02",
+      "stage": "P9",
+      "title": "主体映射",
+      "expected": "引擎用户/project与平台关联唯一，平台权益单一权威。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P9-03",
+      "stage": "P9",
+      "title": "工作区恢复",
+      "expected": "编辑/检查点/重开/版本回退保持原生格式与可用内容。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P9-04",
+      "stage": "P9",
+      "title": "预览隔离",
+      "expected": "生成脚本不能获取主站Cookie、主PG/R2/模型管理凭据。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P9-05",
+      "stage": "P9",
+      "title": "应用数据",
+      "expected": "每应用数据空间独立，预览重置不清除平台账号订单。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P9-06",
+      "stage": "P9",
+      "title": "生成循环",
+      "expected": "错误检查/修复/取消/模型失败按真实任务和费用追踪。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P9-07",
+      "stage": "P9",
+      "title": "发布契约",
+      "expected": "生成结果适配SDK/manifest/权限，再走AiTab审核发布。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P9-08",
+      "stage": "P9",
+      "title": "商业使用",
+      "expected": "发布应用能够通过平台测试商品/AI权限工作，越权被拒绝。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P10-01",
+      "stage": "P10",
+      "title": "原生依赖",
+      "expected": "四角色和Redis/BullMQ真实启动，队列调度所有者唯一。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P10-02",
+      "stage": "P10",
+      "title": "账号项目",
+      "expected": "多用户/成员权限及平台项目映射正确。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P10-03",
+      "stage": "P10",
+      "title": "路径运行",
+      "expected": "前端资源/API/SSE/深链/预览/导出在批准路径策略下正常。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P10-04",
+      "stage": "P10",
+      "title": "字体一致",
+      "expected": "编辑预览和渲染字体/素材一致，缺少字体明确报告。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P10-05",
+      "stage": "P10",
+      "title": "安全渲染",
+      "expected": "用户HTML在剥离密钥的隔离环境运行，网络和资源受控。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P10-06",
+      "stage": "P10",
+      "title": "真实导出",
+      "expected": "输出MP4有实际画面/时长/音轨/可播放性检查，不只验证下载200。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P10-07",
+      "stage": "P10",
+      "title": "任务恢复",
+      "expected": "断开前端/重启worker后结果可恢复，重复消息不重复收费。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P10-08",
+      "stage": "P10",
+      "title": "费用取消",
+      "expected": "取消与provider费用/渲染状态区分，预算核对完整。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P10-09",
+      "stage": "P10",
+      "title": "设备声明",
+      "expected": "未验证mobile不开放其图标和包下载，桌面原生体验通过。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P11-01",
+      "stage": "P11",
+      "title": "原生UI",
+      "expected": "设计系统/工程/素材/原型操作保持。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P11-02",
+      "stage": "P11",
+      "title": "云端主体",
+      "expected": "本机Agent状态不被误当多用户身份；平台账号独立授权。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P11-03",
+      "stage": "P11",
+      "title": "模型来源",
+      "expected": "模型调用使用批准服务端凭据和应用预算。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P11-04",
+      "stage": "P11",
+      "title": "工程恢复",
+      "expected": "保存/刷新/任务失败/恢复点可恢复原生项目。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P11-05",
+      "stage": "P11",
+      "title": "素材交接",
+      "expected": "跨Video/Game导入经过用户授权并固定文件版本。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P11-06",
+      "stage": "P11",
+      "title": "原型安全",
+      "expected": "用户HTML/JS隔离且无平台管理能力。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P11-07",
+      "stage": "P11",
+      "title": "分享权限",
+      "expected": "公开作品与私有项目使用不同访问规则。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P11-08",
+      "stage": "P11",
+      "title": "适配证据",
+      "expected": "桌面/手机/平板声明与真实验证一致。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P12-01",
+      "stage": "P12",
+      "title": "前端继承",
+      "expected": "结构规划、编辑、预览与导出界面保持。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P12-02",
+      "stage": "P12",
+      "title": "服务授权",
+      "expected": "个人CLI登录不充当全平台商业凭据，使用批准adapter。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P12-03",
+      "stage": "P12",
+      "title": "并发计量",
+      "expected": "多页生成重试/取消有独立可核对任务，不重复计费。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P12-04",
+      "stage": "P12",
+      "title": "文件恢复",
+      "expected": "项目跨刷新/任务中断恢复，附件归属正确。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P12-05",
+      "stage": "P12",
+      "title": "PPTX交付",
+      "expected": "打开导出的PPTX验证页数、图片、备注及实际可编辑程度。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P12-06",
+      "stage": "P12",
+      "title": "PDF交付",
+      "expected": "渲染PDF检查文字/图像/字体/裁切/页数，不能仅文件非空。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P12-07",
+      "stage": "P12",
+      "title": "隔离与下载",
+      "expected": "跨用户项目/导出URL不可访问，过期凭据失效。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P12-08",
+      "stage": "P12",
+      "title": "设备体验",
+      "expected": "支持设备图标根据实测发布，手机未适配用既定提示。",
+      "status": "deferred",
+      "evidence": []
+    },
+    {
+      "id": "P13-01",
+      "stage": "P13",
+      "title": "MVP范围",
+      "expected": "P0–P8 所有对外开放能力有真实验收证据；子集发布准确标明范围；P9–P12 不出结论。",
+      "status": "pending",
+      "evidence": []
+    },
+    {
+      "id": "P13-02",
+      "stage": "P13",
+      "title": "四入口",
+      "expected": "官网、WebOS、Creator、open后台的实际TLS/认证/路由通过。",
+      "status": "pending",
+      "evidence": []
+    },
+    {
+      "id": "P13-03",
+      "stage": "P13",
+      "title": "手机实机",
+      "expected": "安装/打开/全屏/退出/缓存更新/离线/恢复/链接真实设备通过。",
+      "status": "pending",
+      "evidence": []
+    },
+    {
+      "id": "P13-04",
+      "stage": "P13",
+      "title": "安全总回归",
+      "expected": "邀请、应用、文件、预览、管理、任务与供应商权限边界通过。",
+      "status": "pending",
+      "evidence": []
+    },
+    {
+      "id": "P13-05",
+      "stage": "P13",
+      "title": "购买与账本",
+      "expected": "应用商品→付款→权益→AI消耗→退款/对账全链路可追溯。",
+      "status": "pending",
+      "evidence": []
+    },
+    {
+      "id": "P13-06",
+      "stage": "P13",
+      "title": "故障隔离",
+      "expected": "单Studio/ImgBed故障不会拖垮桌面与不相关业务，DB故障真实提示。",
+      "status": "pending",
+      "evidence": []
+    },
+    {
+      "id": "P13-07",
+      "stage": "P13",
+      "title": "备份恢复",
+      "expected": "在独立环境恢复实际数据和文件索引，达成或明确记录RPO/RTO差距。",
+      "status": "pending",
+      "evidence": []
+    },
+    {
+      "id": "P13-08",
+      "stage": "P13",
+      "title": "升级回退",
+      "expected": "老页面资源、工程格式和数据库兼容，失败发布可恢复旧有效版本。",
+      "status": "pending",
+      "evidence": []
+    },
+    {
+      "id": "P13-09",
+      "stage": "P13",
+      "title": "预算与告警",
+      "expected": "并发/速率/费用上限和真实告警路由配置验证。",
+      "status": "pending",
+      "evidence": []
+    },
+    {
+      "id": "P13-10",
+      "stage": "P13",
+      "title": "生产签收",
+      "expected": "账户、域名、费用、数据风险和切流批准留档，发布后实际探测。",
+      "status": "pending",
+      "evidence": []
+    },
+    {
+      "id": "P0-09",
+      "stage": "P0",
+      "title": "HD-HL 盘点",
+      "expected": "G03 八项字段（磁盘、OS、已装服务、PG 版本、公网 IP、防火墙、备份现状、地区）全部回填；磁盘容量为实测值，无编造数字。",
+      "status": "deferred",
+      "evidence": [
+        "records/P0_BASELINE.md#91-g03-八项p0-09-blocked",
+        "延期至 P2 开工前补齐：本机无 HD-HL 访问通道，采集命令见 records/P0_BASELINE.md 第 9 节"
+      ]
+    },
+    {
+      "id": "P0-10",
+      "stage": "P0",
+      "title": "公网条件",
+      "expected": "记录公网可达性、防火墙现状与两种访问方式的判定依据，供 G04 二选一；本项不产生任何变更。",
+      "status": "deferred",
+      "evidence": [
+        "records/P0_BASELINE.md#92-公网条件p0-10-blocked",
+        "延期至 P2 开工前补齐：本机无 HD-HL 访问通道，采集命令见 records/P0_BASELINE.md 第 9 节"
+      ]
+    },
+    {
+      "id": "P0-11",
+      "stage": "P0",
+      "title": "备份现状",
+      "expected": "频率、保留、格式、路径四项齐全，与 1Panel → Google 网盘实际配置一致，记录可核对。",
+      "status": "deferred",
+      "evidence": [
+        "records/P0_BASELINE.md#93-备份现状p0-11-blocked",
+        "延期至 P2 开工前补齐：本机无 HD-HL 访问通道，采集命令见 records/P0_BASELINE.md 第 9 节"
+      ]
+    },
+    {
+      "id": "P1-09",
+      "stage": "P1",
+      "title": "授权清单",
+      "expected": "交付开发环境云资源授权清单（资源名、用途、预估费用、责任人），并留获批记录；未获批时 P2 不创建云资源。",
+      "status": "pending",
+      "evidence": [
+        "records/P1_CLOUD_AUTH.md"
+      ]
+    },
+    {
+      "id": "P1-10",
+      "stage": "P1",
+      "title": "消费告警",
+      "expected": "Workers Paid 消费告警已配置，并有一次真实触发验证记录（阈值、通知通道、触发时间）。",
+      "status": "deferred",
+      "evidence": [
+        "待 Cloudflare 账户侧配置消费告警；随 G05 在 P1 结束前完成"
+      ]
+    },
+    {
+      "id": "P1-11",
+      "stage": "P1",
+      "title": "前端文案",
+      "expected": "逐页检查所有前端页面，非操作性说明文字计数为 0：无解释性段落、功能介绍、技术细节、开发提示、重复帮助文字。",
+      "status": "passed",
+      "evidence": [
+        "records/P1_BUILD.md#94-界面文案p1-11"
+      ]
+    },
+    {
+      "id": "P2-10",
+      "stage": "P2",
+      "title": "实测恢复指标",
+      "expected": "隔离库完成实际备份还原并记录实测指标；HD-HL 网盘备份的还原由账号所有者自行执行，本工程不采集该 RPO/RTO，未演练数字不作为承诺。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#91-演练结果p2-09",
+        "records/GATES.md#2026-11-27-g03g04-实测回填与实施前置"
+      ]
+    },
+    {
+      "id": "P2-11",
+      "stage": "P2",
+      "title": "连接上限",
+      "expected": "两个 Hyperdrive 配置的 origin_connection_limit 之和加 5 个运维预留后低于 max_connections；数值与调整依据记录在案。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#10-连接预算p2-11"
+      ]
+    },
+    {
+      "id": "P2-12",
+      "stage": "P2",
+      "title": "数据库不可达",
+      "expected": "断开 HD-HL 后登录、支付、邀请领取均返回「服务暂不可用」，无任何成功响应；只读目录按缓存标注或无缓存降级。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#11-不可达降级与健康检查p2-12--p2-13"
+      ]
+    },
+    {
+      "id": "P2-13",
+      "stage": "P2",
+      "title": "健康检查四层",
+      "expected": "Worker 存活、Hyperdrive 连通、PostgreSQL 可查询、隧道存活（若启用）四层分别注入故障，每层失败均被检出并标记整体不可用。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#11-不可达降级与健康检查p2-12--p2-13"
+      ]
+    },
+    {
+      "id": "P2-14",
+      "stage": "P2",
+      "title": "事务与超时规则",
+      "expected": "代码扫描确认无会话级 advisory lock、无事务内外部调用、SET LOCAL 仅在事务内；六项超时参数与文档一致并在库中可查。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#12-事务与超时规则p2-14"
+      ]
+    },
+    {
+      "id": "P2-15",
+      "stage": "P2",
+      "title": "CORS 与 CSRF",
+      "expected": "用户 API 仅接受 aitab.de、web.aitab.de、creator.aitab.de，管理 API 仅接受 open.aitab.de；通配与 Origin 反射 0 命中；非 GET 请求缺 Origin 或双提交 token 时被拒绝。",
+      "status": "passed",
+      "evidence": [
+        "records/P2_REPORT.md#13-cors-与-csrfp2-15"
+      ]
+    },
+    {
+      "id": "P3-11",
+      "stage": "P3",
+      "title": "运行域门禁",
+      "expected": "G07 在 P3 结束前满足：运行域已选定并登记，DNS 与证书就绪记录可查，未编造域名。",
+      "status": "deferred",
+      "evidence": [
+        "records/P3_REPORT.md#11-p3-11-为何-deferred；依赖 G07，G07 依赖 G03"
+      ]
+    },
+    {
+      "id": "P4-11",
+      "stage": "P4",
+      "title": "本地隔离",
+      "expected": "运行域未就绪时用本地不同端口模拟隔离 Origin，跨 Origin 访问、Cookie 与桥消息边界验证通过；真实域名验收标注为 G07 之后。",
+      "status": "passed",
+      "evidence": [
+        "records/P4_REPORT.md#4-隔离p4-11"
+      ]
+    },
+    {
+      "id": "P5-11",
+      "stage": "P5",
+      "title": "对象上传确认",
+      "expected": "预签名仅走 S3 接口域名；finalize 拒绝伪造大小/hash 与重复提交；>100MB 走分片；孤儿对象可回收核对。",
+      "status": "passed",
+      "evidence": [
+        "records/P5_REPORT.md#3-断言"
+      ]
+    },
+    {
+      "id": "P7-11",
+      "stage": "P7",
+      "title": "测试通道闭环",
+      "expected": "测试通道支付成功与失败两条路径均留证；AI 额度扣减、结算与失败回滚各执行一次且账本平衡。",
+      "status": "passed",
+      "evidence": [
+        "records/P7_REPORT.md#1-结论"
+      ]
+    },
+    {
+      "id": "P8-11",
+      "stage": "P8",
+      "title": "手工游戏闭环",
+      "expected": "手工上传 HTML5 游戏包→校验→审核→发布→应用中心获取→电脑与已验证手机运行，全链路留证；包篡改与越权资源被拒绝。",
+      "status": "deferred",
+      "evidence": [
+        "records/P8_REPORT.md#11-未完成项；全链路真机留证待实机"
+      ]
+    }
+  ]
+}

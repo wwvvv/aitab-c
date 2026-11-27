@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+
+test('native album hosts compiled Memora and accepts messages only from its same-origin frame',()=>{
+ const result=spawnSync(process.execPath,['--experimental-vm-modules','--input-type=module'],{encoding:'utf8',timeout:30000,input:`
+ import assert from 'node:assert/strict';
+ import {SourceTextModule,SyntheticModule} from 'node:vm';
+ import {readFile} from 'node:fs/promises';
+ const source=await readFile(new URL(${JSON.stringify(new URL('../src/browser/gallery-content.mjs',import.meta.url).href)}),'utf8');
+ const vendor=new SyntheticModule(['W'],function(){this.setExport('W',(tag,props,children)=>({tag,props,children}));});
+ const module=new SourceTextModule(source);await module.link(()=>vendor);await module.evaluate();
+ const Host=module.namespace.default;
+ const root={classList:{contains:()=>true},lang:'zh-CN'},listeners=new Map(),sent=[];
+ const frame={postMessage:(data,origin)=>sent.push({data,origin})};
+ globalThis.location={origin:'http://127.0.0.1:18187'};
+ globalThis.document={documentElement:root};
+ globalThis.getComputedStyle=()=>({getPropertyValue:()=> '#5b7cfa'});
+ globalThis.window={addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:(name,fn)=>{if(listeners.get(name)===fn)listeners.delete(name);}};
+ const observers=[];
+ globalThis.MutationObserver=class {constructor(){observers.push(this);}observe(){}disconnect(){this.disconnected=true;}};
+ globalThis.ResizeObserver=class {observe(){}disconnect(){}};
+ const geometry=new Map([['top','120px']]),header={style:{visibility:'visible'}};
+ const style={getPropertyValue:key=>geometry.get(key)||'',getPropertyPriority:()=>'',setProperty:(key,value)=>geometry.set(key,value),removeProperty:key=>geometry.delete(key)};
+ const dialog={style,querySelector:()=>header};let full=false;
+ const state={...Host.data(),...Host.methods,dialogInstance:{isFullscreen:()=>full,fullscreen:()=>{full=true},exitFullscreen:()=>{full=false}},$refs:{frame:{contentWindow:frame}},$el:{closest:()=>dialog},$nextTick:fn=>fn()};
+ const tree=Host.render.call(state);
+ assert.equal(tree.children.length,1);assert.equal(tree.children[0].tag,'iframe');
+ assert.equal(tree.children[0].props.src,'/memora/');assert.equal(tree.children[0].props.title,'无限相册');
+ Host.mounted.call(state);
+ assert.equal(sent.length,1);assert.equal(sent[0].origin,location.origin);assert.equal(sent[0].data.theme,'dark');
+ assert.deepEqual(Object.keys(sent[0].data).sort(),['accent','locale','theme','type']);
+ state.receive({origin:'https://foreign.invalid',source:frame,data:{type:'aitab-album-ready'}});assert.equal(sent.length,1);
+ state.receive({origin:location.origin,source:{},data:{type:'aitab-album-ready'}});assert.equal(sent.length,1);
+ state.receive({origin:location.origin,source:frame,data:{type:'aitab-album-ready'}});assert.equal(sent.length,2);
+ state.storageChange({key:'unrelated'});assert.equal(sent.length,2);
+ state.storageChange({key:'ddli2331-cache-owner'});assert.deepEqual(sent.at(-1).data,{type:'aitab-album-identity-check'});
+ const preview=(open,source=frame,origin=location.origin)=>state.receive({origin,source,data:{type:'aitab-album-preview',open}});
+ preview(true,{});preview(true,frame,'https://foreign.invalid');assert.equal(full,false);
+ preview(true);assert.equal(full,true);assert.equal(header.style.visibility,'hidden');
+ preview(false);assert.equal(full,false);assert.equal(header.style.visibility,'visible');assert.equal(geometry.get('top'),'120px');
+ full=true;preview(true);preview(false);assert.equal(full,true);
+ Host.beforeUnmount.call(state);assert.equal(listeners.size,0);assert.equal(observers[0].disconnected,true);
+ `});
+ assert.equal(result.status,0,result.stderr||result.stdout);
+});

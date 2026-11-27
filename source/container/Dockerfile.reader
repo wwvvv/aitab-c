@@ -1,0 +1,14 @@
+# Reuse the preserved local reader runtime; no Docker Hub pull is required.
+ARG DDLI_READER_BASE=ddlitab-reader-base:local
+FROM ${DDLI_READER_BASE}
+USER root
+WORKDIR /app
+COPY webos/ddli-lite/package.json webos/ddli-lite/package-lock.json ./webos/ddli-lite/
+# Install this release's dependencies on Linux, including Sharp's native binaries.
+RUN cd webos/ddli-lite && npm ci --ignore-scripts --no-audit --no-fund --omit=dev && npm cache clean --force
+COPY webos ./webos
+COPY vendor/itab-2.3.31 ./vendor/itab-2.3.31
+COPY container/reader-entry.mjs ./container/reader-entry.mjs
+USER node
+EXPOSE 18139
+CMD ["node","/app/container/reader-entry.mjs"]

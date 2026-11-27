@@ -1,0 +1,170 @@
+/* DDLI's non-immersive chrome follows App Center; reading documents retain their own preferences. */
+html.ddli-lightread {
+  --font: var(--ddli-app-font);
+  --font-display: var(--ddli-app-font);
+  --lr-accent: var(--ddli-app-accent, var(--brand));
+  --lr-accent-soft: color-mix(in srgb, var(--lr-accent) 12%, transparent);
+  --lr-accent-line: color-mix(in srgb, var(--lr-accent) 35%, transparent);
+  --lr-line: var(--ddli-app-border, var(--border));
+  --lr-page: var(--lr-host-page, #f2f2f7);
+  --lr-panel: var(--lr-host-panel, #fff);
+}
+html.ddli-lightread[data-theme='dark'] {
+  --lr-page: var(--lr-host-page, #111);
+  --lr-panel: var(--lr-host-panel, #1c1c1e);
+}
+
+html.ddli-lightread body:has(.shell:not(.immersive)) {
+  color: var(--text); background: var(--lr-page);
+}
+html.ddli-lightread .shell:not(.immersive) { --bg: var(--lr-page); --card: var(--lr-panel); min-height: 0; background: var(--lr-page); }
+html.ddli-lightread .shell:not(.immersive) .sidebar {
+  width: 184px; flex: 0 0 184px; display: flex; flex-direction: column;
+  align-items: stretch; padding: 20px 8px calc(16px + var(--lr-safe-bottom));
+  background: var(--ddli-app-material, var(--card)); border: 0; border-right: 1px solid var(--lr-line);
+  box-shadow: none; overflow-y: auto;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.ddli-lightread .shell:not(.immersive) .logo {
+  display: flex; justify-content: flex-start; height: auto; padding: 0 8px;
+  margin: 0 0 20px; gap: 8px;
+}
+html.ddli-lightread .shell:not(.immersive) .logo svg { width: 24px; height: 24px; }
+html.ddli-lightread .shell:not(.immersive) .logo-text {
+  display: inline; font-size: 16px; font-weight: 700; letter-spacing: -.025em;
+}
+html.ddli-lightread .shell:not(.immersive) .nav { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+html.ddli-lightread .shell:not(.immersive) .nav-item {
+  display: flex; flex: none; flex-direction: row; justify-content: flex-start; gap: 10px;
+  min-width: 0; height: 36px; padding: 8px 12px; border: 1px solid transparent;
+  border-radius: var(--ddli-app-radius-control, 12px); color: var(--text-2); font-size: 12.5px;
+}
+html.ddli-lightread .shell:not(.immersive) .nav-item svg { width: 16px; height: 16px; }
+html.ddli-lightread .shell:not(.immersive) .nav-label { display: inline; }
+html.ddli-lightread .shell:not(.immersive) .nav-item:hover { background: var(--surface-2); color: var(--text); }
+html.ddli-lightread .shell:not(.immersive) .nav-item.router-link-active {
+  background: var(--lr-accent-soft); border-color: var(--lr-accent-line); color: var(--lr-accent);
+}
+html.ddli-lightread .shell:not(.immersive) .nav-item.router-link-active::before { display: none; }
+html.ddli-lightread .shell:not(.immersive) .nav-badge { position: static; margin-left: auto; }
+html.ddli-lightread .shell:not(.immersive) .sidebar-bottom { display: block; flex: none; height: 40px; }
+html.ddli-lightread .shell:not(.immersive) .sidebar-settings { width: 100%; padding-right: 48px; }
+html.ddli-lightread .shell:not(.immersive) .sidebar-update { position: absolute; top: 4px; right: 4px; }
+html.ddli-lightread .shell:not(.immersive) .main { background: var(--bg); }
+
+/* Library header, filters and cards. */
+html.ddli-lightread .library { --page-x: 16px; display: flex; flex-direction: column; max-width: none; padding: 0; }
+html.ddli-lightread .library-content { display: block; flex: 1; padding: 20px 16px calc(20px + var(--lr-safe-bottom)); background: var(--lr-page); }
+html.ddli-lightread .library .toolbar {
+  flex: none; margin: 0; padding: 10px 16px 8px; gap: 8px;
+  background: var(--ddli-app-material, var(--card)); border-bottom: 1px solid var(--lr-line);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.ddli-lightread .library .toolbar h1 { font-size: 17px; font-weight: 700; letter-spacing: -.025em; }
+html.ddli-lightread .library .search-field { width: 260px; }
+html.ddli-lightread .library .search { border: 1px solid var(--lr-line); background: var(--surface-2); }
+html.ddli-lightread .library .grid { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
+html.ddli-lightread .library .book-card {
+  padding: 10px; border: 1px solid var(--lr-line); border-radius: var(--ddli-app-radius-panel, 20px);
+  background: var(--lr-panel); transition: transform .16s, border-color .16s, box-shadow .16s;
+}
+html.ddli-lightread .library .book-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--lr-accent) 45%, var(--lr-line)); }
+html.ddli-lightread .library .book-card:focus-visible { outline: 2px solid var(--lr-accent); outline-offset: 2px; }
+html.ddli-lightread .library .book-card .cover { border-radius: 10px; box-shadow: none; }
+html.ddli-lightread .library .book-card:not(.compact):not(.selectable):hover .cover { transform: none; box-shadow: none; }
+html.ddli-lightread .library .resume,
+html.ddli-lightread .library .paper-list,
+html.ddli-lightread .library .import-bar,
+html.ddli-lightread .library .batch-bar {
+  border: 1px solid var(--lr-line); border-radius: var(--ddli-app-radius-panel, 20px);
+  background: var(--lr-panel); box-shadow: none;
+}
+html.ddli-lightread .library .resume { max-width: 560px; padding: 12px; margin-bottom: 20px; }
+html.ddli-lightread .library .resume-title { font-size: 15px; }
+html.ddli-lightread .library .booklist-section { padding: 0; border: 0; background: transparent; box-shadow: none; }
+html.ddli-lightread .library .booklist-chip { min-width: 0; }
+html.ddli-lightread .library .empty {
+  padding: 36px 20px; border: 1px solid var(--lr-line); border-radius: var(--ddli-app-radius-panel, 20px);
+  background: var(--lr-panel);
+}
+html.ddli-lightread .library .empty-icon { background: var(--lr-accent-soft); color: var(--lr-accent); }
+html.ddli-lightread .library .empty-title { font-size: 15px; }
+
+/* Shared non-reading controls and panels, including teleported dialogs. */
+html.ddli-lightread:has(.shell:not(.immersive)) :is(.btn, .input, .booklist-chip, .booklist-add-chip, .paper-chip, .tag-chip, .nav-chip, .segmented, .seg, .add-fab) {
+  border-radius: var(--ddli-app-radius-control, 12px);
+}
+html.ddli-lightread:has(.shell:not(.immersive)) :is(.btn-primary, .add-fab) {
+  background: var(--lr-accent); border: 1px solid var(--lr-accent); color: var(--on-brand, #fff); box-shadow: none;
+}
+html.ddli-lightread:has(.shell:not(.immersive)) :is(.btn-primary, .add-fab):hover:not(:disabled) { filter: brightness(1.08); }
+html.ddli-lightread:has(.shell:not(.immersive)) :is(.booklist-chip.active, .paper-chip.active, .tag-chip.active, .nav-chip.active) {
+  background: var(--lr-accent-soft); border: 1px solid var(--lr-accent-line); color: color-mix(in srgb, var(--lr-accent) 85%, var(--text)); box-shadow: none;
+}
+html.ddli-lightread :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--lr-accent); outline-offset: 2px;
+}
+html.ddli-lightread:has(.shell:not(.immersive)) :is(.modal, .app-modal, .import-menu, .booklist-menu) {
+  background: var(--lr-panel); border: 1px solid var(--lr-line);
+  border-radius: var(--ddli-app-radius-panel, 20px);
+}
+html.ddli-lightread .library .import-main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+html.ddli-lightread .library .import-caret { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-color: var(--lr-accent-line); }
+html.ddli-lightread .library .sheet-ico { background: var(--lr-accent-soft); color: var(--lr-accent); }
+html.ddli-lightread .library .sheet-label { font-size: 13px; font-weight: 600; }
+
+/* Settings and the other non-reading views share the same compact hierarchy. */
+html.ddli-lightread .shell:not(.immersive) .main h1 { font-size: 17px; font-weight: 700; letter-spacing: -.025em; }
+html.ddli-lightread .settings { --page-x: 16px; padding: 20px 16px calc(20px + var(--lr-safe-bottom)); }
+html.ddli-lightread .settings .settings-nav { background: var(--bg); border-bottom: 1px solid var(--lr-line); }
+html.ddli-lightread .settings :is(.section, .pl-group, .pl-account) {
+  border: 1px solid var(--lr-line); border-radius: var(--ddli-app-radius-panel, 20px); background: var(--lr-panel); box-shadow: none;
+}
+html.ddli-lightread .settings .section h2 { font-size: 15px; }
+html.ddli-lightread .shell:not(.immersive) .main :is(.catalog, .stats, .transfer) {
+  --page-x: 16px; padding: 20px 16px calc(20px + var(--lr-safe-bottom));
+}
+html.ddli-lightread .shell:not(.immersive) .main :is(.catalog, .stats, .transfer) .card {
+  border: 1px solid var(--lr-line); border-radius: var(--ddli-app-radius-panel, 20px);
+  background: var(--lr-panel); box-shadow: none;
+}
+html.ddli-lightread .catalog .uni-section { padding: 16px; margin-bottom: 20px; }
+
+@media (max-width: 720px) {
+  html.ddli-lightread .shell:not(.immersive) { flex-direction: row; }
+  html.ddli-lightread .shell:not(.immersive) .nav-desktop-only { display: flex; }
+  html.ddli-lightread .shell:not(.immersive) .sidebar-update { display: flex; }
+  html.ddli-lightread .shell:not(.immersive) .sidebar-settings-badge { display: none; }
+  html.ddli-lightread .library .grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+}
+@media (max-width: 639px) {
+  html.ddli-lightread .shell:not(.immersive) { flex-direction: column; }
+  html.ddli-lightread .shell:not(.immersive) .sidebar {
+    width: 100%; flex: none; flex-direction: row; align-items: center; justify-content: space-between; gap: 2px;
+    padding: 6px; border-right: 0; border-bottom: 1px solid var(--lr-line);
+    overflow-x: auto; overflow-y: hidden;
+  }
+  html.ddli-lightread .shell:not(.immersive) .logo { display: none; }
+  html.ddli-lightread .shell:not(.immersive) .nav { flex: 1; min-width: 0; flex-direction: row; justify-content: space-between; gap: 2px; }
+  html.ddli-lightread .shell:not(.immersive) .nav-item { flex: none; min-height: 44px; height: 44px; gap: 4px; padding: 6px 7px; font-size: 12px; }
+  html.ddli-lightread .shell:not(.immersive) .sidebar-bottom { display: flex; flex: none; width: auto; height: 44px; }
+  html.ddli-lightread .shell:not(.immersive) .sidebar-settings { width: auto; padding: 6px 7px; overflow: visible; }
+  html.ddli-lightread .shell:not(.immersive) .sidebar-update { display: none; }
+  html.ddli-lightread .shell:not(.immersive) .sidebar-settings-badge { display: block; }
+  html.ddli-lightread .shell:not(.immersive) .main { flex: 1; min-height: 0; }
+  html.ddli-lightread .library .search-field { width: 100%; }
+  html.ddli-lightread .library .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.ddli-lightread .library .booklist-chip { height: 44px; }
+  html.ddli-lightread:has(.shell:not(.immersive)) :is(.btn, .input, .paper-chip, .tag-chip, .nav-chip, .booklist-add-chip, .list-icon-btn, .list-text-btn, .search-clear, .add-fab) { min-height: 44px; }
+  html.ddli-lightread:has(.shell:not(.immersive)) :is(.booklist-add-chip, .list-icon-btn, .search-clear, .add-fab, .btn-icon) { min-width: 44px; }
+  html.ddli-lightread .reader :is(.icon-btn, .dock-btn, .chapter-btn) { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 600px) {
+  html.ddli-lightread:has(.shell:not(.immersive)) :is(.modal, .app-modal) { border-radius: var(--ddli-app-radius-panel, 20px) var(--ddli-app-radius-panel, 20px) 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.ddli-lightread .library .book-card,
+  html.ddli-lightread .shell:not(.immersive) :is(.btn, .nav-item, .modal, .app-modal),
+  html.ddli-lightread .reader :is(.bar, .nav, .fs-exit, .progress-label) { transition: none; animation: none; }
+  html.ddli-lightread .library .book-card:hover { transform: none; }
+}

@@ -1,0 +1,1 @@
+ALTER TABLE members ADD COLUMN avatar TEXT NOT NULL DEFAULT '' CHECK(length(avatar)<=43714);

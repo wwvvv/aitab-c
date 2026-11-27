@@ -1,0 +1,21 @@
+{
+  "name": "ddli-aitab-lite",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node scripts/serve-local.mjs",
+    "prepare:native": "node ../../../tools/prepare-itab-2331.mjs",
+    "prepare:makers": "node scripts/assemble-makers.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:postgres": "node scripts/test-postgres.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "3.0.3",
+    "pg": "8.23.1",
+    "sharp": "0.34.5"
+  }
+}

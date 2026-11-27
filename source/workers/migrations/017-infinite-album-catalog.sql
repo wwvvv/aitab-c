@@ -1,0 +1,2 @@
+INSERT OR IGNORE INTO public_widgets(id,original,name,description,icon,categories,sort_order,published,recommended,review_note,requires_login,tier)
+VALUES('00000000000000000000dd16','{"_id":"00000000000000000000dd16","component":"gallery","name":"无限相册","description":"珍藏照片，整理相簿与收藏。","type":"component","insetType":"","src":"/__ddli/app-icons/gallery.png","backgroundColor":"","size":"2x2","config":{}}','无限相册','珍藏照片，整理相簿与收藏。','/__ddli/app-icons/gallery.png','["design","tool"]',2,1,1,'',1,'free');

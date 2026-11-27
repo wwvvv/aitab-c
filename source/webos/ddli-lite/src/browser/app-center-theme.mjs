@@ -1,0 +1,5 @@
+// Follow the desktop's saved appearance and host surface tokens.
+export const appCenterThemeCss=`
+.ddli-app-center, .ddli-app-center-card, .d-dialog-header.ddli-app-center-dialog-header { color-scheme:light; --ac-bg:var(--d-bg-page,var(--el-bg-color-page)); --ac-panel:var(--d-bg-panel,var(--el-bg-color)); --ac-inset:var(--d-bg-inset,var(--el-fill-color-light)); --ac-text:var(--d-label,var(--el-text-color-primary)); --ac-muted:var(--d-label-2,var(--el-text-color-regular)); --ac-soft:var(--el-fill-color-light,color-mix(in srgb,var(--ac-text) 6%,transparent)); --ac-line:var(--ddli-app-border,var(--d-border-color,var(--el-border-color))); --ac-primary:var(--ddli-app-accent,var(--primary-color,var(--el-color-primary))); --ac-primary-soft:color-mix(in srgb,var(--ac-primary) 12%,transparent); --ac-primary-hover:color-mix(in srgb,var(--ac-primary) 22%,transparent); --ac-primary-line:color-mix(in srgb,var(--ac-primary) 35%,transparent); --ac-shadow:0 8px 24px rgba(0,0,0,.12); }
+html.dark .ddli-app-center, html.dark .ddli-app-center-card, html.dark .d-dialog-header.ddli-app-center-dialog-header { color-scheme:dark; --ac-shadow:0 8px 24px rgba(0,0,0,.4); }
+`;

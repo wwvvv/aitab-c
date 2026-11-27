@@ -1,0 +1,26 @@
+{
+  "repository": "https://github.com/LiuShen-Fork/Memora",
+  "revision": "d85dfc5b6db939d7934bc321f3fc540d2bc8748a",
+  "license": "MIT",
+  "archiveSha256": "073f55cd5863cf03dd17287da3340870ae7763851f54a85f4c3bc9b5447507c5",
+  "archive": "artifacts/imports/memora/d85dfc5b6db939d7934bc321f3fc540d2bc8748a.tar.gz",
+  "sourceFiles": 280,
+  "documentation": "docs/upstream/memora",
+  "aitabPort": {
+    "runtime": "Cloudflare Workers / D1",
+    "frontend": "source/apps/memora/web",
+    "frontendBuild": "node tools/build-memora-web.mjs",
+    "frontendReuse": ["MasonryRoot", "MasonryStableWall", "MasonryLazyItem", "MasonryItem", "MasonryItemPhoto", "MasonryItemHeader", "PhotoViewer", "PhotoProgressiveImage", "PhotoGalleryThumbnail", "album card transforms and motion styling from pages/albums/index.vue"],
+    "backend": "source/workers/src/gallery*.mjs",
+    "storage": "AiTab managed ImgBed",
+    "scope": ["masonry", "photo preview", "albums", "search", "favorites", "batch management"],
+    "excludedFeatures": ["HEIC conversion", "Live Photo processing", "maps", "EXIF panel", "photo reactions", "photo sharing", "public gallery", "Go service", "site administration"]
+  },
+  "excluded": [
+    "deployment files",
+    "private configurations",
+    "generated outputs",
+    "dependency directories",
+    "unrelated agent context files"
+  ]
+}

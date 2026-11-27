@@ -1,0 +1,37 @@
+name: ddlitabhistory2331
+services:
+  web:
+    image: ddlitab-history2331-web:local
+    build:
+      context: ..
+      dockerfile: container/Dockerfile
+    container_name: ddlitab-history2331-web
+    # Scheduled archives are 0600 and owned by the existing backup UID 999.
+    # Share that non-root UID; both archive mounts below remain read-only.
+    user: "999:999"
+    labels:
+      project: ddlitab-history2331
+    ports:
+      - "127.0.0.1:18149:18149"
+    volumes:
+      - ../../runtime/history2331/container.json:/run/ddlitab/config.json:ro
+      - ../../artifacts/itab-2.3.31/original-inventory.json:/run/ddlitab/original-inventory.json:ro
+      - ../../artifacts/admin-public:/run/ddlitab/admin:ro
+      - ../../artifacts/itab-icons:/run/ddlitab/icons:ro
+      - ../../runtime/history2331/scheduled-backups:/run/ddlitab/backups/scheduled:ro
+      - ../../runtime/history2331/backups:/run/ddlitab/backups/manual:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [local]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18149/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+networks:
+  local:
+    external: true
+    name: ddlitab-2331-net

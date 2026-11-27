@@ -1,0 +1,13 @@
+{
+  "DDLI_LITE_MODE": "api",
+  "DDLI_LITE_ORIGIN": "https://REPLACE-preview.example.invalid",
+  "DDLI_LITE_DATABASE_URL": "postgresql://ddli_runtime_preview:REPLACE@127.0.0.1:15439/ddli_lite_preview",
+  "DDLI_LITE_CSRF_SECRET": "REPLACE_WITH_DISTINCT_RANDOM_SECRET_AT_LEAST_32_CHARACTERS",
+  "DDLI_LITE_DB_CA": "-----BEGIN CERTIFICATE-----\nREPLACE_WITH_DEDICATED_POSTGRES_CA\n-----END CERTIFICATE-----",
+  "DDLI_LITE_DB_POOL_MAX": "2",
+  "DDLI_SERVICE_KEY": "REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS",
+  "DDLI_API_ORIGIN": "https://tabapi.ddli.cn",
+  "DDLI_API_PORT": "38283",
+  "DDLI_API_PROBE": "0",
+  "DDLI_ICON_DIRECTORY": "/opt/ddlitab/current/itab-icons"
+}

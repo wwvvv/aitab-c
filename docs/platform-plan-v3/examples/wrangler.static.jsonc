@@ -1,0 +1,26 @@
+// 静态资源 Worker 配置样例（官网与预构建前端资源）。
+// 只服务静态资源，不连接数据库，不配置 placement。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aitab-static-<env>",
+  "compatibility_date": "2026-11-01",
+
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // 静态资源优先：不设 run_worker_first，全部由 assets 直接响应。
+    "not_found_handling": "single-page-application"
+  },
+
+  "routes": [
+    { "pattern": "aitab.de/*", "zone_name": "aitab.de" },
+    { "pattern": "www.aitab.de/*", "zone_name": "aitab.de" }
+  ],
+
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "observability": {
+    "enabled": true
+  }
+}

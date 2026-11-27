@@ -1,0 +1,31 @@
+{
+  "name": "aitab-workers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node ../../tools/build-workers.mjs",
+    "dev": "wrangler dev --config ../../runtime/workers/wrangler.local.jsonc --ip 0.0.0.0 --port 8787 --persist-to ../../runtime/workers/state",
+    "migrate:local": "wrangler d1 migrations apply DB --local --config ../../runtime/workers/wrangler.local.jsonc --persist-to ../../runtime/workers/state"
+  },
+  "dependencies": {
+    "@jsquash/jpeg": "1.6.0",
+    "@jsquash/png": "3.1.1",
+    "@jsquash/webp": "1.5.0",
+    "@noble/hashes": "^2.4.0",
+    "bcryptjs": "3.0.3",
+    "hash-wasm": "^4.13.0",
+    "omggif": "1.0.10",
+    "pg": "^8.23.1",
+    "pg-cloudflare": "^1.4.1",
+    "trek-captcha": "0.4.0",
+    "wasm-feature-detect": "1.10.1"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "wrangler": "4.161.0"
+  }
+}

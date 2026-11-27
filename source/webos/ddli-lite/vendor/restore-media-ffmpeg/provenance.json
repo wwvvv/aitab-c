@@ -1,0 +1,17 @@
+{
+  "source": "https://widget.itab.link/ffmpeg/assets/",
+  "retrieved": "2026-11-10",
+  "license": "GPL-2.0-or-later for @ffmpeg/core per its package.json. Both core files are byte-identical to @ffmpeg/core 0.12.9 dist/esm. The build enables GPL, libx264 and libx265.",
+  "officialPackage": "https://registry.npmjs.org/@ffmpeg/core/-/core-0.12.9.tgz",
+  "sourceRepository": "https://github.com/ffmpegwasm/ffmpeg.wasm",
+  "licenseFile": "COPYING.txt",
+  "sourceRevision": "d3c018aa40a241384965268f0506b73f47dee60c",
+  "sourceBuild": "https://github.com/ffmpegwasm/ffmpeg.wasm/blob/d3c018aa40a241384965268f0506b73f47dee60c/Dockerfile",
+  "distributionScope": "Local preview only. Public binary redistribution requires complete corresponding sources, including pinned revisions for the build's floating dependency branches.",
+  "workerSource": "Original iTab ffmpeg iframe assets/worker-5BTL1QV8.js",
+  "files": [
+    {"file":"worker.js","sourceFile":"worker-5BTL1QV8.js","bytes":2487,"sha256":"ef3dd72398e319017a17e2761399272992dc6969f9244fd0f90befcb75a202ef"},
+    {"file":"ffmpeg-core.js","sourceFile":"ffmpeg-core.js","bytes":111804,"sha256":"67a48f11645f85439f3fde4f2119042c16b374b910206b7a7a24f342e28dcae3"},
+    {"file":"ffmpeg-core.wasm","sourceFile":"ffmpeg-core.wasm","bytes":32232419,"sha256":"9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7"}
+  ]
+}

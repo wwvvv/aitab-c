@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "I01",
+      "scenario": "匿名GET预览",
+      "expected": "不领取、不扣名额、不泄露private详情"
+    },
+    {
+      "id": "I02",
+      "scenario": "同用户重复POST",
+      "expected": "返回原领取结果，名额只扣一次"
+    },
+    {
+      "id": "I03",
+      "scenario": "最后一个名额并发两个用户",
+      "expected": "最多一人新增资格"
+    },
+    {
+      "id": "I04",
+      "scenario": "停用链接后既有grant仍有效",
+      "expected": "按grant自身有效期，不自动撤销"
+    },
+    {
+      "id": "I05",
+      "scenario": "撤销试用但存在独立购买",
+      "expected": "试用来源失效，合法购买来源仍生效"
+    },
+    {
+      "id": "I06",
+      "scenario": "作者邀请未勾选未来应用",
+      "expected": "后来新发布应用不加入该授权集合"
+    },
+    {
+      "id": "I07",
+      "scenario": "转让应用所有者",
+      "expected": "依据冻结/动态集合政策重新评估，不扩张给其他作者作品"
+    },
+    {
+      "id": "I08",
+      "scenario": "领取有AppID但当前手机不适配",
+      "expected": "可保留资格，资源不下载，启动按设备规则提示"
+    }
+  ]
+}

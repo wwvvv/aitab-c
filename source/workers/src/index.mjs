@@ -1,0 +1,38 @@
+import {handleRequest} from './runtime.mjs';
+import {applyOriginGateway,entryErrorResponse} from './origin-gateway.mjs';
+import {localizeResponse} from './icon-map.mjs';
+import {templatePaths} from '../../webos/ddli-lite/src/template.mjs';
+
+// Only display endpoints enter the JSON media mapper. File routes (including
+// JSON files with no attachment header) and personal note data never enter it.
+const displayPaths=new Set([...templatePaths,'/dtab/app-center/catalog','/dtab/admin/apps','/dtab/admin/settings',
+ '/dtab/auth/session','/widget/list','/widget/random','/api/bing','/bing/list','/website/list',
+ '/aitab/todayMovie','/aitab/todayEnglish','/api/getWeather','/api/weather/24','/tomato/audio/list','/vgn/list',
+ '/wallpaper/list','/wallpaper/random','/wallpaper/alcy','/wallpaper/unsplash','/wallpaper/wallhaven','/wallpaper/video/list']);
+const mediaUrlPaths=new Set(['/api/bing','/wallpaper/video/list','/tomato/audio/list','/vgn/list']);
+const desktopData=value=>value.data?.desktop;
+const displayData=value=>value;
+
+export default {
+ async fetch(request,env,ctx){
+  try{
+   const gateway=applyOriginGateway(request,env);
+   const requestEnv=gateway.site?{...env,APP_ORIGIN:gateway.site.publicOrigin}:env;
+   const path=new URL(gateway.request.url).pathname;
+   const raw=await handleRequest(gateway.request,requestEnv,ctx,gateway);
+   const {site}=gateway;
+   const response=site&&raw.ok&&raw.headers.get('content-type')?.includes('text/html')&&['/','/newtab.html','/index.html','/app.html'].includes(path)
+    ? new HTMLRewriter()
+      .on('title',{element(e){e.setInnerContent(site.title);}})
+      .on('meta[name="description"]',{element(e){e.setAttribute('content',site.description);}})
+      .on('link[rel="icon"]',{element(e){e.setAttribute('href',site.icon);}})
+      .on('head',{element(e){e.prepend(`<meta name="aitab-brand" content="${site.id}">`,{html:true});}})
+      .transform(new Response(raw.body,{status:raw.status,headers:{'Content-Type':raw.headers.get('content-type'),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}}))
+    : raw;
+   if(path==='/dtab/sync'||path==='/dtab/desktop')return await localizeResponse(response,desktopData);
+   if(request.method==='GET'&&displayPaths.has(path))return await localizeResponse(response,displayData,mediaUrlPaths.has(path),path==='/wallpaper/random');
+   return response;
+  }
+  catch(error){return entryErrorResponse(error);}
+ }
+};

@@ -1,0 +1,16 @@
+services:
+  imgbed:
+    image: marseventh/cloudflare-imgbed@sha256:58a3db3c153da066ac2cbfbeb4f1f157c23b1637d61e9a6e9e888715d8cf8416
+    container_name: aitab-imgbed-local
+    init: true
+    ports:
+      - "127.0.0.1:18189:8080"
+    env_file:
+      - ../../runtime/imgbed/service.env
+    volumes:
+      - ../../runtime/imgbed/data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20

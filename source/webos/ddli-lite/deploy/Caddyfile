@@ -1,0 +1,14 @@
+# Replace the hostname together with DDLI_API_ORIGIN when using a separate preview API.
+tabapi.ddli.cn {
+    @internal path /healthz
+    respond @internal 404
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        Strict-Transport-Security "max-age=31536000"
+    }
+    reverse_proxy 127.0.0.1:38283 {
+        header_up Host {http.request.host}
+    }
+}

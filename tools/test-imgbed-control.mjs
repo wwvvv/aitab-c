@@ -1,0 +1,11 @@
+import {mkdir} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import {build} from '../source/workers/node_modules/esbuild/lib/main.js';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const out=path.join(root,'artifacts/imgbed/tests/aitab-control.test.mjs');
+await mkdir(path.dirname(out),{recursive:true});
+await build({entryPoints:[path.join(root,'source/apps/imgbed/tests/aitab-control.test.mjs')],outfile:out,bundle:true,platform:'node',format:'esm',logLevel:'warning',banner:{js:'import {createRequire as __createRequire} from "node:module"; const require=__createRequire('+JSON.stringify(path.join(root,'source/apps/imgbed/package.json'))+');'}});
+const result=spawnSync(process.execPath,['--test',out],{cwd:root,stdio:'inherit'});
+process.exitCode=result.status??1;

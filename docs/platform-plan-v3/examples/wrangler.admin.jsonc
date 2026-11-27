@@ -1,0 +1,53 @@
+// 管理 Worker 配置样例（open.aitab.de）。
+// 前置 Access 策略校验 Cf-Access-Jwt-Assertion；本文件不含真实 audience 或团队域名。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aitab-open-<env>",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // 管理端以写和事务为主，placement 同样指向数据库主机。
+  "placement": {
+    "host": "<DB_HOST>:5432"
+  },
+
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // 管理页面同样需要 Worker 先执行身份与 Access 校验。
+    "run_worker_first": ["/api/*", "/auth/*", "/*"]
+  },
+
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE_CACHED",
+      "id": "<HYPERDRIVE_CACHED_ID>"
+    },
+    {
+      "binding": "HYPERDRIVE_DIRECT",
+      "id": "<HYPERDRIVE_DIRECT_ID>"
+    }
+  ],
+
+  "routes": [
+    { "pattern": "open.aitab.de/*", "zone_name": "aitab.de" }
+  ],
+
+  // 备用入口：关闭，或挂同一 Access 应用与同一 audience。
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "observability": {
+    "enabled": true
+  },
+
+  "vars": {
+    "ENVIRONMENT": "<env>",
+    "ACCESS_TEAM_DOMAIN": "<TEAM>.cloudflareaccess.com",
+    "ACCESS_AUD_TAG": "<ACCESS_AUD_TAG>"
+  }
+
+  // 密钥走 wrangler secret put：
+  //   DATABASE_URL_DIRECT / ADMIN_SESSION_SIGNING_KEY
+}

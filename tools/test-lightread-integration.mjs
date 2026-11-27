@@ -1,0 +1,52 @@
+// Real local Chromium verification; only fresh browser storage is mutated.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+const require=createRequire(path.resolve('source/admin/package.json')),{chromium}=require('playwright');
+const origin='http://127.0.0.1:18139',out=path.resolve('artifacts/lightread-integration-'+Date.now());await fs.mkdir(out);
+const report={startedAt:new Date().toISOString(),checks:[],pageErrors:[],readerWrites:[],passed:false};
+let browser,context,mobile,page,stage='startup';
+const pass=(name,details)=>{report.checks.push({name,passed:true,details});console.log(JSON.stringify({check:name,passed:true}));};
+const watch=p=>{p.on('pageerror',e=>report.pageErrors.push(e.message));p.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/dtab/reader/')&&!['GET','HEAD'].includes(r.method()))report.readerWrites.push(r.method());});};
+const settings=(p,mode)=>p.evaluate(async mode=>{const {a}=await import('/chunks/stocksCache-Bg9B71aN.js');a().value.theme.system=false;a().value.theme.mode=mode;},mode);
+const originalBooks=frame=>frame.evaluate(()=>new Promise((resolve,reject)=>{const r=indexedDB.open('lightread');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('books'),q=t.objectStore('books').getAll();q.onsuccess=()=>resolve(q.result.map(({id,title,format,location,progress})=>({id,title,format,location,progress})));t.oncomplete=()=>db.close();};}));
+try{
+ browser=await chromium.launch({channel:'chrome',headless:true});context=await browser.newContext({viewport:{width:1440,height:1000},locale:'zh-CN'});page=await context.newPage();watch(page);
+ await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.notes-icon').first().waitFor();
+ const guide=page.getByRole('dialog').filter({hasText:'新增全局快捷搜索'});if(await guide.count())await guide.locator('div.absolute.top-3.right-3.cursor-pointer').click();
+ await page.evaluate(async()=>{const {a3}=await import('/chunks/stocksCache-Bg9B71aN.js');a3.setDialogIcon();});
+ const add=page.getByRole('dialog').filter({hasText:'小组件'});await add.getByText('效率',{exact:true}).click();await add.getByRole('button',{name:'添加',exact:true}).first().click();await add.locator('[title="关闭"]').click();
+ const card=page.locator('#app-main .ddli-reader-card').first();await card.waitFor();await card.click();
+ const frameElement=page.locator('.d-dialog iframe.ddli-lightread-frame');await frameElement.waitFor();const frame=await frameElement.contentFrame();
+ await frame.locator('input[type=file][multiple]').first().waitFor({state:'attached',timeout:20000});
+ const bounds=await frameElement.boundingBox();assert.ok(bounds.width>700&&bounds.height>450);assert.equal((await context.request.get(origin+'/dtab/auth/session')).status(),401);
+ pass('PC native DDLI dialog loads original LightRead without login',bounds);await page.screenshot({path:path.join(out,'desktop-library.png')});
+ stage='TXT import';const text=Array.from({length:4},(_,i)=>`第${['一','二','三','四'][i]}章 轻阅适配\n\n`+('这是原创中文测试文本，验证原版阅读排版和进度。\n\n'.repeat(80))).join('\n\n');
+ await frame.locator('input[type=file][multiple]').first().setInputFiles({name:'DDLI 轻阅验收.txt',mimeType:'text/plain',buffer:Buffer.from(text)});await frame.locator('.book-card').filter({hasText:'DDLI 轻阅验收'}).waitFor({timeout:20000});
+ await frame.locator('.book-card').filter({hasText:'DDLI 轻阅验收'}).click();await frame.locator('foliate-view').waitFor();
+ await frame.locator('foliate-view').evaluate(v=>new Promise((resolve,reject)=>{let n=0;const t=setInterval(()=>{if(v.renderer?.getContents?.().some(c=>c.doc.body.textContent.includes('原创中文'))){clearInterval(t);resolve(true);}else if(++n>100){clearInterval(t);reject(Error('TEXT_NOT_RENDERED'));}},100);}));
+ pass('Original LightRead imports and renders TXT');
+ stage='theme';await settings(page,'dark');await frame.locator('html[data-theme=dark]').waitFor();
+ const dark=await frame.locator('html').evaluate(e=>({brand:getComputedStyle(e).getPropertyValue('--brand').trim(),text:getComputedStyle(e).getPropertyValue('--text').trim(),radius:getComputedStyle(e).getPropertyValue('--radius').trim()}));
+ const native=await page.locator('.d-dialog').last().evaluate(e=>({brand:getComputedStyle(e).getPropertyValue('--primary-color').trim(),text:getComputedStyle(e).getPropertyValue('--d-label').trim(),radius:getComputedStyle(e).getPropertyValue('--el-border-radius-base').trim()}));
+ assert.equal(dark.brand,native.brand);assert.equal(dark.text,native.text);assert.equal(dark.radius,native.radius);
+ await page.screenshot({path:path.join(out,'desktop-dark.png')});await settings(page,'light');await frame.locator('html[data-theme=light]').waitFor();pass('LightRead colors, control radius and dark/light follow DDLI',{dark,native});
+ stage='reading and resume';if(await frame.locator('header.bar.top.hidden').count())await frame.locator('.bar-peek.top').hover();await frame.locator('button[title="目录"]').click();await frame.locator('.toc-item').filter({hasText:'第三章'}).click();await page.waitForTimeout(1000);
+ let saved=(await originalBooks(await frameElement.elementHandle().then(e=>e.contentFrame()))).find(b=>b.format==='txt');assert.ok(saved.location);assert.ok(saved.progress>0);
+ await page.locator('.d-dialog [title="关闭"]').last().click();await page.locator('iframe.ddli-lightread-frame').waitFor({state:'detached',timeout:12000});await card.click();await page.locator('iframe.ddli-lightread-frame').waitFor();const resumed=page.frameLocator('iframe.ddli-lightread-frame');await resumed.locator('foliate-view').waitFor({timeout:20000});
+ const resumedFrame=await(await page.locator('iframe.ddli-lightread-frame').elementHandle()).contentFrame();await resumedFrame.waitForFunction(()=>document.querySelector('foliate-view')?.renderer?.getContents?.().some(c=>c.doc.body.textContent.includes('原创中文')),null,{timeout:20000});const resumedBook=(await originalBooks(resumedFrame)).find(b=>b.id===saved.id);assert.ok(resumedBook);assert.ok(Math.abs(resumedBook.progress-saved.progress)<0.08);pass('Closing and reopening native window resumes original LightRead book');
+ stage='EPUB';const child=await (await page.locator('iframe.ddli-lightread-frame').elementHandle()).contentFrame();await child.goto(origin+'/lightread/#/library',{waitUntil:'domcontentloaded'});await child.locator('input[type=file][multiple]').first().setInputFiles(path.resolve('artifacts/native-reader-independent-fixtures-20261106/reader-original.epub'));
+ await child.locator('.book-card').filter({hasText:'DTab 原创阅读验收'}).waitFor({timeout:20000});await child.locator('.book-card').filter({hasText:'DTab 原创阅读验收'}).click();await child.waitForFunction(()=>document.querySelector('foliate-view')?.renderer?.getContents?.().some(c=>c.doc.body.textContent.length>50),null,{timeout:20000});pass('Original LightRead EPUB rendering works');
+ await page.screenshot({path:path.join(out,'desktop-epub.png')});
+ stage='PWA';await child.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration('/lightread/')),null,{timeout:25000});
+ const registration=await child.evaluate(async()=>{const r=await navigator.serviceWorker.ready;return {scope:r.scope,script:r.active?.scriptURL}});assert.equal(registration.scope,origin+'/lightread/');
+ const manifest=await (await context.request.get(origin+'/lightread/manifest.webmanifest')).json();assert.equal(manifest.scope,'/lightread/');assert.equal(manifest.display,'fullscreen');pass('PWA manifest and service worker stay inside /lightread/',registration);
+ stage='mobile';mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'zh-CN'});const m=await mobile.newPage();watch(m);await m.goto(origin+'/app.html?component=reader',{waitUntil:'domcontentloaded'});await m.waitForURL(/\/lightread\//,{timeout:20000});await m.locator('input[type=file][multiple]').first().waitFor({state:'attached'});
+ assert.equal(await m.locator('.d-dialog').count(),0);const dimensions=await m.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,height:innerHeight,frame:window!==window.top}));assert.equal(dimensions.frame,false);assert.ok(dimensions.scroll<=dimensions.width+1);pass('Phone opens original responsive PWA full page, not a desktop dialog',dimensions);
+ await m.screenshot({path:path.join(out,'mobile-library.png'),fullPage:true});
+ await m.locator('input[type=file][multiple]').first().setInputFiles({name:'手机阅读.txt',mimeType:'text/plain',buffer:Buffer.from(text)});await m.locator('.book-card').filter({hasText:'手机阅读'}).click();await m.waitForFunction(()=>document.querySelector('foliate-view')?.renderer?.getContents?.().length,null,{timeout:20000});await m.screenshot({path:path.join(out,'mobile-reading.png')});pass('Phone original PWA imports and reads without login');
+ await m.reload({waitUntil:'domcontentloaded'});await m.locator('foliate-view').waitFor();pass('Phone book survives page reload');
+ assert.deepEqual(report.readerWrites,[]);assert.deepEqual(report.pageErrors,[]);report.passed=true;
+}catch(error){report.failure={stage,message:error.message,stack:error.stack?.slice(0,700)};process.exitCode=1;if(page)await page.screenshot({path:path.join(out,'failure.png')}).catch(()=>{});}
+finally{if(context)await context.close();if(mobile)await mobile.close();if(browser)await browser.close();report.finishedAt=new Date().toISOString();await fs.writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({...report,report:path.relative(process.cwd(),path.join(out,'report.json'))}));}

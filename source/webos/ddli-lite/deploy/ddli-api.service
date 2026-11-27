@@ -1,0 +1,28 @@
+[Unit]
+Description=DDLI independent API
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=ddlitab
+Group=ddlitab
+WorkingDirectory=/opt/ddlitab/current
+ExecStart=/usr/bin/node /opt/ddlitab/current/webos/ddli-lite/scripts/serve-vps-api.mjs --config /etc/ddlitab/api.config.json --defaults /opt/ddlitab/current/webos/itab-probe/native-defaults.json
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+Environment=NODE_ENV=production
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ddlitab
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ddli-api
+
+[Install]
+WantedBy=multi-user.target

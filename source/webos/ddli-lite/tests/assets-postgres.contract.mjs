@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+import sharp from 'sharp';
+import {sessionHash} from '../src/documents.mjs';
+import {createAssets} from '../src/assets.mjs';
+
+const database=process.env.DDLI_LITE_TEST_DB,adminUrl=process.env.DDLI_LITE_TEST_ADMIN;
+for(const url of [database,adminUrl])if(!url||new URL(url).hostname!=='127.0.0.1'||new URL(url).pathname!=='/ddli_lite_fixture')throw Error('Isolated loopback fixture required');
+const a='a'.repeat(43),b='b'.repeat(43);
+test('asset ownership, quota, journals, references and safe remote deletion',async()=>{
+ const admin=new pg.Pool({connectionString:adminUrl}),pool=new pg.Pool({connectionString:database});
+ const uploads=[],deletes=[];let failUploadAt=0,failDelete=false;
+ const imgbed={async upload(bytes,name){uploads.push({bytes,name});if(uploads.length===failUploadAt)throw Object.assign(Error('remote failure'),{status:502});return {remotePath:name,url:'https://images.example/file/'+name};},async remove(path){deletes.push(path);if(failDelete)throw Object.assign(Error('remote failure'),{status:502});return true;},async list({start,count}){return {items:[],total:0,start,count,enabled:true};}};
+ try{
+  await admin.query("INSERT INTO aitab_lite.members(id) VALUES ('asset-a'),('asset-b')");
+  await admin.query("INSERT INTO aitab_lite.sessions(token_hash,member_id,expires_at) VALUES ($1,'asset-a',now()+interval '1 hour'),($2,'asset-b',now()+interval '1 hour')",[sessionHash(a),sessionHash(b)]);
+  const bytes=await sharp({create:{width:30,height:20,channels:3,background:'#336699'}}).png().toBuffer();
+  const thumb=await sharp(bytes).rotate().resize({width:512,height:512,fit:'inside',withoutEnlargement:true}).webp().toBuffer();
+  const assets=createAssets({pool,imgbed,limits:{limitBytes:(bytes.length+thumb.length)*2-1,maxFileBytes:100000,channel:'s3',channels:{icon:'test'}}});
+  const attempts=await Promise.allSettled([1,2].map(()=>assets.upload(a,{bytes,name:'photo.png',purpose:'icon'})));
+  assert.equal(attempts.filter(x=>x.status==='fulfilled').length,1);assert.equal(attempts.find(x=>x.status==='rejected').reason.status,409);
+  const uploaded=attempts.find(x=>x.status==='fulfilled').value.item;
+  assert.equal(uploads.length,2);assert.equal((await sharp(uploads[1].bytes).metadata()).format,'webp');
+  let list=await assets.list(a,new URLSearchParams());assert.equal(list.total,1);assert.equal(list.usage.bytes,bytes.length+thumb.length);assert.equal('ownerId' in list.items[0],false);
+  assert.equal((await assets.list(b,new URLSearchParams())).total,0);
+  await assert.rejects(assets.favorite(b,uploaded.id,true),e=>e.status===404);
+  assert.equal((await assets.favorite(a,uploaded.id,true)).item.favorite,true);
+  await admin.query("INSERT INTO aitab_lite.documents(owner_id,kind,revision,document) VALUES ('asset-b','desktop',1,$1::jsonb)",[JSON.stringify({image:uploaded.url})]);
+  list=await assets.list(a,new URLSearchParams());assert.equal(list.items[0].inUse,true);assert.ok(list.items[0].references.includes('桌面'));
+  await assert.rejects(assets.remove(a,uploaded.id),e=>e.status===409);assert.equal(deletes.length,0);
+  await admin.query("DELETE FROM aitab_lite.documents WHERE owner_id='asset-b'");
+  failDelete=true;await assert.rejects(assets.remove(a,uploaded.id),e=>e.status===502);
+  assert.equal((await pool.query('SELECT status FROM aitab_lite.assets WHERE id=$1',[uploaded.id])).rows[0].status,'delete_failed');
+  await assert.rejects(admin.query("INSERT INTO aitab_lite.documents(owner_id,kind,revision,document) VALUES ('asset-b','desktop',1,$1::jsonb)",[JSON.stringify({image:uploaded.url})]),e=>e.code==='23514');
+  failDelete=false;assert.deepEqual(await assets.remove(a,uploaded.id),{removed:true,remoteDeleted:true,remoteStatus:'deleted'});
+  assert.equal((await assets.list(a,new URLSearchParams())).usage.bytes,0);
+  failUploadAt=uploads.length+1;await assert.rejects(assets.upload(a,{bytes,name:'failure.png',purpose:'icon'}));
+  const journal=(await pool.query("SELECT id,status,reserved_bytes,original_name,thumb_name FROM aitab_lite.asset_uploads WHERE owner_id='asset-a'")).rows[0];assert.equal(journal.status,'cleanup');assert.equal(Number(journal.reserved_bytes),bytes.length+thumb.length);assert.ok(journal.original_name&&journal.thumb_name);
+  await assert.rejects(assets.upload(a,{bytes,name:'again.png',purpose:'icon'}),e=>e.status===409);
+  failUploadAt=uploads.length+2;const deletionCount=deletes.length;
+  await assert.rejects(assets.upload(b,{bytes,name:'thumb-failure.png',purpose:'icon'}));
+  assert.equal(deletes.length,deletionCount+1);assert.equal(deletes.at(-1),uploads.at(-2).name);
+  const second=(await pool.query("SELECT status,reserved_bytes,original_path FROM aitab_lite.asset_uploads WHERE owner_id='asset-b'")).rows[0];assert.equal(second.status,'cleanup');assert.equal(Number(second.reserved_bytes),bytes.length+thumb.length);assert.equal(second.original_path,uploads.at(-2).name);
+  await assert.rejects(assets.uploads(a,new URLSearchParams()),e=>e.status===403);
+  await admin.query("INSERT INTO aitab_lite.administrators(member_id) VALUES ('asset-a')");
+  assert.equal((await assets.uploads(a,new URLSearchParams())).total,2);
+  await assert.rejects(assets.cleanup(a,journal.id),e=>e.status===409);
+  await admin.query("UPDATE aitab_lite.asset_uploads SET created_at=now()-interval '6 minutes'");
+  assert.deepEqual(await assets.cleanup(a,journal.id),{cleaned:false,unresolved:[journal.original_name,journal.thumb_name]});
+  assert.deepEqual(await assets.cleanup(a,journal.id,true),{cleaned:true,unresolved:[]});
+  assert.equal((await assets.list(a,new URLSearchParams())).usage.bytes,0);
+  const disabled=createAssets({pool});assert.equal((await disabled.list(a,new URLSearchParams())).enabled,false);await assert.rejects(disabled.upload(a,{bytes,name:'x.png',purpose:'icon'}),e=>e.status===503);
+ }finally{await pool.end();await admin.end();}
+});

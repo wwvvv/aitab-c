@@ -1,0 +1,13 @@
+CREATE TABLE personal_versions (owner_id TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE, version INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE personal_guards (valid INTEGER NOT NULL, CONSTRAINT personal_version_conflict CHECK(valid=1));
+CREATE TABLE documents (owner_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE, kind TEXT NOT NULL, revision INTEGER NOT NULL, document TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(owner_id,kind));
+CREATE TABLE notes_state (owner_id TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE, enabled INTEGER NOT NULL DEFAULT 0, cursor INTEGER NOT NULL DEFAULT 1, legacy_snapshot TEXT);
+CREATE TABLE notes_v2 (owner_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE, note_id TEXT NOT NULL, cursor INTEGER NOT NULL, document TEXT NOT NULL, reference_text TEXT NOT NULL, PRIMARY KEY(owner_id,note_id));
+CREATE INDEX notes_v2_cursor ON notes_v2(owner_id,cursor,note_id);
+CREATE TABLE notes_v2_chunks (owner_id TEXT NOT NULL, note_id TEXT NOT NULL, part INTEGER NOT NULL, content TEXT NOT NULL, reference_text TEXT NOT NULL, PRIMARY KEY(owner_id,note_id,part), FOREIGN KEY(owner_id,note_id) REFERENCES notes_v2(owner_id,note_id) ON DELETE CASCADE);
+CREATE TABLE notes_receipts (owner_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE, device_id TEXT NOT NULL, note_id TEXT NOT NULL, client_seq INTEGER NOT NULL, request_hash TEXT NOT NULL, action TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(owner_id,device_id,note_id,client_seq));
+CREATE TABLE notes_receipt_chunks (owner_id TEXT NOT NULL, device_id TEXT NOT NULL, note_id TEXT NOT NULL, client_seq INTEGER NOT NULL, part INTEGER NOT NULL, content TEXT NOT NULL, PRIMARY KEY(owner_id,device_id,note_id,client_seq,part), FOREIGN KEY(owner_id,device_id,note_id,client_seq) REFERENCES notes_receipts(owner_id,device_id,note_id,client_seq) ON DELETE CASCADE);
+CREATE TABLE history_snapshots (owner_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE, id TEXT NOT NULL, ordinal INTEGER NOT NULL, label TEXT NOT NULL, reason TEXT NOT NULL, created_at INTEGER NOT NULL, snapshot TEXT NOT NULL, reference_text TEXT NOT NULL, PRIMARY KEY(owner_id,id));
+CREATE INDEX history_snapshot_order ON history_snapshots(owner_id,ordinal DESC);
+CREATE TABLE history_snapshot_chunks (owner_id TEXT NOT NULL, id TEXT NOT NULL, part INTEGER NOT NULL, content TEXT NOT NULL, reference_text TEXT NOT NULL, PRIMARY KEY(owner_id,id,part), FOREIGN KEY(owner_id,id) REFERENCES history_snapshots(owner_id,id) ON DELETE CASCADE);
+CREATE TABLE history_receipts (owner_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE, request_id TEXT NOT NULL, request_hash TEXT NOT NULL, action TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(owner_id,request_id));

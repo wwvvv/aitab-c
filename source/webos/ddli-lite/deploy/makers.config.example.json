@@ -1,0 +1,5 @@
+{
+  "DDLI_LITE_ORIGIN": "https://REPLACE-preview.example.invalid",
+  "DDLI_API_ORIGIN": "https://tabapi.ddli.cn",
+  "DDLI_SERVICE_KEY": "REPLACE_WITH_SAME_API_SERVICE_KEY_64_LOWERCASE_HEX"
+}

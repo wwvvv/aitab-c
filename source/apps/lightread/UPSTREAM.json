@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/yzfly/LightRead",
+  "ref": "v2.7.1",
+  "commit": "3f47e05806e5266c8cb3dfc7c5d775a41354b69b",
+  "importedFiles": 569,
+  "scope": "Original web UI, browser sources, assets, build scripts and required licenses; no native app build or upstream credentials",
+  "importedAt": "2026-11-06T12:36:24.243Z",
+  "authorPermission": "User states author has approved secondary development; original notices retained"
+}
