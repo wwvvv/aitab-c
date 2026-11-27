@@ -134,51 +134,118 @@ test('actual native polling ends loading on rejected, failed and completed reque
   }
 })
 
-test('2.3.31 native account row renders one current username on repeated renders and account remount', async () => {
+test('2.3.31 adapted account mounts the real profile for two users across repeated renders and logouts', async () => {
   const original=await readFile(originalFile(accountModulePath))
-  const source=adaptItabAccountModule(original).toString()
-  const start=source.indexOf('zl=ve('),end=source.indexOf('Fl={class:',start)
-  assert.ok(start>=0&&end>start)
-  let current=null
-  const bridge=createNativeBridge({client:{
-    login:async username=>(current={userId:'id-'+username,username}),refresh:async()=>current,
+  const adapted=adaptItabAccountModule(original).toString()
+  const moduleUrl=text=>'data:text/javascript;base64,'+Buffer.from(text).toString('base64')
+  const readBrowser=name=>readFile(new URL('../src/browser/'+name,import.meta.url),'utf8')
+  const replaceSpecifier=(source,before,after)=>{const parts=source.split(before);assert.equal(parts.length,2,'shipped specifier moved: '+before);return parts.join(after)}
+  // The adapted account page renders createProfileComponent(...) from the shipped
+  // account-profile module. Load both through data: modules, so the component the
+  // account renders is the real Profile definition rather than a hand-written double.
+  const vueUrl=moduleUrl(`export const y=(tag,props,children)=>({tag,props:props??{},children});`)
+  const userStoreUrl=moduleUrl(`export const u=()=>globalThis.__ddliUser;`)
+  const elementUrl=moduleUrl(`export const L={confirm:(...args)=>globalThis.__ddliConfirm(...args)};export const e='ElButton',a='ElInput',_='ElUpload',n='ElPopover',h='ElDialog',f='ElForm',u='ElFormItem';`)
+  const iconUrl=moduleUrl(`export const I='ElIcon',U='ElAvatar';`)
+  const backupUrl=moduleUrl(`export default 'Backup';`)
+  const tailwindUrl=moduleUrl(`export const c=(kind,name)=>name;`)
+  const historyUrl=moduleUrl(`export async function logoutWithPendingSaves(){await globalThis.__ddliLogout();}`)
+  const snapshotUrl=moduleUrl(await readBrowser('sync-snapshot-change.mjs'))
+  const loginUrl=moduleUrl(replaceSpecifier(await readBrowser('login-selection.mjs'),"'./sync-snapshot-change.mjs'",JSON.stringify(snapshotUrl)))
+  const guardUrl=moduleUrl(replaceSpecifier(await readBrowser('identity-guard.mjs'),"'./login-selection.mjs'",JSON.stringify(loginUrl)))
+  // The profile module binds one guard instance; the bridge must bind that same
+  // instance on login/logout, exactly as the production page does.
+  const guardModule=await import(guardUrl)
+  const profileUrl=moduleUrl(replaceSpecifier(await readBrowser('account-profile.mjs'),"'./identity-guard.mjs'",JSON.stringify(guardUrl)))
+  let accountSource=adapted
+  for(const [specifier,url] of [["'/chunks/vendor-vue-Nq1w0RH7.js'",vueUrl],["'/chunks/stocksCache-Bg9B71aN.js'",userStoreUrl],
+    ["'/chunks/vendor-element-plus-n6HoeMX0.js'",elementUrl],["'./IconUser-MljoVcLR.js'",iconUrl],["'./user-avatar-CbsLe7mM.js'",iconUrl],
+    ["'./IconDots-mNt-V6JF.js'",iconUrl],["'./IconPencil-DFsPvpeh.js'",iconUrl],["'/ddli.cn/account-profile.mjs'",profileUrl],
+    ["'./backup-BCGNMKgB.js'",backupUrl],["'./tailwind--D9w5F5t.js'",tailwindUrl],["'/ddli.cn/history-ui.mjs'",historyUrl]])
+    accountSource=replaceSpecifier(accountSource,specifier,JSON.stringify(url))
+  const {default:account,Profile}=await import(moduleUrl(accountSource+'\nexport {Profile};\n'))
+  assert.equal(Profile.props.identity,String)
+  for(const name of ['load','uploadAvatar','saveNickname','savePassword','deleteAccount'])assert.equal(typeof Profile.methods[name],'function')
+  const nicknames=new Map([['fixture-a','账号甲'],['fixture-b','账号乙']])
+  let current=null,session=null,reloads=0,confirmations=0,profileReads=0
+  const bridge=createNativeBridge({guard:guardModule.identityGuard,client:{
+    login:async username=>(current={userId:'id-'+username,username,nickname:nicknames.get(username)}),refresh:async()=>current,
     logout:async()=>{current=null},
     sync:async()=>syncReadResult({desktop:{schemaVersion:1,baseConfig:{},navConfig:[]},apps:{schemaVersion:1,notes:[],todo:[],todoFolder:[]},notes:[],expected:{desktopRevision:3,appsRevision:2,notesCursor:0,notesEnabled:false},timestamp:1}),
   }})
-  const node=(tag,props,children)=>({tag,props,children})
-  for(const username of ['fixture-a','fixture-b']) {
-    await bridge.request('/user/login',{username,password:'synthetic'})
-    let loaded
-    // Execute the actual pinned component setup/render with minimal Vue primitive doubles.
-    // Remount matches the account page lifecycle after logout/login, not live tab switching.
-    // The injected quota row binds the user store id: k=createBlock, C=unref,
-    // ddliQuota is the module-scope chip component defined just above zl=ve({.
-    const ddliQuota={__name:'ddliQuota'}
-    const ddliTools={__name:'ddliTools'}
-    const unref=value=>value&&typeof value==='object'&&'value' in value?value.value:value
-    const context={ve:value=>value,v:()=>({value:{username:'stale-cache',_id:'fixture-user-'+username}}),x:value=>({value}),
-      Z:()=>{loaded=bridge.request('/user/info');return loaded},u:{},d:{},n:{},w(){},
-      K:node,b:node,z:value=>value,F:value=>value==null?'':String(value),
-      k:(tag,props,children)=>node(tag,props,children??[]),C:unref,ddliQuota,ddliTools,
-      il:{class:'userinfo'},ml:{class:'row'},vl:{class:'username'},xl:{class:'row'}}
-    vm.runInNewContext('globalThis.component='+source.slice(start+3,end).replace(/,$/,'')+';',context)
-    const render=context.component.setup({})
-    await loaded
-    for(let count=0;count<3;count++) {
-      const tree=render({},[])
-      const rows=tree.children.filter(row=>row.children[0]===' 用户名： ')
-      assert.equal(rows.length,1)
-      assert.equal(rows[0].children[1].tag,'p')
-      assert.equal(rows[0].children[1].children,username)
-      const quota=tree.children.find(row=>row.tag===ddliQuota)
-      assert.equal(quota?.props.identity,'fixture-user-'+username)
-      const tools=tree.children.find(row=>row.tag===ddliTools)
-      assert.equal(tools?.props.identity,'fixture-user-'+username)
-      assert.ok(!JSON.stringify(tree).includes('stale-cache'))
-      if(username==='fixture-b')assert.ok(!JSON.stringify(tree).includes('fixture-a'))
+  const saved={fetch:globalThis.fetch,location:globalThis.location,user:globalThis.__ddliUser,confirm:globalThis.__ddliConfirm,logout:globalThis.__ddliLogout}
+  try{
+    globalThis.fetch=async(path,options)=>{
+      assert.equal(path,'/dtab/auth/session');assert.equal(options.redirect,'error');profileReads++
+      return session?Response.json({code:200,data:{authenticated:true,user:session,csrfToken:'csrf-fixture'}})
+        :Response.json({code:200,data:{authenticated:false}},{status:401})
     }
-    await bridge.logout()
-    await assert.rejects(bridge.request('/user/info'),error=>error.status===401)
+    globalThis.location={reload(){reloads++}}
+    globalThis.__ddliConfirm=async()=>{confirmations++}
+    globalThis.__ddliLogout=async()=>{await bridge.logout();session=null}
+    const mountAccount=user=>{
+      globalThis.__ddliUser=user
+      const instance=Object.assign({},account.setup(),account.data())
+      for(const [name,method] of Object.entries(account.methods))instance[name]=method.bind(instance)
+      return instance
+    }
+    const mountProfile=identity=>{
+      const profile={...Profile.data(),identity,$refs:{},$emit(){}}
+      for(const [name,method] of Object.entries(Profile.methods))profile[name]=method.bind(profile)
+      return profile
+    }
+    const mount=async identity=>{const profile=mountProfile(identity);Profile.mounted.call(profile);await new Promise(resolve=>setImmediate(resolve));return profile}
+    const profileRows=tree=>tree.children[0].children.filter(child=>child?.props?.class==='ddli-profile-row')
+    const nicknameRow=tree=>profileRows(tree).find(row=>row.children[0].children==='昵称：')
+    const logoutButton=tree=>tree.children.find(child=>child?.props?.class==='setting-panel ddli-account-logout').children[0]
+    const previous=[]
+    for(const {username,nickname} of [{username:'fixture-a',nickname:'账号甲'},{username:'fixture-b',nickname:'账号乙'}]){
+      await bridge.request('/user/login',{username,password:'synthetic'})
+      const user=(await bridge.request('/user/info')).data
+      assert.equal(user._id,'id-'+username);assert.equal(user.username,username);assert.equal(user.nickname,nickname)
+      session={userId:user._id,username,nickname}
+      const instance=mountAccount(user),profile=await mount(user._id)
+      assert.equal(profile.error,'');assert.equal(profile.user.userId,user._id);assert.equal(profile.user.nickname,nickname)
+      let accountTree,profileTree
+      for(let count=0;count<3;count++){
+        const next=account.render.call(instance)
+        const nodes=next.children.filter(child=>child?.tag===Profile)
+        assert.equal(nodes.length,1)
+        assert.equal(nodes[0].props.identity,user._id);assert.equal(nodes[0].props.key,user._id)
+        assert.equal(next.children.find(child=>child?.tag==='Backup').props.embedded,true)
+        assert.equal(logoutButton(next).children(),'退出登录')
+        const rendered=Profile.render.call(profile)
+        assert.equal(nicknameRow(rendered).children[0].children,'昵称：')
+        assert.equal(nicknameRow(rendered).children[1].children,nickname)
+        assert.ok(!profileRows(rendered).some(row=>row.children[1]?.children===username),'有昵称时不另显用户名')
+        for(const stale of previous)assert.ok(!JSON.stringify(rendered).includes(stale.nickname))
+        if(accountTree)assert.equal(JSON.stringify(next),JSON.stringify(accountTree))
+        if(profileTree)assert.equal(JSON.stringify(rendered),JSON.stringify(profileTree))
+        accountTree=next;profileTree=rendered
+      }
+      for(const stale of previous){
+        assert.ok(!JSON.stringify(accountTree).includes(stale.identity))
+        assert.ok(!JSON.stringify(profileTree).includes(stale.nickname))
+      }
+      const before=reloads,confirmed=confirmations
+      await instance.logout()
+      assert.equal(instance.error,'');assert.equal(confirmations,confirmed+1);assert.equal(reloads,before+1)
+      await assert.rejects(bridge.request('/user/info'),error=>error.status===401)
+      assert.equal(account.render.call(mountAccount(null)),null)
+      const after=await mount(user._id)
+      assert.equal(after.user,null);assert.equal(after.error,'登录状态已变化，请刷新页面')
+      previous.push({identity:user._id,username,nickname})
+    }
+    // Without a nickname the same shipped row falls back to the session username.
+    // A page reload rebuilds the guard, so bind the session it will verify.
+    guardModule.identityGuard.bind({userId:'id-fixture-a'})
+    session={userId:'id-fixture-a',username:'fixture-a'}
+    const fallback=await mount('id-fixture-a')
+    assert.equal(fallback.error,'');assert.equal(nicknameRow(Profile.render.call(fallback)).children[1].children,'fixture-a')
+    assert.equal(profileReads,5)
+    assert.deepEqual(await readFile(originalFile(accountModulePath)),original)
+  }finally{
+    for(const [key,value] of [['fetch',saved.fetch],['location',saved.location],['__ddliUser',saved.user],['__ddliConfirm',saved.confirm],['__ddliLogout',saved.logout]])
+      if(value===undefined)delete globalThis[key];else globalThis[key]=value
   }
-  assert.deepEqual(await readFile(originalFile(accountModulePath)),original)
 })
