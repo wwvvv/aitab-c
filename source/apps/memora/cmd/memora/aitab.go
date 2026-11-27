@@ -220,7 +220,6 @@ func (s *aiTabServer) tenant(id string) (*App, error) {
 	// This row is local to the tenant database and never authenticates a request.
 	if _, err = db.Exec(`INSERT INTO users(id,name,email,created_at,is_admin) VALUES(1,'aitab-owner','owner@aitab.invalid',unixepoch(),1) ON CONFLICT(id) DO NOTHING`); err != nil { return fail(err) }
 	if err = app.normalizeFirstLaunch(); err != nil { return fail(err) }
-	if _, err = app.publicSettingsSnapshot(context.Background()); err != nil { return fail(err) }
 	app.storage = &aiTabStorage{server:s, owner:id}
 	app.startWorkers()
 	s.apps[id] = app

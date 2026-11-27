@@ -635,9 +635,9 @@ func (a *App) ogCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "image/jpeg")
-	// A card is a picture of the site as it is now: worth keeping for a while,
-	// and worth asking about after that.
-	w.Header().Set("Cache-Control", "public, max-age=600")
+	// A card is drawn from user photos and settings as they are at this moment,
+	// so it is not kept by a browser or a shared cache.
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(picture)))
 	if r.Method == http.MethodHead {
 		return

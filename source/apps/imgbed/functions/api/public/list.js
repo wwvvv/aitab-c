@@ -1,6 +1,6 @@
 /**
  * 公开文件列表 API
- * 负责按公开浏览配置返回可访问文件和目录列表，并维护列表缓存
+ * 负责按公开浏览配置返回可访问文件和目录列表
  */
 import { fetchOthersConfig } from "../../utils/sysConfig";
 import { readIndex } from '../../utils/indexManager.js';
@@ -52,27 +52,13 @@ function isAllowedDirectory(dir, allowedDirs) {
 }
 
 /**
- * 获取公开浏览文件列表（带缓存）
+ * 获取公开浏览文件列表
  * @param {Object} context - 上下文对象
- * @param {URL} url - 请求URL
  * @param {string} dir - 目录
  * @param {boolean} recursive - 是否递归
- * @returns {Promise<Object>} 文件列表和目录列表，包含 fromCache 字段
+ * @returns {Promise<Object>} 文件列表和目录列表
  */
-async function getPublicFileList(context, url, dir, recursive) {
-    // 构建缓存键（目录格式去掉末尾的/，与清除缓存时的格式一致）
-    const cacheDir = dir.replace(/\/$/, '');
-    const cacheKey = `${url.origin}/api/publicFileList?dir=${cacheDir}&recursive=${recursive}`;
-
-    // 检查缓存中是否有记录
-    const cache = caches.default;
-    const cacheRes = await cache.match(cacheKey);
-    if (cacheRes) {
-        const data = JSON.parse(await cacheRes.text());
-        data.fromCache = true;
-        return data;
-    }
-
+async function getPublicFileList(context, dir, recursive) {
     // 读取文件列表
     const result = await readIndex(context, {
         directory: dir,
@@ -83,7 +69,7 @@ async function getPublicFileList(context, url, dir, recursive) {
     });
 
     if (!result.success) {
-        return { files: [], directories: [], totalCount: 0, fromCache: false };
+        return { files: [], directories: [], totalCount: 0 };
     }
 
     // 转换文件格式（只保留必要信息）
@@ -96,22 +82,11 @@ async function getPublicFileList(context, url, dir, recursive) {
         }
     }));
 
-    const cacheData = {
+    return {
         files,
         directories: result.directories,
         totalCount: result.totalCount,
     };
-
-    // 缓存结果，缓存时间为24小时
-    await cache.put(cacheKey, new Response(JSON.stringify(cacheData), {
-        headers: {
-            "Content-Type": "application/json",
-            "Cache-Control": "public, max-age=86400",
-        }
-    }));
-
-    cacheData.fromCache = false;
-    return cacheData;
 }
 
 export async function onRequest(context) {
@@ -186,11 +161,11 @@ export async function onRequest(context) {
         const start = parseInt(url.searchParams.get('start'), 10) || 0;
         const count = parseInt(url.searchParams.get('count'), 10) || 50;
 
-        // 获取文件列表（带缓存）
-        const cachedData = await getPublicFileList(context, url, dir, recursive);
+        // 获取文件列表
+        const listData = await getPublicFileList(context, dir, recursive);
 
         // 过滤子目录，只返回允许的目录
-        const filteredDirectories = cachedData.directories.filter(subDir => {
+        const filteredDirectories = listData.directories.filter(subDir => {
             return isAllowedDirectory(subDir, allowedDirs);
         });
 
@@ -204,7 +179,7 @@ export async function onRequest(context) {
         const isVideoFile = (name) => videoExts.includes(getFileExt(name));
         const isAudioFile = (name) => audioExts.includes(getFileExt(name));
 
-        let filteredFiles = cachedData.files;
+        let filteredFiles = listData.files;
 
         // 搜索过滤
         if (search) {
@@ -241,12 +216,12 @@ export async function onRequest(context) {
         return new Response(JSON.stringify({
             files: safeFiles,
             directories: filteredDirectories,
-            totalCount: (search || fileType) ? filteredTotalCount : cachedData.totalCount,
+            totalCount: (search || fileType) ? filteredTotalCount : listData.totalCount,
             returnedCount: safeFiles.length,
             allowedDirs: allowedDirs, // 返回允许的目录列表供前端使用
-            fromCache: cachedData.fromCache,
+            fromCache: false,
         }), {
-            headers: { 'Content-Type': 'application/json', ...corsHeaders }
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...corsHeaders }
         });
 
     } catch (error) {

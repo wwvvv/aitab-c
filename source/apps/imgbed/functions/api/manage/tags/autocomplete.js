@@ -86,7 +86,7 @@ export async function onRequest(context) {
             status: 200,
             headers: {
                 'Content-Type': 'application/json',
-                'Cache-Control': 'private, max-age=60'
+                'Cache-Control': 'private, no-store'
             }
         });
 

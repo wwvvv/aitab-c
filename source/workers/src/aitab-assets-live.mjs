@@ -39,13 +39,15 @@ export function createLiveAssets({fetchImpl = fetch} = {}) {
     if (!['GET', 'HEAD'].includes(request.method)) {
       return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD' } })
     }
-    const brand = brandPaths.get(new URL(request.url).pathname.slice(prefix.length))
+    const relative = new URL(request.url).pathname.slice(prefix.length)
+    const brand = brandPaths.get(relative)
     if (brand) return new Response(null, { status: 302, headers: { ...headers, Location: brand, 'Cache-Control': 'public, max-age=604800' } })
     const target = liveAssetTarget(request.url)
     if (!target) return new Response(null, { status: 404, headers })
+    const uploaded = relative.startsWith('icons-submit/') || relative.startsWith('user-website-icon-v2/')
     let upstream
     try {
-      upstream = await fetchImpl(target, { redirect: 'follow', signal: AbortSignal.timeout(15_000) })
+      upstream = await fetchImpl(target, { redirect: 'follow', signal: AbortSignal.timeout(15_000), ...(uploaded && {cache: 'no-store'}) })
     } catch {
       return new Response(null, { status: 502, headers: { ...headers, 'Cache-Control': 'no-store' } })
     }
@@ -60,7 +62,7 @@ export function createLiveAssets({fetchImpl = fetch} = {}) {
     }
     // A missing upstream type would be sniffed, so fall back to a neutral one.
     if (!out.has('content-type')) out.set('content-type', 'application/octet-stream')
-    out.set('Cache-Control', 'public, max-age=604800')
+    out.set('Cache-Control', uploaded ? 'no-store' : 'public, max-age=604800')
     return new Response(request.method === 'HEAD' ? null : upstream.body, { status: 200, headers: out })
   }
 }

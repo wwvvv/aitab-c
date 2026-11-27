@@ -36,9 +36,6 @@ type App struct {
 	workersStarted bool
 	workerRetire   []chan struct{}
 	workerSeq      int
-	settingsMu     sync.RWMutex
-	settingsLoadMu sync.Mutex
-	publicSettings map[string]map[string]any
 	mediaSlots     chan struct{}
 	// uploadsMu guards the uploads in progress: the files that arrive in parts,
 	// and the multipart uploads an object store is holding for them.
@@ -93,11 +90,6 @@ func main() {
 		log.Fatal(err)
 	}
 	app.migrateEnvironmentSettings()
-	// Warm the small public snapshot before workers begin media/database work.
-	// This keeps the first browser request independent from queue write locks.
-	if _, err := app.publicSettingsSnapshot(context.Background()); err != nil {
-		log.Fatal(err)
-	}
 	app.storage = app.loadStorage()
 	app.startWorkers()
 	defer app.stopWorkers()

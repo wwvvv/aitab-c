@@ -3,19 +3,10 @@ import {boundedPublicText} from './public-native/public-only-policy.mjs'
 
 const categories=new Set(['bd','fj','lai','miku','mikump','moe','moemp','mp','pc','tx','xhl','ys','ysmp'])
 const origin='https://t.alcy.cc'
-const maxBytes=2_000_000, ttl=10*60_000
-// A Workers request creates a new public handler; share completed category lists
-// between handlers using the same transport, never request-bound I/O.
-const transports=new WeakMap()
-
-function cacheFor(fetchImpl){
-  let cache=transports.get(fetchImpl)
-  if(!cache){cache=new Map();transports.set(fetchImpl,cache)}
-  return cache
-}
+const maxBytes=2_000_000
 
 async function readList(fetchImpl,category){
-  const response=await fetchImpl(`${origin}/img?category=${category}`,{redirect:'manual',signal:AbortSignal.timeout(15000)})
+  const response=await fetchImpl(`${origin}/img?category=${category}`,{cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(15000)})
   if(!response.ok||response.redirected||!response.body){await response.body?.cancel();throw Error('ALCY_UPSTREAM')}
   const html=await boundedPublicText(response,maxBytes), paths=new Set()
   for(const match of html.matchAll(/\bdata-url\s*=\s*["']([^"']+)["']/gi)){
@@ -43,17 +34,10 @@ function parseQuery(params){
   return {category,page,size}
 }
 
-export function createAlcyWallpapers({fetchImpl=globalThis.fetch,clock=Date.now}={}){
-  const cache=cacheFor(fetchImpl)
+export function createAlcyWallpapers({fetchImpl=globalThis.fetch}={}){
   return {validate:parseQuery,async get(params){
       const {category,page,size}=parseQuery(params)
-      let entry=cache.get(category)
-      if(!entry||entry.expires<=clock()){
-        const items=await readList(fetchImpl,category)
-        entry={items,expires:clock()+ttl}
-        cache.set(category,entry)
-      }
-      const items=entry.items
+      const items=await readList(fetchImpl,category)
       return {code:200,data:items.slice((page-1)*size,page*size),page,size,count:items.length,pages:Math.ceil(items.length/size)}
   }}
 }

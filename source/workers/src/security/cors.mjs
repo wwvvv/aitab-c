@@ -52,7 +52,7 @@ const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export function corsHeaders(env, request, scope = 'user') {
   const origin = request.headers.get('Origin');
-  const headers = new Headers({Vary: 'Origin'});
+  const headers = new Headers({Vary: 'Origin', 'Cache-Control': 'no-store'});
   if (!isAllowedOrigin(env, origin, scope)) return headers;
   const normalised = new URL(origin).origin;
   headers.set('Access-Control-Allow-Origin', normalised);

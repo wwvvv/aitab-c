@@ -23,8 +23,7 @@ func (a *App) serveStorage(w http.ResponseWriter, r *http.Request) {
 	}
 	s := a.storage.(*LocalStorage)
 	key := strings.TrimPrefix(r.URL.Path, "/storage/")
-	allowed, restricted := a.mediaAccess(r, key)
-	if !allowed {
+	if !a.mediaAccess(r, key) {
 		errorJSON(w, 404, "Photo not found")
 		return
 	}
@@ -44,16 +43,12 @@ func (a *App) serveStorage(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 404, "Not Found")
 		return
 	}
-	etag := fmt.Sprintf(`W/"%d-%d"`, st.Size(), st.ModTime().UnixNano())
-	w.Header().Set("ETag", etag)
-	w.Header().Set("Last-Modified", st.ModTime().UTC().Format(http.TimeFormat))
-	w.Header().Set("Cache-Control", mediaCacheControl(restricted))
+	w.Header().Set("Cache-Control", mediaCacheControl)
 	w.Header().Set("Accept-Ranges", "bytes")
-	if r.Header.Get("If-None-Match") == etag {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-	http.ServeContent(w, r, st.Name(), st.ModTime(), f)
+	// The stored object is user content. ServeContent is given no modification
+	// time, so it cannot answer a conditional request out of a browser or
+	// shared cache: every request reads the object and sends it again.
+	http.ServeContent(w, r, st.Name(), time.Time{}, f)
 }
 func safePath(base, p string) bool {
 	base, _ = filepath.Abs(base)
@@ -62,12 +57,10 @@ func safePath(base, p string) bool {
 }
 func (a *App) serveImage(w http.ResponseWriter, r *http.Request) {
 	key := strings.TrimPrefix(r.URL.Path, "/image/")
-	allowed, restricted := a.mediaAccess(r, key)
-	if !allowed {
+	if !a.mediaAccess(r, key) {
 		errorJSON(w, http.StatusNotFound, "Photo not found")
 		return
 	}
-	cacheControl := mediaCacheControl(restricted)
 	mediaCtx, cancel := a.mediaContext(r.Context())
 	defer cancel()
 	if streamStorage, ok := a.storage.(ReaderStorage); ok {
@@ -84,12 +77,14 @@ func (a *App) serveImage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer reader.Close()
-		w.Header().Set("Cache-Control", cacheControl)
+		w.Header().Set("Cache-Control", mediaCacheControl)
 		if contentType := mime.TypeByExtension(strings.ToLower(filepath.Ext(resolvedKey))); contentType != "" {
 			w.Header().Set("Content-Type", contentType)
 		}
 		if seeker, ok := reader.(io.ReadSeeker); ok {
-			http.ServeContent(w, r, filepath.Base(resolvedKey), object.ModTime, seeker)
+			// No modification time: a conditional request must not be answered
+			// with a 304 out of a cache.
+			http.ServeContent(w, r, filepath.Base(resolvedKey), time.Time{}, seeker)
 			return
 		}
 		if r.Header.Get("Range") != "" {
@@ -115,7 +110,7 @@ func (a *App) serveImage(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 404, "Photo not found")
 		return
 	}
-	w.Header().Set("Cache-Control", cacheControl)
+	w.Header().Set("Cache-Control", mediaCacheControl)
 	http.ServeContent(w, r, filepath.Base(key), time.Time{}, bytes.NewReader(data))
 }
 
@@ -139,8 +134,7 @@ func (a *App) serveThumb(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(target, "/storage/") || strings.HasPrefix(target, "/image/") {
 		accessKey = strings.TrimPrefix(strings.TrimPrefix(target, "/storage/"), "/image/")
 	}
-	allowed, restricted := a.mediaAccess(r, accessKey)
-	if !allowed {
+	if !a.mediaAccess(r, accessKey) {
 		errorJSON(w, http.StatusNotFound, "Photo not found")
 		return
 	}
@@ -154,7 +148,7 @@ func (a *App) serveThumb(w http.ResponseWriter, r *http.Request) {
 			errorJSON(w, 404, "Photo not found")
 			return
 		}
-		a.writeThumbnail(w, r, data, mime.TypeByExtension(strings.ToLower(filepath.Ext(key))), restricted)
+		a.writeThumbnail(w, r, data, mime.TypeByExtension(strings.ToLower(filepath.Ext(key))))
 		return
 	}
 	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
@@ -185,7 +179,7 @@ func (a *App) serveThumb(w http.ResponseWriter, r *http.Request) {
 			errorJSON(w, http.StatusBadGateway, "Unable to read photo")
 			return
 		}
-		a.writeThumbnail(w, r, data, resp.Header.Get("Content-Type"), restricted)
+		a.writeThumbnail(w, r, data, resp.Header.Get("Content-Type"))
 		return
 	}
 	data, err := a.readStorageBytes(r.Context(), target)
@@ -196,13 +190,13 @@ func (a *App) serveThumb(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 404, "Photo not found")
 		return
 	}
-	a.writeThumbnail(w, r, data, mime.TypeByExtension(strings.ToLower(filepath.Ext(target))), restricted)
+	a.writeThumbnail(w, r, data, mime.TypeByExtension(strings.ToLower(filepath.Ext(target))))
 }
 
 // writeThumbnail mirrors the Nuxt Sharp route: every source is normalized to
 // an auto-oriented JPEG, while retaining a readable source as a fallback when
 // FFmpeg cannot decode a legacy format.
-func (a *App) writeThumbnail(w http.ResponseWriter, r *http.Request, data []byte, sourceType string, restricted bool) {
+func (a *App) writeThumbnail(w http.ResponseWriter, r *http.Request, data []byte, sourceType string) {
 	mediaCtx, cancel := a.mediaContext(r.Context())
 	defer cancel()
 	thumbnail, err := ffmpegJPEGContext(mediaCtx, a.cfg.FFmpeg, data)
@@ -214,7 +208,7 @@ func (a *App) writeThumbnail(w http.ResponseWriter, r *http.Request, data []byte
 		sourceType = http.DetectContentType(data)
 	}
 	w.Header().Set("Content-Type", sourceType)
-	w.Header().Set("Cache-Control", mediaCacheControl(restricted))
+	w.Header().Set("Cache-Control", mediaCacheControl)
 	_, _ = w.Write(data)
 }
 func urlPathUnescape(v string) (string, error) { return url.PathUnescape(v) }
@@ -293,9 +287,6 @@ func (a *App) serveWeb(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if info, err := os.Stat(file); err == nil && !info.IsDir() {
-		if strings.HasPrefix(path, "/_nuxt/") {
-			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		}
 		if path == "/index.html" {
 			a.serveIndex(w, r, file)
 			return

@@ -63,18 +63,6 @@ function json(status, body, extra = {}) {
   });
 }
 
-// Public reads may be cached at the edge for a short window; a private answer
-// never carries that header.
-function jsonPublic(body) {
-  return Response.json(body, {
-    status: 200,
-    headers: {
-      'Cache-Control': 'public, max-age=30, s-maxage=30',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
-}
-
 const ROUTES = [
   ['POST', '/api/v1/auth/register', (ctx) => ctx.identity.register(ctx.request, ctx.requestId)],
   ['POST', '/api/v1/auth/login', (ctx) => ctx.identity.login(ctx.request, ctx.requestId)],
@@ -91,18 +79,18 @@ const ROUTES = [
       page: q.get('page') || 1,
       pageSize: q.get('pageSize') || 24,
     });
-    return jsonPublic({data: result});
+    return json(200, {data: result});
   }],
 
   ['GET', '/api/v1/catalog/apps/:appId', async (ctx) => {
     const app = await getApp(ctx.env, ctx.params.appId, ctx.actorId);
-    return ctx.actorId ? json(200, {data: app}) : jsonPublic({data: app});
+    return json(200, {data: app});
   }],
 
   // Share metadata is public-only by construction: it never receives a viewer id.
   ['GET', '/api/v1/share/:appId', async (ctx) => {
     const meta = await shareMetadata(ctx.env, ctx.params.appId);
-    return jsonPublic({data: meta});
+    return json(200, {data: meta});
   }],
 
   ['GET', '/api/v1/me/apps', async (ctx) => {

@@ -381,49 +381,37 @@ func (a *App) restrictedPhotoIDs(ctx context.Context) (map[string]bool, error) {
 	return ids, rows.Err()
 }
 
-// mediaAccess answers whether a media request may be served, and whether the
-// answer depended on who is asking.
+// mediaAccess answers whether a media request may be served at all.
 //
-// The second value is what decides the cache headers. A photo that anybody may
-// see is immutable and safe for a shared cache to keep; a photo that is held
-// back for a password must not be, because the next visitor behind the same
-// cache would otherwise be handed it without ever proving anything.
-func (a *App) mediaAccess(r *http.Request, key string) (allowed, restricted bool) {
+// Media is user content, so the answer does not change what a cache may keep:
+// every response is no-store either way (see mediaCacheControl). This only
+// decides whether the bytes are sent.
+func (a *App) mediaAccess(r *http.Request, key string) bool {
 	access := a.albumAccessFor(r)
 	if access.admin {
-		return true, false
+		return true
 	}
 	ids, err := a.photoIDsForAccessKey(r.Context(), normalizeAccessKey(key))
 	if err != nil || len(ids) == 0 {
 		// No indexed photo answers to this key, so no album rule applies to it.
-		return true, false
+		return true
 	}
 	memberships, err := a.albumMembershipsForPhotos(r.Context(), ids)
 	if err != nil {
-		return false, false
+		return false
 	}
 	for _, id := range ids {
-		albums := memberships[id]
-		for _, album := range albums {
-			if album.hidden || album.locked() {
-				restricted = true
-			}
-		}
-		if a.photoAccessDenied(access, albums) {
-			return false, restricted
+		if a.photoAccessDenied(access, memberships[id]) {
+			return false
 		}
 	}
-	return true, restricted
+	return true
 }
 
-// mediaCacheControl is applied to every media response. See mediaAccess for why
-// a restricted answer is not cacheable.
-func mediaCacheControl(restricted bool) string {
-	if restricted {
-		return "private, no-store"
-	}
-	return "public, max-age=31536000, immutable"
-}
+// mediaCacheControl is applied to every media response. A photo is user
+// content: it is not kept by a browser or a shared cache, and every request is
+// read from storage and served again.
+const mediaCacheControl = "no-store"
 
 // unlockAlbum is the only way a visitor without an account can gain access to a
 // protected album. Everything that would say whether an album exists happens

@@ -69,6 +69,31 @@ async function signUp(tag) {
   return {username, password, cookie, csrf, id};
 }
 
+async function checkFreshDetail() {
+  // Read the same public detail across two committed revisions in the test DB.
+  const probe = `fixture.s2.${randomBytes(8).toString('hex')}`;
+  const detailPath = `/api/v1/catalog/apps/${probe}`;
+  psql(`INSERT INTO aitab_lite.catalog_apps (app_id, kind, name, visibility, developer_id, status)
+        SELECT ${q(probe)}, 'app', 'first', 'public', developer_id, 'published'
+        FROM aitab_lite.catalog_apps WHERE app_id = 'fixture.reader'`);
+  try {
+    const first = await api(detailPath);
+    psql(`UPDATE aitab_lite.catalog_apps SET name = 'second' WHERE app_id = ${q(probe)}`);
+    const second = await api(detailPath);
+    record('S2-02', '同一匿名详情逐次读取数据库',
+      [first, second].every(r => r.status === 200 && r.headers.get('cache-control') === 'no-store')
+        && first.json?.data?.name === 'first' && second.json?.data?.name === 'second',
+      `HTTP ${first.status}/${second.status}`);
+  } finally {
+    psql(`DELETE FROM aitab_lite.catalog_apps WHERE app_id = ${q(probe)}`);
+  }
+}
+
+if (argv.includes('--cache-only')) {
+  await checkFreshDetail();
+  process.exit(results.every(r => r.ok) ? 0 : 1);
+}
+
 const cleanupIds = [];
 
 try {
@@ -91,6 +116,8 @@ try {
   record('P3-01', '应用与游戏共用同一目录模型',
     kinds.has('app') && kinds.has('game') && uniform,
     `kind 集合={${[...kinds].join(',')}}，${items.length} 条共用 ${sharedKeys.length} 个字段`);
+
+  await checkFreshDetail();
 
   // --------------------------------------------------------- P3-02 visibility
   const visibleIds = new Set(items.map((a) => a.appId));

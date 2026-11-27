@@ -28,9 +28,8 @@ func TestTheSiteCardIsDrawnAtTheShareSize(t *testing.T) {
 	if bounds := picture.Bounds(); bounds.Dx() != ogCardWidth || bounds.Dy() != ogCardHeight {
 		t.Fatalf("the card is %v, want %dx%d", bounds, ogCardWidth, ogCardHeight)
 	}
-	// A card is a picture of the site as it is now, so it is worth keeping and
-	// worth asking about again later.
-	if cache := response.Header().Get("Cache-Control"); !strings.Contains(cache, "max-age=") {
+	// A card is drawn from user content, so it is not kept by a cache.
+	if cache := response.Header().Get("Cache-Control"); cache != "no-store" {
 		t.Fatalf("the card is served with Cache-Control %q", cache)
 	}
 	// HEAD asks the same question as GET without the picture, so a crawler that

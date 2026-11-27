@@ -55,6 +55,18 @@ test('same-origin media gateways are not embeddable application documents',async
   }
 });
 
+test('legacy uploaded icons bypass both proxy and browser caches', async () => {
+  const gateway = createLiveAssets({fetchImpl: async (_url, options) => {
+    assert.equal(options.cache, 'no-store');
+    return new Response('icon');
+  }});
+  for (const directory of ['icons-submit', 'user-website-icon-v2']) {
+    const response = await gateway(new Request(`https://example.test/aitab-assets/live/${directory}/item.png`));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  }
+});
+
 test('legacy brand URLs with resize queries use local AiTab images', async () => {
   const gateway=createLiveAssets({fetchImpl:()=>{throw Error('unexpected upstream request')}});
   for(const [path,target] of [

@@ -120,8 +120,8 @@ func (a *App) socialPreviewFor(ctx context.Context, r *http.Request) socialPrevi
 }
 
 // siteIdentity reads what the site calls itself, what it says about itself, the
-// picture it goes by and who it belongs to. It comes from the public snapshot
-// the client is served, which is warmed once and kept current.
+// picture it goes by and who it belongs to. It reads the same settings the
+// client is served, so a change shows up on the next card.
 func (a *App) siteIdentity(ctx context.Context) (site, slogan, avatar, author string) {
 	site = defaultSiteTitle
 	snapshot, err := a.publicSettingsSnapshot(ctx)

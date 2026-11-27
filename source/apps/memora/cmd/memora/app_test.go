@@ -651,7 +651,7 @@ func TestPublicSettingsExcludeSecrets(t *testing.T) {
 	}
 }
 
-func TestPublicSettingsCacheInvalidatesAfterUpdate(t *testing.T) {
+func TestPublicSettingsFollowUpdates(t *testing.T) {
 	app := newTestApp(t)
 	first := httptest.NewRecorder()
 	app.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/api/system/settings/all", nil))
@@ -662,7 +662,7 @@ func TestPublicSettingsCacheInvalidatesAfterUpdate(t *testing.T) {
 	second := httptest.NewRecorder()
 	app.ServeHTTP(second, httptest.NewRequest(http.MethodGet, "/api/system/settings/all", nil))
 	if second.Code != http.StatusOK || !strings.Contains(second.Body.String(), "Updated title") {
-		t.Fatalf("settings cache was not invalidated: %d %s", second.Code, second.Body.String())
+		t.Fatalf("settings response did not follow the update: %d %s", second.Code, second.Body.String())
 	}
 }
 

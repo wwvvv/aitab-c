@@ -90,31 +90,21 @@ function validateForecast(value) {
   return value
 }
 
-export function createWeather({fetchImpl = globalThis.fetch, now = Date.now, ttl = {forecast: 120_000, air: 600_000, city: 300_000}} = {}) {
-  const cache = new Map()
-  // Same place and window share one upstream call; the cache is bounded.
-  function cached(key, lifetime, load) {
-    const hit = cache.get(key), time = now()
-    if (hit && hit.expires > time) return hit.value
-    const value = load().catch(error => { cache.delete(key); throw error })
-    cache.set(key, {expires: time + lifetime, value})
-    if (cache.size > 500) cache.delete(cache.keys().next().value)
-    return value
-  }
+export function createWeather({fetchImpl = globalThis.fetch} = {}) {
   async function json(url, timeout = 8000) {
-    const response = await fetchImpl(url, {redirect: 'error', headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(timeout)})
+    const response = await fetchImpl(url, {cache: 'no-store', redirect: 'error', headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(timeout)})
     if (!response.ok) throw fail(502)
     const text = await response.text()
     if (text.length > 2_000_000) throw fail(502)
     return JSON.parse(text)
   }
   const query = values => new URLSearchParams(values).toString()
-  const forecast = ({lat, lon}) => cached(`f:${lat},${lon}`, ttl.forecast, async () => validateForecast(await json(`${FORECAST}?${query({latitude: lat, longitude: lon, timezone: 'auto', forecast_days: 7,
+  const forecast = async ({lat, lon}) => validateForecast(await json(`${FORECAST}?${query({latitude: lat, longitude: lon, timezone: 'auto', forecast_days: 7,
     current: 'temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure',
     hourly: 'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m',
-    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset'})}`)))
-  const air = ({lat, lon}) => cached(`a:${lat},${lon}`, ttl.air, () => json(`${AIR}?${query({latitude: lat, longitude: lon, timezone: 'auto',
-    current: 'pm2_5,pm10,nitrogen_dioxide,sulphur_dioxide,ozone,carbon_monoxide'})}`))
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset'})}`))
+  const air = ({lat, lon}) => json(`${AIR}?${query({latitude: lat, longitude: lon, timezone: 'auto',
+    current: 'pm2_5,pm10,nitrogen_dioxide,sulphur_dioxide,ozone,carbon_monoxide'})}`)
 
   const reply = (data, msg = '请求成功') => ({code: 200, data, msg})
   const icon = code => ({iconSrc: iconUrl(code)})
@@ -162,7 +152,7 @@ export function createWeather({fetchImpl = globalThis.fetch, now = Date.now, ttl
     if (!name || name.length > 60 || /[\x00-\x1f\x7f]/.test(name)) return reply([])
     const language = /^en/i.test(params.get('lang') || '') ? 'en' : 'zh'
     // Many villages share a city's name; look at more matches and show the larger places first.
-    const found = await cached(`c:${language}:${name.toLowerCase()}`, ttl.city, () => json(`${GEOCODING}?${query({name, count: 20, language, format: 'json'})}`))
+    const found = await json(`${GEOCODING}?${query({name, count: 20, language, format: 'json'})}`)
     const matches = (found.results || []).filter(r => Number.isFinite(r.latitude) && Number.isFinite(r.longitude))
       .sort((a, b) => (b.population || 0) - (a.population || 0)).slice(0, 10)
     return reply(matches.map(r => ({

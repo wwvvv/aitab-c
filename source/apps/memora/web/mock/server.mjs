@@ -621,6 +621,9 @@ function send(res, status, body, headers = {}) {
   res.writeHead(status, {
     'Content-Type': Buffer.isBuffer(body) ? 'image/png' : 'application/json',
     'Content-Length': payload.length,
+    // The real backend answers API and media requests from the database or
+    // storage every time; the stand-in should not teach a browser otherwise.
+    'Cache-Control': 'no-store',
     ...headers,
   })
   res.end(payload)
@@ -705,7 +708,7 @@ function route(req, res, url) {
     const width = size
     const height = Math.round(size * ((ratio.height || 4000) / (ratio.width || 6000)))
     const bytes = image(seed, width, Math.max(1, height))
-    return send(res, 200, bytes, { 'Cache-Control': 'public, max-age=3600' })
+    return send(res, 200, bytes)
   }
 
   if (path === '/api/health') return send(res, 200, { status: 'ok' })
@@ -899,7 +902,7 @@ function route(req, res, url) {
   if (path === '/api/system/logs' && method === 'GET') {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
+      'Cache-Control': 'no-store',
       Connection: 'keep-alive',
     })
     // The stream carries the line itself, after `id:` says where it ends — the

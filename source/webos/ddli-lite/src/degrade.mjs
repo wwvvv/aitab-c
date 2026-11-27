@@ -2,13 +2,7 @@
 // iTab-backed `get` only; data held in this site's own database never passes through it.
 //  - Circuit breaker: after a few failures in a row, stop calling iTab for a while, so
 //    hung requests do not use up the shared concurrency limit that local data also needs.
-//  - Stale data: the last good answer for the same request is served, marked `stale`.
-//    Market prices are never replayed. Answers older than their window are not used.
 //  - A small built-in quote list for the home page, where an empty quote looks broken.
-const HOUR = 3_600_000, DAY = 24 * HOUR
-const WINDOWS = [[/^\/(stock|exchangerate)\//, 0], [/^\/api\/top\/list$/, 6 * HOUR], [/^\/(yiyan|todayShici|itab\/todayEnglish)/, 7 * DAY],
-  [/^\/calendar\//, 30 * DAY], [/^\/itab\/todayMovie$/, 36 * HOUR]]
-export const staleWindow = path => WINDOWS.find(([pattern]) => pattern.test(path))?.[1] ?? DAY
 
 export const fallbackQuotes = Object.freeze([
   ['床前明月光，疑是地上霜。', '李白'], ['海内存知己，天涯若比邻。', '王勃'], ['会当凌绝顶，一览众山小。', '杜甫'],
@@ -27,39 +21,28 @@ const FALLBACKS = {'/yiyan/random': (_query, random) => {
 // to use (schema or size problems) says nothing about whether the service is up.
 const serviceFailure = error => error?.name === 'TimeoutError' || error?.name === 'AbortError' || error instanceof TypeError ||
   (/unavailable|status/i.test(error?.message || '') && !/schema|mismatch|too large|Unapproved/i.test(error?.message || ''))
-const keyOf = (path, query) => path + '?' + [...(query || [])].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => `${k}=${v}`).join('&')
 
-export function createDegrade({get, now = Date.now, random = Math.random, failureLimit = 3, pause = 60_000, maxEntries = 300}) {
-  const store = new Map()
+export function createDegrade({get, now = Date.now, random = Math.random, failureLimit = 3, pause = 60_000}) {
   let failures = 0, openUntil = 0
   const note = () => { failures++; if (failures >= failureLimit) openUntil = now() + pause }
-  function recover(path, key, query, error) {
-    const entry = store.get(key), window = staleWindow(path)
-    if (entry && window > 0 && now() - entry.at <= window) return {...entry.payload, stale: true}
+  function recover(path, query, error) {
     const fallback = FALLBACKS[path]
     if (fallback) return fallback(query, random)
     throw error
   }
   return {
     async get(path, query) {
-      const key = keyOf(path, query)
-      if (openUntil > now()) return recover(path, key, query, Object.assign(Error('Public data service paused'), {code: 'PUBLIC_UPSTREAM_PAUSED'}))
+      if (openUntil > now()) return recover(path, query, Object.assign(Error('Public data service paused'), {code: 'PUBLIC_UPSTREAM_PAUSED'}))
       try {
         const payload = await get(path, query)
-        // An answer the provider module already marked stale is not new evidence: do not
-        // refresh the stored copy with it, and treat it as a sign the service is failing.
         if (payload?.stale === true) note()
-        else {
-          failures = 0
-          store.delete(key); store.set(key, {at: now(), payload})
-          if (store.size > maxEntries) store.delete(store.keys().next().value)
-        }
+        else failures = 0
         return payload
       } catch (error) {
         if (serviceFailure(error)) note()
-        return recover(path, key, query, error)
+        return recover(path, query, error)
       }
     },
-    state: () => ({failures, paused: openUntil > now(), stored: store.size}),
+    state: () => ({failures, paused: openUntil > now()}),
   }
 }

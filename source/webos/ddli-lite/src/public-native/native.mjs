@@ -32,36 +32,6 @@ const PUBLIC_ENDPOINTS = new Set([
   '/exchangerate/list', '/exchangerate/query', '/exchangerate/history',
   '/xiayigejiaqi/list', '/sport/list', '/game/list'
 ])
-const PUBLIC_TTL = new Map([
-  ['/stock/kline', 60_000],
-  ['/api/bing', 600_000], ['/yiyan/random', 30_000],
-  // TodayShici's native “换一句” re-fetches a new random poem; never freeze it in a shared cache.
-  ['/yiyan/info', 300_000], ['/todayShici', 0],
-  ['/tg/app/add', 60_000], ['/calendar/getHoliday', 3_600_000],
-  ['/stock/quotes', 20_000],
-  ['/stat/userHm', 60_000], ['/stat/engine', 60_000],
-  ['/itab/todayMovie', 600_000], ['/itab/todayEnglish', 600_000],
-  ['/api/top/list', 60_000], ['/api/top/category', 3_600_000],
-  ['/stat/searchEngienList', 600_000], ['/api/getDate', 0],
-  ['/itab/version', 300_000],
-  ['/countdown/dayoff', 600_000],
-  // A server-proxied location cannot represent each visitor's client IP.
-  // Never cache one location and accidentally share it among multiple users.
-  ['/api/getLocation', 0],
-  ['/api/getWeather', 120_000], ['/api/weather/24', 180_000],
-  ['/api/weather/city', 300_000],
-  ['/wallpaper/category', 600_000], ['/wallpaper/random', 0],
-  ['/wallpaper/unsplash', 60_000],
-  ['/wallpaper/unsplash/category', 600_000], ['/wallhaven/category', 600_000],
-  ['/bing/list', 120_000], ['/wallpaper/wallhaven', 120_000],
-  ['/widget/list', 120_000], ['/widget/random', 0],
-  ['/translate/supports', 3_600_000], ['/vgn/list', 60_000],
-  ['/tomato/audio/list', 3_600_000],
-  ['/exchangerate/list', 86_400_000], ['/exchangerate/query', 60_000], ['/exchangerate/history', 300_000],
-  ['/xiayigejiaqi/list', 3_600_000], ['/sport/list', 20_000],
-  ['/game/list', 180_000]
-])
-const publicCache = new Map()
 const WEATHER_PATHS = new Set(['/api/getWeather', '/api/weather/24', '/api/weather/city'])
 const WEATHER_PARAMS = new Set(['location', 'type', 'country', 'city', 'lang', 'unit'])
 // The native hot-search widget requires its selected ranking id and row count.
@@ -147,9 +117,6 @@ async function nativePublic(path, searchParams = new URLSearchParams(), retried 
   if (!PUBLIC_ENDPOINTS.has(path)) throw new Error('Unapproved iTab public route')
   const query = nativePublicQuery(path, searchParams)
   const key = path + (query ? '?' + query : '')
-  const now = Date.now()
-  const hit = publicCache.get(key)
-  if (hit?.expires > now) return hit.data
   try {
   const response = await fetch(PUBLIC_ORIGIN + key, {
     method: 'GET',
@@ -294,11 +261,6 @@ async function nativePublic(path, searchParams = new URLSearchParams(), retried 
       !Array.isArray(json.data) && (typeof json.data !== 'object' || !json.data)) {
     throw new Error('iTab original sport widget schema mismatch')
   }
-  const cacheTime = PUBLIC_TTL.get(path) || 0
-  if (cacheTime > 0) {
-    if (publicCache.size >= 150) publicCache.delete(publicCache.keys().next().value)
-    publicCache.set(key, { expires: now + cacheTime, data: json })
-  }
   return json
   } catch (error) {
     // Only these original widget preview GETs get one bounded retry.
@@ -306,11 +268,6 @@ async function nativePublic(path, searchParams = new URLSearchParams(), retried 
     if (!retried && WIDGET_EXTRA_PATHS.has(path)) {
       await new Promise((resolve) => setTimeout(resolve, 400))
       return nativePublic(path, searchParams, true)
-    }
-    // Previously confirmed public data may bridge a short provider outage.
-    // Mark it stale explicitly instead of manufacturing fresh results.
-    if (hit && path !== '/stock/kline' && !NATIVE_EXCHANGE_PATHS.has(path) && Date.now() - hit.expires < 600_000) {
-      return { ...hit.data, stale: true }
     }
     throw error
   }
@@ -325,7 +282,6 @@ const NATIVE_CATALOG_PARAMS = new Set([
   'lang', 'type', 'page', 'name', 'source',
   'size', 'sort', 'order', 'category', 'categoryId', 'search'
 ])
-const nativeCatalogCache = new Map()
 async function nativeCatalog(path, searchParams = new URLSearchParams()) {
   if (!NATIVE_CATALOG_PATHS.has(path)) throw new Error('Unapproved original catalog route')
   const selected = new URLSearchParams()
@@ -338,10 +294,7 @@ async function nativeCatalog(path, searchParams = new URLSearchParams()) {
   if (!selected.has('page')) selected.set('page', '1')
   const wallpaperQuery = path === '/website/list' ? null : nativeWallpaperQuery(path, searchParams)
   const query = (wallpaperQuery || selected).toString()
-  const random = wallpaperQuery?.get('sortKey') === 'random'
   const key = path + '?' + query
-  const existing = nativeCatalogCache.get(key)
-  if (!random && existing?.expires > Date.now()) return existing.payload
 
   // Strict fixed host, explicit path and safe query fields only.
   // No original user credentials, vendor token or browser cookies forwarded.
@@ -365,8 +318,6 @@ async function nativeCatalog(path, searchParams = new URLSearchParams()) {
     starter: false,
     stale: false
   }
-  if (nativeCatalogCache.size >= 120) nativeCatalogCache.delete(nativeCatalogCache.keys().next().value)
-  if (!random) nativeCatalogCache.set(key, { expires: Date.now() + 120_000, payload: compatible })
   return compatible
 }
 

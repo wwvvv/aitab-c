@@ -48,14 +48,11 @@ export function isFromPublicBrowse(Referer, origin) {
     return false;
 }
 
-export const FILE_CACHE_CONTROL = {
-    PUBLIC: 'public, max-age=2592000',
-    PRIVATE: 'private, max-age=86400',
-    NO_STORE: 'private, no-store, max-age=0',
-};
+// 用户文件内容不进入浏览器或 CDN 缓存
+export const FILE_CACHE_CONTROL = 'no-store';
 
 // 公共响应头设置函数
-export function setCommonHeaders(headers, encodedFileName, fileType, cacheControl = FILE_CACHE_CONTROL.PUBLIC) {
+export function setCommonHeaders(headers, encodedFileName, fileType) {
     headers.set('Content-Disposition', `inline; filename="${encodedFileName}"; filename*=UTF-8''${encodedFileName}`);
     headers.set('Access-Control-Allow-Origin', '*');
     headers.set('Accept-Ranges', 'bytes');
@@ -65,7 +62,7 @@ export function setCommonHeaders(headers, encodedFileName, fileType, cacheContro
         headers.set('Content-Type', fileType);
     }
 
-    headers.set('Cache-Control', cacheControl || FILE_CACHE_CONTROL.PUBLIC);
+    headers.set('Cache-Control', FILE_CACHE_CONTROL);
 }
 
 // 设置Range请求相关头部
@@ -85,7 +82,7 @@ export function handleHeadRequest(headers, etag = null) {
     responseHeaders.set('Content-Disposition', headers.get('Content-Disposition') || 'inline');
     responseHeaders.set('Access-Control-Allow-Origin', headers.get('Access-Control-Allow-Origin') || '*');
     responseHeaders.set('Accept-Ranges', headers.get('Accept-Ranges') || 'bytes');
-    responseHeaders.set('Cache-Control', headers.get('Cache-Control') || 'public, max-age=2592000');
+    responseHeaders.set('Cache-Control', headers.get('Cache-Control') || FILE_CACHE_CONTROL);
 
     if (etag) {
         responseHeaders.set('ETag', etag);
@@ -161,16 +158,12 @@ export async function returnWithCheck(context, imgRecord) {
 
     const record = imgRecord;
     if (record.metadata === null) {
-        context.fileAccess.cacheControl = isAdminPreview ? FILE_CACHE_CONTROL.PRIVATE : FILE_CACHE_CONTROL.PUBLIC;
         return response;
     }
 
     if (isAdminPreview) {
-        context.fileAccess.cacheControl = FILE_CACHE_CONTROL.PRIVATE;
         return response;
     }
-
-    context.fileAccess.cacheControl = FILE_CACHE_CONTROL.PUBLIC;
 
     if (record.metadata.ListType == "White") {
         return response;
@@ -193,7 +186,7 @@ function unauthorizedAdminPreviewResponse() {
         statusText: 'Unauthorized',
         headers: {
             'Content-Type': 'text/plain;charset=UTF-8',
-            'Cache-Control': FILE_CACHE_CONTROL.NO_STORE,
+            'Cache-Control': FILE_CACHE_CONTROL,
         },
     });
 }
@@ -205,7 +198,7 @@ export async function return404(url) {
             {
                 status: 404,
                 headers: {
-                    "Cache-Control": "public, max-age=86400"
+                    "Cache-Control": FILE_CACHE_CONTROL
                 }
             }
         );
@@ -215,7 +208,7 @@ export async function return404(url) {
             headers: {
                 "Content-Type": "image/png",
                 "Content-Disposition": "inline",
-                "Cache-Control": "public, max-age=86400",
+                "Cache-Control": FILE_CACHE_CONTROL,
             },
         });
     }
@@ -228,7 +221,7 @@ export async function returnBlockImg(url) {
             status: 302,
             headers: {
                 "Location": url.origin + "/blockimg",
-                "Cache-Control": "public, max-age=86400"
+                "Cache-Control": FILE_CACHE_CONTROL
             }
         })
     } else {
@@ -237,7 +230,7 @@ export async function returnBlockImg(url) {
             headers: {
                 "Content-Type": "image/png",
                 "Content-Disposition": "inline",
-                "Cache-Control": "public, max-age=86400",
+                "Cache-Control": FILE_CACHE_CONTROL,
             },
         });
     }
@@ -250,7 +243,7 @@ export async function returnWhiteListImg(url) {
             status: 302,
             headers: {
                 "Location": url.origin + "/whiteliston",
-                "Cache-Control": "public, max-age=86400"
+                "Cache-Control": FILE_CACHE_CONTROL
             }
         })
     } else {
@@ -259,7 +252,7 @@ export async function returnWhiteListImg(url) {
             headers: {
                 "Content-Type": "image/png",
                 "Content-Disposition": "inline",
-                "Cache-Control": "public, max-age=86400",
+                "Cache-Control": FILE_CACHE_CONTROL,
             },
         });
     }

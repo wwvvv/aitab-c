@@ -88,9 +88,7 @@ export const useLivePhotoProcessor = () => {
 
       const response = await fetch(videoUrl, {
         signal: controller.signal,
-        headers: {
-          'Cache-Control': 'max-age=3600', // 缓存1小时
-        },
+        cache: 'no-store',
       })
 
       clearTimeout(timeoutId)

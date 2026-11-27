@@ -212,10 +212,9 @@ func TestLockedAlbumIsClosedUntilItIsUnlocked(t *testing.T) {
 		if recorder.Code != http.StatusOK {
 			t.Fatalf("unlocked media %s status = %d", target, recorder.Code)
 		}
-		// A photo held back for a password must not be left in a shared cache,
-		// or the next visitor behind it would be served without unlocking.
-		if cache := recorder.Header().Get("Cache-Control"); cache != "private, no-store" {
-			t.Fatalf("unlocked media %s cache-control = %q, want private, no-store", target, cache)
+		// Media is user content, so it is never handed back from a cache.
+		if cache := recorder.Header().Get("Cache-Control"); cache != mediaCacheControl {
+			t.Fatalf("unlocked media %s cache-control = %q, want no-store", target, cache)
 		}
 	}
 }
@@ -310,9 +309,9 @@ func TestAPhotoShownByAPublicAlbumStaysPublic(t *testing.T) {
 	if media.Code != http.StatusOK {
 		t.Fatalf("shared media status = %d, want 200", media.Code)
 	}
-	// It is still held back for a password, so it must not sit in a shared
-	// cache where the next visitor would be handed it.
-	if cache := media.Header().Get("Cache-Control"); cache != "private, no-store" {
+	// It is user content, so it must not sit in a cache where the next visitor
+	// would be handed it.
+	if cache := media.Header().Get("Cache-Control"); cache != mediaCacheControl {
 		t.Fatalf("shared media cache-control = %q", cache)
 	}
 
@@ -437,7 +436,7 @@ func TestAdminBypassesAlbumPasswords(t *testing.T) {
 	if media.Code != http.StatusOK {
 		t.Fatalf("admin media status = %d", media.Code)
 	}
-	if cache := media.Header().Get("Cache-Control"); cache != mediaCacheControl(false) {
+	if cache := media.Header().Get("Cache-Control"); cache != mediaCacheControl {
 		t.Fatalf("admin media cache-control = %q", cache)
 	}
 }

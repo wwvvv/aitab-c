@@ -95,16 +95,12 @@ test('missing hourly values stay missing while real zero stays zero',async () =>
   assert.equal(row.temp, null); assert.equal(row.pcpn, 0); assert.equal(row.wind_sc, null)
 })
 
-test('repeat requests are cached per rounded place and expire',async () => {
-  let clock = 1_000_000
-  const {fetchImpl, calls} = fakeFetch(), weather = createWeather({fetchImpl, now: () => clock})
-  const forecasts = () => calls.filter(url => url.startsWith('https://api.open-meteo.com/')).length
-  await weather.get('/api/getWeather', params(COORDS)); await weather.get('/api/weather/24', params(COORDS))
-  await weather.get('/api/getWeather', params('coords=115.894,28.676'))
-  assert.equal(forecasts(), 1, 'same 0.01 degree cell shares one forecast')
-  clock += 121_000; await weather.get('/api/getWeather', params(COORDS))
-  assert.equal(forecasts(), 2)
-  assert.equal(calls.filter(url => url.includes('air-quality')).length, 1, 'air quality lives longer than the forecast')
+test('repeat weather requests fetch current forecast and air quality',async () => {
+  const {fetchImpl, calls} = fakeFetch(), weather = createWeather({fetchImpl})
+  await weather.get('/api/getWeather', params(COORDS))
+  await weather.get('/api/getWeather', params(COORDS))
+  assert.equal(calls.filter(url => url.startsWith('https://api.open-meteo.com/')).length, 2)
+  assert.equal(calls.filter(url => url.includes('air-quality')).length, 2)
 })
 
 test('a failed upstream call is not cached',async () => {

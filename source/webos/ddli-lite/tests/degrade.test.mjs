@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createDegrade,staleWindow,fallbackQuotes} from '../src/degrade.mjs'
+import {createDegrade,fallbackQuotes} from '../src/degrade.mjs'
 import {createPublic} from '../src/public.mjs'
 
 const HOUR = 3_600_000
@@ -34,28 +34,16 @@ test('good answers pass through untouched',async () => {
   assert.deepEqual(reply, {code: 200, data: ['/api/top/list', 'id=a&size=3', 1]}); assert.equal(reply.stale, undefined)
 })
 
-test('a failure serves the last good answer for the same request, marked stale',async () => {
-  const h = harness(); const fresh = await h.degrade.get('/api/top/list', q('id=a&size=3'))
-  h.set('fail'); h.advance(2 * HOUR)
-  assert.deepEqual(await h.degrade.get('/api/top/list', q('size=3&id=a')), {...fresh, stale: true}, 'parameter order does not matter')
-  await assert.rejects(h.degrade.get('/api/top/list', q('id=b&size=3')), /unavailable/, 'a different request has nothing stored')
-})
-
-test('stored answers expire per kind of data',async () => {
-  const h = harness({failureLimit: 100}) // keep the breaker out of this test
-  for (const path of ['/api/top/list', '/yiyan/info', '/aitab/todayMovie', '/countdown/dayoff']) await h.degrade.get(path, q(''))
-  h.set('fail'); h.advance(7 * HOUR)
-  await assert.rejects(h.degrade.get('/api/top/list', q('')), /unavailable/, 'hot lists last 6 hours')
-  assert.equal((await h.degrade.get('/yiyan/info', q(''))).stale, true)
-  assert.equal((await h.degrade.get('/aitab/todayMovie', q(''))).stale, true)
-  h.advance(30 * HOUR)
-  await assert.rejects(h.degrade.get('/aitab/todayMovie', q('')), /unavailable/); await assert.rejects(h.degrade.get('/countdown/dayoff', q('')), /unavailable/)
-  assert.equal(staleWindow('/calendar/getHoliday'), 30 * 24 * HOUR); assert.equal(staleWindow('/something/else'), 24 * HOUR)
+test('provider failures do not replay a previous successful response',async () => {
+  const h = harness()
+  await h.degrade.get('/api/top/list', q('id=a&size=3'))
+  h.set('fail')
+  await assert.rejects(h.degrade.get('/api/top/list', q('id=a&size=3')), /unavailable/)
 })
 
 test('market prices are never replayed',async () => {
   const h = harness()
-  for (const path of ['/stock/quotes', '/stock/kline', '/exchangerate/query']) { await h.degrade.get(path, q('x=1')); assert.equal(staleWindow(path), 0) }
+  for (const path of ['/stock/quotes', '/stock/kline', '/exchangerate/query']) await h.degrade.get(path, q('x=1'))
   h.set('fail')
   for (const path of ['/stock/quotes', '/stock/kline', '/exchangerate/query']) await assert.rejects(h.degrade.get(path, q('x=1')), /unavailable/)
 })
@@ -64,8 +52,8 @@ test('after repeated failures iTab is left alone for a while, then tried again',
   const h = harness(); await h.degrade.get('/countdown/dayoff', q(''))
   h.set('fail')
   for (let i = 0; i < 3; i++) await h.degrade.get('/countdown/dayoff', q('')).catch(() => {})
-  assert.equal(h.calls(), 4); assert.deepEqual(h.degrade.state(), {failures: 3, paused: true, stored: 1})
-  const stale = await h.degrade.get('/countdown/dayoff', q('')); assert.equal(stale.stale, true)
+  assert.equal(h.calls(), 4); assert.deepEqual(h.degrade.state(), {failures: 3, paused: true})
+  await assert.rejects(h.degrade.get('/countdown/dayoff', q('')), /paused/)
   await assert.rejects(h.degrade.get('/api/top/list', q('')), /paused/)
   assert.equal(h.calls(), 4, 'no upstream call while paused')
   h.advance(61_000); h.set('ok')
@@ -103,14 +91,6 @@ test('the quote has a built-in fallback of the same shape, others do not',async 
   await assert.rejects(h.degrade.get('/aitab/todayMovie', q('')), /unavailable/)
   const last = createDegrade({get: async () => { throw down() }, random: () => 0.999999})
   assert.equal((await last.get('/yiyan/random', q(''))).data.hitokoto, fallbackQuotes.at(-1)[0])
-})
-
-test('the stored answers are bounded',async () => {
-  const h = harness({maxEntries: 5})
-  for (let i = 0; i < 9; i++) await h.degrade.get('/countdown/dayoff', q('n=' + i))
-  assert.equal(h.degrade.state().stored, 5)
-  h.set('fail')
-  await assert.rejects(h.degrade.get('/countdown/dayoff', q('n=0')), /unavailable/); assert.equal((await h.degrade.get('/countdown/dayoff', q('n=8'))).stale, true)
 })
 
 test('through the public routes: local data keeps working and the quote survives an outage',async () => {

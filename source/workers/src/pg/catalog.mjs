@@ -10,7 +10,7 @@
 // predicate, so a private or invitation-only row cannot leak through a side
 // door such as an OG payload.
 import {randomUUID} from 'node:crypto';
-import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT, HYPERDRIVE_CACHED} from '../db/pg.mjs';
+import {withClient, transaction, setLocal, HYPERDRIVE_DIRECT} from '../db/pg.mjs';
 
 export const SHARE_BASE = 'https://aitab.de/store';
 const PAGE_MAX = 60;
@@ -77,12 +77,10 @@ function normalise(row) {
   };
 }
 
-// Anonymous and cached read path. Nothing here depends on a session, so it is
-// the only query allowed on the caching-enabled binding.
 export async function listPublicApps(env, {query = '', kind = '', tag = '', page = 1, pageSize = 24} = {}) {
   const size = Math.min(Math.max(Number(pageSize) || 24, 1), PAGE_MAX);
   const offset = (Math.max(Number(page) || 1, 1) - 1) * size;
-  return withClient(env, HYPERDRIVE_CACHED, async (client) => {
+  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
     const {rows} = await client.query(
       `SELECT ${APP_COLUMNS}, ${DEVICES},
               s.rating_count, s.rating_average
@@ -130,11 +128,8 @@ async function readApp(client, appId, viewerId) {
   return rows[0] || null;
 }
 
-// Detail. A signed-in viewer goes through the direct binding: the library and
-// favourite flags must reflect a write that just committed.
 export async function getApp(env, appId, viewerId = '') {
-  const mode = viewerId ? HYPERDRIVE_DIRECT : HYPERDRIVE_CACHED;
-  return withClient(env, mode, async (client) => {
+  return withClient(env, HYPERDRIVE_DIRECT, async (client) => {
     const row = await readApp(client, appId, viewerId);
     if (!row) {
       // A row that exists but is not visible to this viewer is a permissions

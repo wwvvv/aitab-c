@@ -65,6 +65,8 @@
 
 公开列表带 `Cache-Control: public, max-age=30, s-maxage=30`；任何带会话的响应是 `no-store`。
 
+> 上述缓存头是 P3 当时的记录。S2-a 起，公开列表、详情和分享均走不缓存查询的连接，响应为 `Cache-Control: no-store`。
+
 ## 4. 设备图标（P3-03）
 
 设备图标只来自最新已发布版本里 `verified = true` 的 `catalog_targets` 行。未验证的声明不渲染。

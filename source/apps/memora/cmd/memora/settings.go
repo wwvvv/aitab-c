@@ -198,44 +198,26 @@ func (a *App) allSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		data = filtered
 	}
-	// A short browser cache avoids repeating this startup request while the
-	// in-memory snapshot is updated synchronously after administration changes.
-	w.Header().Set("Cache-Control", "private, max-age=30, stale-while-revalidate=300")
+	// The response is user data produced for this request: it is not kept by a
+	// browser or a shared cache.
+	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, 200, map[string]any{"timestamp": time.Now().UnixMilli(), "data": data})
 }
 
+// publicSettingsSnapshot reads the settings a client is allowed to see. The
+// values are user data, so every request asks the database for the current rows
+// instead of being answered from an in-memory copy.
 func (a *App) publicSettingsSnapshot(ctx context.Context) (map[string]map[string]any, error) {
-	a.settingsMu.RLock()
-	if a.publicSettings != nil {
-		data := cloneSettings(a.publicSettings)
-		a.settingsMu.RUnlock()
-		return data, nil
-	}
-	a.settingsMu.RUnlock()
-
-	// Only the first request after process start can reach SQLite. Updates keep
-	// the in-memory snapshot current, so normal requests never contend with a
-	// media or settings write transaction.
-	a.settingsLoadMu.Lock()
-	defer a.settingsLoadMu.Unlock()
-	a.settingsMu.RLock()
-	if a.publicSettings != nil {
-		data := cloneSettings(a.publicSettings)
-		a.settingsMu.RUnlock()
-		return data, nil
-	}
-	a.settingsMu.RUnlock()
-
 	rows, err := a.db.QueryContext(ctx, `SELECT namespace,key,type,value FROM settings WHERE is_public=1 OR (namespace='system' AND key='firstLaunch')`)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	data := map[string]map[string]any{}
 	for rows.Next() {
 		var ns, key, typ string
 		var value sql.NullString
 		if err := rows.Scan(&ns, &key, &typ, &value); err != nil {
-			_ = rows.Close()
 			return nil, err
 		}
 		if data[ns] == nil {
@@ -248,51 +230,11 @@ func (a *App) publicSettingsSnapshot(ctx context.Context) (map[string]map[string
 		}
 	}
 	if err := rows.Err(); err != nil {
-		_ = rows.Close()
 		return nil, err
 	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-
-	a.settingsMu.Lock()
-	if a.publicSettings == nil {
-		a.publicSettings = data
-	}
-	data = cloneSettings(a.publicSettings)
-	a.settingsMu.Unlock()
 	return data, nil
 }
 
-func cloneSettings(source map[string]map[string]any) map[string]map[string]any {
-	copy := make(map[string]map[string]any, len(source))
-	for namespace, values := range source {
-		copy[namespace] = make(map[string]any, len(values))
-		for key, value := range values {
-			copy[namespace][key] = value
-		}
-	}
-	return copy
-}
-
-func (a *App) updatePublicSettingsCache(namespace, key, typ string, serialized any, isPublic bool) {
-	if !isPublic && !(namespace == "system" && key == "firstLaunch") {
-		return
-	}
-	a.settingsMu.Lock()
-	defer a.settingsMu.Unlock()
-	if a.publicSettings == nil {
-		return
-	}
-	if a.publicSettings[namespace] == nil {
-		a.publicSettings[namespace] = map[string]any{}
-	}
-	if serialized == nil {
-		a.publicSettings[namespace][key] = nil
-		return
-	}
-	a.publicSettings[namespace][key] = parseSetting(typ, fmt.Sprint(serialized))
-}
 func parseSetting(typ, value string) any {
 	switch typ {
 	case "number":
@@ -332,8 +274,7 @@ func (a *App) updateSetting(ns, key string, value any, updatedBy any, sudo bool)
 	var typ string
 	var readonly int
 	var enumJSON sql.NullString
-	var isPublic int
-	if err := a.db.QueryRow(`SELECT type,is_readonly,enum,is_public FROM settings WHERE namespace=? AND key=?`, ns, key).Scan(&typ, &readonly, &enumJSON, &isPublic); err != nil {
+	if err := a.db.QueryRow(`SELECT type,is_readonly,enum FROM settings WHERE namespace=? AND key=?`, ns, key).Scan(&typ, &readonly, &enumJSON); err != nil {
 		return fmt.Errorf("setting %s:%s not found", ns, key)
 	}
 	if readonly == 1 && !sudo {
@@ -357,28 +298,26 @@ func (a *App) updateSetting(ns, key string, value any, updatedBy any, sudo bool)
 	if updatedBy == nil {
 		_, err := a.db.Exec(`UPDATE settings SET value=?,updated_at=unixepoch() WHERE namespace=? AND key=?`, serialized, ns, key)
 		if err == nil {
-			a.applySettingChange(ns, key, typ, serialized, isPublic == 1)
+			a.applySettingChange(ns, key)
 		}
 		return err
 	}
 	_, err := a.db.Exec(`UPDATE settings SET value=?,updated_at=unixepoch(),updated_by=? WHERE namespace=? AND key=?`, serialized, updatedBy, ns, key)
 	if err == nil {
-		a.applySettingChange(ns, key, typ, serialized, isPublic == 1)
+		a.applySettingChange(ns, key)
 	}
 	return err
 }
 
 // applySettingChange runs what a saved setting changes beyond its own row:
-// which storage the server talks to, how many tasks the queue runs at once, and
-// what the public snapshot serves.
-func (a *App) applySettingChange(ns, key, typ string, serialized any, isPublic bool) {
+// which storage the server talks to, and how many tasks the queue runs at once.
+func (a *App) applySettingChange(ns, key string) {
 	if ns == "storage" && key == "provider" && a.storage != nil {
 		a.storage = a.loadStorage()
 	}
 	if ns == "system" && key == "queueConcurrency" {
 		a.resizeQueue()
 	}
-	a.updatePublicSettingsCache(ns, key, typ, serialized, isPublic)
 }
 
 // settingNumber reads a numeric setting the way the JSON decoder delivers it.
@@ -473,7 +412,7 @@ func (a *App) systemLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Connection", "keep-alive")
 	// The page asks for as much history as it means to show. A stream the
 	// browser has to renew, on the other hand, is picked up where it stopped:

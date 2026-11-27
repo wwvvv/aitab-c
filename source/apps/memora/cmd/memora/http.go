@@ -26,6 +26,9 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/") {
+		// API answers carry user data and are produced for this request, so no
+		// browser or shared cache keeps a copy of them.
+		w.Header().Set("Cache-Control", "no-store")
 		if acceptsGzip(r) {
 			compressed := newGzipResponseWriter(w)
 			defer compressed.Close()

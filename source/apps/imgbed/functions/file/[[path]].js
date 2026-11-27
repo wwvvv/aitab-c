@@ -7,7 +7,7 @@ import { HuggingFaceAPI } from "../utils/storage/huggingfaceAPI";
 import { buildWebDAVUrl, WebDAVAPI } from "../utils/storage/webdavAPI";
 import {
     setCommonHeaders, setRangeHeaders, handleHeadRequest, getFileContent, isTgChannel,
-    returnWithCheck, return404, returnBlockImg, isDomainAllowed, FILE_CACHE_CONTROL
+    returnWithCheck, return404, returnBlockImg, isDomainAllowed
 } from './fileTools';
 import { getDatabase } from '../utils/databaseAdapter.js';
 import { normalizeFileType } from '../utils/mimeTypes.js';
@@ -155,7 +155,7 @@ export async function onRequest(context) {  // Contents of context object
             if (!response.ok) return response;
 
             const headers = new Headers(response.headers);
-            setCommonHeaders(headers, encodedFileName, fileType, getFileCacheControl(context));
+            setCommonHeaders(headers, encodedFileName, fileType);
             return await transformImageResponse(context, new Response(response.body, {
                 status: response.status,
                 statusText: response.statusText,
@@ -216,7 +216,7 @@ export async function onRequest(context) {  // Contents of context object
         }
 
         const headers = new Headers(response.headers);
-        setCommonHeaders(headers, encodedFileName, fileType, getFileCacheControl(context));
+        setCommonHeaders(headers, encodedFileName, fileType);
 
         const newRes = new Response(response.body, {
             status: response.status,
@@ -236,7 +236,6 @@ async function buildFileAccessContext(context) {
     const fileAccess = {
         isAdminPreview: fromAdmin,
         adminAuthResult: { authorized: false, authType: null },
-        cacheControl: undefined,
     };
 
     if (fileAccess.isAdminPreview) {
@@ -250,17 +249,6 @@ async function buildFileAccessContext(context) {
 
     return fileAccess;
 }
-
-function getFileCacheControl(context) {
-    return context.fileAccess?.cacheControl;
-}
-
-function getChunkedFileCacheControl(context) {
-    return getFileCacheControl(context) === FILE_CACHE_CONTROL.NO_STORE
-        ? FILE_CACHE_CONTROL.NO_STORE
-        : FILE_CACHE_CONTROL.PRIVATE;
-}
-
 
 // 处理 Telegram 渠道分片文件读取
 async function handleTelegramChunkedFile(context, imgRecord, encodedFileName, fileType) {
@@ -300,7 +288,7 @@ async function handleTelegramChunkedFile(context, imgRecord, encodedFileName, fi
 
     // 构建响应头
     const headers = new Headers();
-    setCommonHeaders(headers, encodedFileName, fileType, getChunkedFileCacheControl(context));
+    setCommonHeaders(headers, encodedFileName, fileType);
     headers.set('Content-Length', totalSize.toString());
 
     // 添加ETag支持
@@ -404,8 +392,6 @@ async function handleTelegramChunkedFile(context, imgRecord, encodedFileName, fi
                 headers,
             });
         } else {
-            headers.set('Cache-Control', getChunkedFileCacheControl(context)); // CDN 不缓存完整文件，避免 CDN 不支持 Range 请求
-
             return new Response(stream, {
                 status: 200,
                 headers,
@@ -494,7 +480,7 @@ async function handleDiscordChunkedFile(context, imgRecord, encodedFileName, fil
 
     // 构建响应头
     const headers = new Headers();
-    setCommonHeaders(headers, encodedFileName, fileType, getChunkedFileCacheControl(context));
+    setCommonHeaders(headers, encodedFileName, fileType);
     headers.set('Content-Length', totalSize.toString());
 
     // 添加ETag支持
@@ -598,8 +584,6 @@ async function handleDiscordChunkedFile(context, imgRecord, encodedFileName, fil
                 headers,
             });
         } else {
-            headers.set('Cache-Control', getChunkedFileCacheControl(context));
-
             return new Response(stream, {
                 status: 200,
                 headers,
@@ -706,7 +690,7 @@ async function handleR2File(context, fileId, encodedFileName, fileType) {
 
         const headers = new Headers();
         object.writeHttpMetadata(headers);
-        setCommonHeaders(headers, encodedFileName, fileType, getFileCacheControl(context));
+        setCommonHeaders(headers, encodedFileName, fileType);
 
         // 处理HEAD请求
         if (request.method === 'HEAD') {
@@ -747,7 +731,7 @@ async function handleS3File(context, metadata, encodedFileName, fileType) {
             // 处理 HEAD 请求
             if (request.method === 'HEAD') {
                 const headers = new Headers();
-                setCommonHeaders(headers, encodedFileName, fileType, getFileCacheControl(context));
+                setCommonHeaders(headers, encodedFileName, fileType);
                 return handleHeadRequest(headers);
             }
 
@@ -774,7 +758,7 @@ async function handleS3File(context, metadata, encodedFileName, fileType) {
 
             // 构建响应头
             const headers = new Headers();
-            setCommonHeaders(headers, encodedFileName, fileType, getFileCacheControl(context));
+            setCommonHeaders(headers, encodedFileName, fileType);
 
             // 复制相关头部
             if (response.headers.get('Content-Length')) {
@@ -840,7 +824,7 @@ async function handleS3FileViaAPI(context, metadata, encodedFileName, fileType) 
 
         // 设置响应头
         const headers = new Headers();
-        setCommonHeaders(headers, encodedFileName, fileType, getFileCacheControl(context));
+        setCommonHeaders(headers, encodedFileName, fileType);
 
         // 设置Content-Length和Content-Range头
         if (response.ContentLength) {
@@ -895,7 +879,7 @@ async function handleDiscordFile(context, metadata, encodedFileName, fileType) {
         // 处理 HEAD 请求
         if (request.method === 'HEAD') {
             const headers = new Headers();
-            setCommonHeaders(headers, encodedFileName, fileType, getFileCacheControl(context));
+            setCommonHeaders(headers, encodedFileName, fileType);
             return handleHeadRequest(headers);
         }
 
@@ -917,7 +901,7 @@ async function handleDiscordFile(context, metadata, encodedFileName, fileType) {
 
         // 构建响应头
         const headers = new Headers();
-        setCommonHeaders(headers, encodedFileName, fileType, getFileCacheControl(context));
+        setCommonHeaders(headers, encodedFileName, fileType);
 
         // 复制相关头部
         if (response.headers.get('Content-Length')) {
@@ -961,7 +945,7 @@ async function handleHuggingFaceFile(context, metadata, encodedFileName, fileTyp
         // 处理 HEAD 请求
         if (request.method === 'HEAD') {
             const headers = new Headers();
-            setCommonHeaders(headers, encodedFileName, fileType, getFileCacheControl(context));
+            setCommonHeaders(headers, encodedFileName, fileType);
             if (fileSize) {
                 headers.set('Content-Length', fileSize.toString());
             }
@@ -993,7 +977,7 @@ async function handleHuggingFaceFile(context, metadata, encodedFileName, fileTyp
 
         // 构建响应头
         const headers = new Headers();
-        setCommonHeaders(headers, encodedFileName, fileType, getFileCacheControl(context));
+        setCommonHeaders(headers, encodedFileName, fileType);
 
         // 复制相关头部
         if (response.headers.get('Content-Length')) {
@@ -1029,7 +1013,7 @@ async function handleWebDAVFile(context, metadata, encodedFileName, fileType) {
         }
 
         const headers = new Headers();
-        setCommonHeaders(headers, encodedFileName, fileType, getFileCacheControl(context));
+        setCommonHeaders(headers, encodedFileName, fileType);
 
         const fetchHeaders = {};
         const range = request.headers.get('Range');

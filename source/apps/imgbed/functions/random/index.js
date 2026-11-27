@@ -91,7 +91,7 @@ export async function onRequest(context) {
     }
 
     // 调用randomFileList接口，读取KV数据库中的所有记录
-    let allRecords = await getRandomFileList(context, requestUrl, dir);
+    let allRecords = await getRandomFileList(context, dir);
 
     // 筛选出符合fileType要求的记录。FileType 缺失或为通用类型时按扩展名兜底，
     // 兼容历史上被记成 application/octet-stream 的图片。
@@ -174,18 +174,11 @@ export async function onRequest(context) {
     }
 }
 
-async function getRandomFileList(context, url, dir) {
-    // 检查缓存中是否有记录，有则直接返回
-    const cache = caches.default;
-    const cacheRes = await cache.match(`${url.origin}/api/randomFileList?dir=${dir}`);
-    if (cacheRes) {
-        return JSON.parse(await cacheRes.text());
-    }
-
-    let allRecords = await readIndex(context, { directory: dir, count: -1, includeSubdirFiles: true, accessStatus: 'normal' });
+async function getRandomFileList(context, dir) {
+    const result = await readIndex(context, { directory: dir, count: -1, includeSubdirFiles: true, accessStatus: 'normal' });
 
     // 仅保留记录的name和metadata中的必要字段
-    allRecords = allRecords.files?.map(item => {
+    return result.files?.map(item => {
         return {
             name: item.id,
             FileType: item.metadata?.FileType,
@@ -193,15 +186,4 @@ async function getRandomFileList(context, url, dir) {
             Height: item.metadata?.Height
         }
     });
-
-    // 缓存结果，缓存时间为24小时
-    await cache.put(`${url.origin}/api/randomFileList?dir=${dir}`, new Response(JSON.stringify(allRecords), {
-        headers: {
-            "Content-Type": "application/json",
-        }
-    }), {
-        expirationTtl: 24 * 60 * 60
-    });
-    
-    return allRecords;
 }
