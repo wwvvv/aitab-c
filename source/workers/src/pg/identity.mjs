@@ -419,6 +419,7 @@ export function createIdentity({env, csrfSecret, withClientImpl = withClient}) {
           const held = rows[0] || {};
           if (held.files || held.apps || held.orders || held.admin) throw protectedResources();
 
+          await tx.query("DELETE FROM aitab_lite.documents WHERE owner_id=$1 AND kind='desktop'", [member.id]);
           await tx.query('DELETE FROM aitab_lite.sessions WHERE member_id = $1', [member.id]);
           await audit(tx, {
             actorId: member.id, action: 'identity.account.delete', resourceType: 'member',

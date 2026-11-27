@@ -86,6 +86,9 @@
   - `POST /me/apps/{appId}/favorite` 接受 `{value:boolean}`，返回 `{appId,favorited}`；`POST /me/apps/{appId}/rating` 接受 `{rating:1..5}`，`DELETE` 同路径撤销自己的评分，返回 `{appId,rating,ratingCount,ratingAverage}`。
   - 原生组件目录及预览来自随构建交付的可信组件清单。放置组件只操作当前桌面，不调用账号获取或评分接口；无可信启动目标时不展示打开操作。失败显示错误，不以空列表或成功状态代替。
 - S4-d：仅布局保存的 `expectedRevision` 与 `/sync/pull`、`/sync/push` 同步冲突；版本过时返回 409，不覆盖、不自动重放其他账号的写入。
+  - `GET /me/desktop`、`GET /sync/pull` 读取同一账号当前布局，返回 `data:{revision,desktop}`。首次为 `{revision:0,desktop:null}`，由客户端加载随产品提供的默认布局；读取不创建记录。`desktop` 只含布局（`schemaVersion:1,baseConfig,navConfig` 及可选 `unionConfig`），不含笔记、待办、账号资料或恢复点。
+  - `PUT /me/desktop`、`POST /sync/push` 使用同一写入协议，JSON `{expectedRevision,operationId,desktop}`。版本为非负安全整数，操作 ID 为 UUID。按会话账号原子比较版本；匹配时保存并返回 `data:{revision}`，版本加一。相同账号、相同操作 ID 和相同内容重试返回原回执；复用 ID 提交不同内容返回 `409 OPERATION_ID_REUSED`。
+  - 版本落后返回 `409 REVISION_CONFLICT`，不改服务端也不覆盖本地草稿；客户端停止继续推送，提示重新加载云端布局，须用户主动确认才放弃本地修改。所有上述响应为 `no-store`，写入校验 Origin、CSRF。切换账号后不得使用前一个账号的版本、操作 ID 或待保存内容。
 - S4 最后一批停止旧 `/dtab/*`、`/ddli-ai/v1/*` 路由及 D1 绑定，不删除 D1 数据库。反馈挑战统一用 Turnstile，服务端验证，不保留另一套挑战。
 - **后续排期，不作为 S4 放行条件：** 相册、阅读器完整接口、其余管理能力、历史恢复点。旧路由下线时相关模块显示「暂不可用」，不得回退 D1 或显示保存成功。
 

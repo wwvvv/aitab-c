@@ -36,6 +36,7 @@ import {
 import {listModels, getBudgets, getCharge} from './ai-budget.mjs';
 import {getJob, listJobs} from './jobs.mjs';
 import {csrfFor} from '../../../webos/ddli-api/src/lib/contracts.mjs';
+import {createDesktopStore} from './desktop.mjs';
 
 // A session exists before these two, and no token can be bound yet.
 const PRE_SESSION = new Set(['POST /api/v1/auth/register', 'POST /api/v1/auth/login']);
@@ -80,6 +81,10 @@ const ROUTES = [
   ['GET', '/api/v1/me/profile', (ctx) => ctx.identity.profile(ctx.request)],
   ['PATCH', '/api/v1/me/profile', (ctx) => ctx.identity.updateProfile(ctx.request, ctx.requestId)],
   ['DELETE', '/api/v1/me/account', (ctx) => ctx.identity.deleteAccount(ctx.request, ctx.requestId)],
+  ['GET', '/api/v1/me/desktop', async (ctx) => json(200, {data: await ctx.desktop.read(ctx.actorId)})],
+  ['PUT', '/api/v1/me/desktop', async (ctx) => json(200, {data: await ctx.desktop.write(ctx.actorId, await ctx.request.json())})],
+  ['GET', '/api/v1/sync/pull', async (ctx) => json(200, {data: await ctx.desktop.read(ctx.actorId)})],
+  ['POST', '/api/v1/sync/push', async (ctx) => json(200, {data: await ctx.desktop.write(ctx.actorId, await ctx.request.json())})],
 
   ['GET', '/api/v1/catalog/apps', async (ctx) => {
     const q = ctx.url.searchParams;
@@ -541,9 +546,10 @@ function match(method, path) {
   return null;
 }
 
+import {withClient} from '../db/pg.mjs';
 export function createPgApi({env, csrfSecret, withClientImpl}) {
   const identity = createIdentity({env, csrfSecret, withClientImpl});
-
+  const desktop = createDesktopStore(fn=>(withClientImpl??withClient)(env,fn));
   return async function handlePlatformApi(request) {
     const url = new URL(request.url);
     const requestId = crypto.randomUUID();
@@ -599,7 +605,7 @@ export function createPgApi({env, csrfSecret, withClientImpl}) {
 
         return await route.handler({
           env, request, url, params: route.params, requestId, actorId, identity, csrfSecret,
-          withClientImpl,
+          withClientImpl, desktop,
         });
       } catch (error) {
         const status = Number(error?.status) || 500;

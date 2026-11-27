@@ -146,6 +146,7 @@ function fakeDatabase({
         rowCount: 1,
       };
     }
+    if (text.startsWith("DELETE FROM aitab_lite.documents WHERE owner_id=")) return {rows:[],rowCount:0};
     if (text.startsWith('DELETE FROM aitab_lite.sessions WHERE member_id')) {
       const before = state.sessions.length;
       state.sessions = state.sessions.filter((session) => session.member_id !== params[0]);
