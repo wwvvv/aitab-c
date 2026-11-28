@@ -30,13 +30,16 @@ export function createMakersHandler({fetcher=globalThis.fetch}={}){
   let active,drifted=false
   return async context=>{
     try{
+      const input=context.request.nativeRequest??context.request
+      const incoming=new URL(input.url)
+      if(incoming.pathname.startsWith('/dtab/')||incoming.pathname.startsWith('/ddli-ai/'))return fail(404)
       if(typeof Headers.prototype.getSetCookie!=='function')return fail(503)
       const origin=context.env?.DDLI_LITE_ORIGIN,key=context.env?.DDLI_SERVICE_KEY
       const configuredUpstream=context.env?.DDLI_API_ORIGIN,upstream=configuredUpstream??defaultUpstream
       if(active&&(active.origin!==origin||active.key!==key||active.upstream!==upstream))drifted=true
       if(drifted)return fail(503)
       if(!active)active={origin,key,upstream,proxy:createHttpsProxy({origin,key,upstream,allowedUpstream:configuredUpstream,fetcher,writes:true})}
-      const request=await normalizeMakersRequest(context.request,origin)
+      const request=await normalizeMakersRequest(input,origin)
       if(request.headers.has('origin')&&request.headers.get('origin')!==origin)return fail(403)
       return await active.proxy(request)
     }catch(error){return fail(error?.message==='BODY_LIMIT'?413:error?.message==='REQUEST_PATH_INVALID'?404:503)}

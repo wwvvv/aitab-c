@@ -38,7 +38,13 @@ test('exact shared routes, UUID handles and method contracts; budgets remain sco
   assert.equal(responseBodyLimit(filePath,new Response('{}',{headers:{'content-type':'application/json'}})),1048576)
 })
 
-for(const seam of ['native','plain-stream','plain-bytes','plain-arrayBuffer','wrapper'])test(`${seam} multipart is signed byte-identically, CSRF and cookie retained`,async()=>{
+test('wrapped retired request uses the native URL and never forwards',async()=>{
+  let calls=0
+  const handler=maker(async()=>{calls++;return new Response()})
+  const result=await handler({env,request:{url:origin+'/compat/status',nativeRequest:request(prefix+'/uploadFile',{method:'POST',headers,body:multipart})}})
+  assert.equal(result.status,404);assert.equal(result.headers.has('set-cookie'),false);assert.equal(calls,0)
+})
+for(const seam of ['native','plain-stream','plain-bytes','plain-arrayBuffer'])test(`${seam} multipart is signed byte-identically, CSRF and cookie retained`,async()=>{
   const verify=createServiceVerifier({key});let calls=0
   const handler=maker(async(url,init)=>{
     calls++;assert.equal(url,upstream+prefix+'/uploadFile');assert.deepEqual(init.body,multipart)
@@ -50,7 +56,6 @@ for(const seam of ['native','plain-stream','plain-bytes','plain-arrayBuffer','wr
   if(seam==='plain-stream')input={url:input.url,method:input.method,headers:input.headers,body:input.body,text:()=>{throw Error('TEXT_FORBIDDEN')}}
   if(seam==='plain-bytes')input={url:input.url,method:input.method,headers:input.headers,body:multipart}
   if(seam==='plain-arrayBuffer')input={url:input.url,method:input.method,headers:input.headers,arrayBuffer:async()=>multipart}
-  if(seam==='wrapper')input={nativeRequest:input,text:()=>{throw Error('TEXT_FORBIDDEN')}}
   assert.equal((await handler({env,request:input})).status,200);assert.equal(calls,1)
 })
 
