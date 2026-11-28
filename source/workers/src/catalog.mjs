@@ -9,6 +9,7 @@ import {unavailableWidget} from './catalog-policy.mjs';
 import {widgetDescription,widgetCover} from '../../webos/ddli-lite/src/widgets.mjs';
 import {nativeIconUrl} from '../../webos/ddli-lite/src/app-icons.mjs';
 import {session,guardedBatch} from './security.mjs';
+import {applicationCapabilities} from './app-capabilities.mjs';
 import {publicWebsites,publicWidgets,publicRandomWidgets,publicWallpaperCategories,publicRandomWallpaper,publicWallpapers,wallpaperOrder} from './public-catalog-shared.mjs';
 export {seedCatalog,catalogSeedRows,catalogSeedStatements} from './catalog-seed.mjs';
 export {backendProcessingComponents,unavailableComponents} from './catalog-policy.mjs';
