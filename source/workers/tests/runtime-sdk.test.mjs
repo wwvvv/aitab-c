@@ -24,7 +24,7 @@ function createRuntime() {
       listeners.set(type, group);
     },
   };
-  const context = vm.createContext({window, parent, crypto: {randomUUID: (() => { let id = 0; return () => `request-${++id}`; })()}, setTimeout, clearTimeout});
+  const context = vm.createContext({window, parent, TextEncoder, crypto: {randomUUID: (() => { let id = 0; return () => `request-${++id}`; })()}, setTimeout, clearTimeout});
   vm.runInContext(sdkScript(host), context);
   return {
     aitab: window.aitab,
@@ -98,4 +98,17 @@ test('storage calls use handshake token; host replies resolve Promise and callba
   assert.equal((await callbackResult).errMsg, 'setStorage:ok');
   assert.equal(runtime.aitab.miniTool.privateApi, undefined);
   assert.equal(runtime.aitab.AI.generate, undefined);
+});
+
+test('online APIs require the host offer; rejected batches never reach the host',async()=>{
+ const r=createRuntime();assert.equal(r.aitab.miniTool.addCloudStorage,undefined);
+ r.dispatch('message',{source:r.parent,origin:host,data:{aitab:1,method:'aitab.init',args:{...initArgs,services:true}}});
+ await r.aitab.ready;const m=r.aitab.miniTool;
+ await assert.rejects(m.addCloudStorage({collection:'save',items:[{content:{name:'桌'.repeat(23000)}}]}),e=>e.errCode===1003);
+ const id='a'.repeat(24);await assert.rejects(m.removeCloudStorage({collection:'save',ids:[id,id]}),e=>e.errCode===10001);
+ await assert.rejects(m.getRankList({period:'hour'}),e=>e.errCode===10001);
+ assert.equal(r.sent.length,1);assert.equal(r.aitab.AI.createModel,undefined);
+ const result=m.submitScore({score:2.5});await Promise.resolve();const req=r.sent.at(-1).message;
+ assert.equal(req.method,'submitScore');assert.equal(req.args.score,2.5);assert.equal(req.args.runtimeServiceProof,undefined);
+ reply(r,req,{score:8});assert.equal((await result).score,8);
 });

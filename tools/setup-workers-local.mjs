@@ -19,6 +19,8 @@ if(origin.protocol!=='http:'||!['127.0.0.1','localhost'].includes(origin.hostnam
 if(existing&&values.origin&&origin.origin!==config.vars.APP_ORIGIN)throw Error('Existing origin is preserved; use a new runtime directory');
 if(values['p1-isolated']&&(origin.hostname!=='127.0.0.1'||existing&&config.vars.P1_ISOLATED!=='1'))throw Error('P1 requires a new isolated 127.0.0.1 configuration');
 const port=Number(origin.port||80),relativePath=target=>path.relative(directory,path.join(rootPath,target)).replaceAll('\\','/');
+const RUNTIME_RATE_LIMIT_QPS=150;
+const localRateLimit={name:'RUNTIME_RATE_LIMITER',namespace_id:'1',simple:{limit:RUNTIME_RATE_LIMIT_QPS*10,period:10}};
 if(!existing){
  config.main=relativePath('source/workers/src/index.mjs');config.assets.directory=relativePath('artifacts/workers/public');
  config.vars.APP_ORIGIN=origin.origin;
@@ -27,10 +29,12 @@ if(!existing){
  config.vars.CORS_ADMIN_ORIGINS=[`http://127.0.0.1:${port+2}`];
  if(values['p1-isolated'])config.vars.P1_ISOLATED='1';
  delete config.ai;
+ config.ratelimits=[localRateLimit];
  await writeFile(configFile,JSON.stringify(config,null,2)+'\n',{mode:0o600,flag:'wx'});
 }
 if(existing){
  let changed=false;
+ if(!config.ratelimits?.some(binding=>binding.name===localRateLimit.name)){config.ratelimits=[...(config.ratelimits||[]),localRateLimit];changed=true;}
  if(Object.hasOwn(config,'d1_databases')){delete config.d1_databases;changed=true;}
  if(!config.hyperdrive?.some(binding=>binding.binding==='HYPERDRIVE_DIRECT')){
   config.hyperdrive=[...(config.hyperdrive||[]),...template.hyperdrive];changed=true;

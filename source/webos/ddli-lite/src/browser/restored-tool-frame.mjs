@@ -7,6 +7,7 @@ import {zipStorage} from './zip-storage.mjs';
 const fail=()=>h('div',{role:'status',style:{padding:'16px'}},'应用失效');
 const validAppId=value=>typeof value==='string' && /^[a-z][a-z0-9.-]{2,95}$/.test(value);
 const storageMethods=new Set(['setStorage','getStorage','getStorageInfo','removeStorage','clearStorage']);
+const servicePaths=Object.freeze({addCloudStorage:'cloud/add',updateCloudStorage:'cloud/update',queryCloudStorage:'cloud/query',removeCloudStorage:'cloud/remove',submitScore:'rank/submit',getRankList:'rank/list',getMyRank:'rank/me',generateText:'ai/generate'});
 function validRuntimeUrl(value,origin,appId){
  try{
   const url=new URL(value),version=url.pathname.split('/')[2];
@@ -42,18 +43,28 @@ export default {
     if(consumed?.appId!==appId||typeof consumed.releaseId!=='string'||typeof consumed.sessionId!=='string'||typeof consumed.bridgeNonce!=='string'||consumed.runtimeOrigin!==ticket.runtimeOrigin||consumed.framePolicy?.sandbox!=='allow-scripts'||!consumed.framePolicy.frameAncestors?.includes(window.location.origin)||!validRuntimeUrl(consumed.entryUrl,ticket.runtimeOrigin,appId))throw Error('invalid runtime');
     const version=decodeURIComponent(new URL(consumed.entryUrl).pathname.split('/').filter(Boolean)[1]);
     const frameToken=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
+    const services=consumed.services===true&&typeof consumed.runtimeServiceProof==='string';
+    const ai=services&&consumed.ai===true;
     const message=event=>{
      if(event.source!==this.$refs.zipFrame?.contentWindow||event.origin!=='null'||event.data?.aitab!==1)return;
      const {method,args}=event.data;
      if(method==='aitab.hello'){
-      event.source.postMessage({aitab:1,method:'aitab.init',args:{sdkVersion:1,appId,version,launchOptions:frameOptions(this.$refs.zipFrame),frameToken}},'*');return;
+      event.source.postMessage({aitab:1,method:'aitab.init',args:{sdkVersion:1,appId,version,launchOptions:frameOptions(this.$refs.zipFrame),frameToken,services,ai}},'*');return;
      }
      const {id}=event.data;
-     if(event.data.frameToken!==frameToken||typeof id!=='string'||!storageMethods.has(method))return;
+     const online=services&&Object.hasOwn(servicePaths,method)&&(method!=='generateText'||ai);
+     if(event.data.frameToken!==frameToken||typeof id!=='string'||(!online&&!storageMethods.has(method)))return;
      const current=()=>session===this.zipSession && event.source===this.$refs.zipFrame?.contentWindow;
      const verify=async()=>{const now=await createIdentityApi().session();if(!current()||now.user.userId!==identity.user.userId||now.csrfToken!==identity.csrfToken)throw Error('登录状态已变更');};
-     void (async()=>{try{await verify();const data=await zipStorage(identity.user.userId,appId,method,args);await verify();event.source.postMessage({aitab:1,id,ok:true,data},'*');}
-      catch(error){if(current())event.source.postMessage({aitab:1,id,ok:false,err:{errMsg:method+':fail '+error.message}},'*');}})();
+     void (async()=>{try{
+      await verify();let data;
+      if(online){
+       const result=await platform('/runtime/'+servicePaths[method],{method:'POST',csrfToken:identity.csrfToken,input:{...args,appId,releaseId:consumed.releaseId,sessionId:consumed.sessionId,mode:'published',runtimeServiceProof:consumed.runtimeServiceProof}});
+       if(result?.ok!==true)throw Error('运行服务未返回结果');
+       data=Array.isArray(result.data)?{data:result.data}:result.data;
+      }else data=await zipStorage(identity.user.userId,appId,method,args);
+      await verify();event.source.postMessage({aitab:1,id,ok:true,data},'*');
+     }catch(error){if(current())event.source.postMessage({aitab:1,id,ok:false,err:{errMsg:method+':fail '+error.message,...(error.code!==undefined?{errCode:error.code}:{})}},'*');}})();
     };
     this.zip={state:'ready',src:consumed.entryUrl,token:frameToken,message};
     window.addEventListener('message',message);

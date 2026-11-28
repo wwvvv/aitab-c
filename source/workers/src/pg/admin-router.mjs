@@ -21,6 +21,7 @@ import {
   suspendApp, resumeApp, rollbackApp, listPublicationEvents,
 } from './publication.mjs';
 import {restrictCreator} from './creator-agreement.mjs';
+import {getAppCapabilities, setAppCapabilities} from './runtime-capabilities.mjs';
 
 const creatorRestriction = async (ctx, action) => {
   const memberId = ctx.body?.memberId;
@@ -45,6 +46,7 @@ const creatorRestriction = async (ctx, action) => {
 
 const DEFAULT_CREATOR_RESTRICTIONS = Object.freeze({restrictCreator});
 const DEFAULT_REGISTRATION = Object.freeze({getRegistration, setRegistration});
+const DEFAULT_RUNTIME_CAPABILITIES = Object.freeze({getAppCapabilities, setAppCapabilities});
 
 
 const json = (status, body) => Response.json(body, {
@@ -121,6 +123,20 @@ const ROUTES = [
 
   // Review queue. A reviewer reads the report produced at upload, not a
   // description written by the uploader.
+  ['GET', '/open/api/v1/apps/:appId/capabilities', 'admin.app.capabilities',
+    async (ctx) => ({
+      ...(await ctx.runtimeCapabilities.getAppCapabilities(ctx.env,{appId:ctx.params.appId})),
+      requestId:ctx.requestId,
+    })],
+  ['PUT', '/open/api/v1/apps/:appId/capabilities', 'admin.app.capabilities',
+    async (ctx) => ({
+      ...(await ctx.runtimeCapabilities.setAppCapabilities(ctx.env,{
+        appId:ctx.params.appId,capabilities:ctx.body,actor:ctx.actor,requestId:ctx.requestId,
+      })),
+      requestId:ctx.requestId,
+    })],
+
+
   ['GET', '/open/api/v1/reviews', 'admin.app.review', async (ctx) => ({
     ...(await listReviewQueue(ctx.env, {limit: ctx.url.searchParams.get('limit')})),
     requestId: ctx.requestId,
@@ -215,6 +231,7 @@ export function createAdminApi({
   authorizeOperation = authorize,
   registration = DEFAULT_REGISTRATION,
   creatorRestrictions = DEFAULT_CREATOR_RESTRICTIONS,
+  runtimeCapabilities = DEFAULT_RUNTIME_CAPABILITIES,
 }) {
   if (typeof csrfSecret !== 'string' || csrfSecret.length < 32) {
     throw new Error('WORKER_CONFIGURATION_INVALID');
@@ -283,7 +300,7 @@ export function createAdminApi({
 
         const data = await route.handler({
           env, actor, request, url, params: route.params, requestId, body,
-          csrfToken, csrfSecret, registration, creatorRestrictions,
+          csrfToken, csrfSecret, registration, creatorRestrictions, runtimeCapabilities,
         });
         return json(200, {data});
       } catch (error) {

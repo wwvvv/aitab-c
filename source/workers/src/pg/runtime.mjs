@@ -15,6 +15,7 @@ import {
 import {clientsForDevice, hasReleasedClient, deviceFromHint} from '../runtime/clients.mjs';
 import {runtimeOrigin, hostOrigin, framePolicy, originOf} from '../runtime/domain.mjs';
 import {shareUrl} from './catalog.mjs';
+import {signRuntimeServiceProof} from './runtime-service-proof.mjs';
 
 export {runtimeOrigin, hostOrigin, framePolicy};
 
@@ -269,7 +270,7 @@ export async function consumeTicket(env, {actorId, ticketId, secret, runtimeOrig
        VALUES ($1,$2,$3,$4,$5,$6,$7)`,
       [sessionId, actorId, row.app_id, row.release_id, ticketId, row.origin, nonce],
     );
-
+    const runtimeServiceProof=signRuntimeServiceProof(env,{appId:row.app_id,sessionId,releaseId:row.release_id});
     return {
       sessionId,
       appId: row.app_id,
@@ -280,6 +281,9 @@ export async function consumeTicket(env, {actorId, ticketId, secret, runtimeOrig
       entryUrl: `${row.origin}/${encodeURIComponent(row.app_id)}/${encodeURIComponent(row.version)}/`,
       bridgeNonce: nonce,
       framePolicy: framePolicy(env),
+      services: typeof env?.RUNTIME_RATE_LIMITER?.limit==='function',
+      ai: false,
+      ...(runtimeServiceProof?{runtimeServiceProof}:{}),
     };
   });
 }

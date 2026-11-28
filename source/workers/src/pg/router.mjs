@@ -602,6 +602,9 @@ function match(method, path) {
   return null;
 }
 
+import {createRuntimeServices,runtimeServicePreAuth} from './runtime-services.mjs';
+const servicePrefix='/api/v1/runtime/';
+const servicePaths=new Map(createRuntimeServices().map(([method,path,handler])=>[path,{key:method+' '+path,handler,params:{},interfaceName:path.slice(servicePrefix.length).replace('/','.')}]));
 import {withClient} from '../db/pg.mjs';
 export function createPgApi({env, csrfSecret, withClientImpl}) {
   const identity = createIdentity({env, csrfSecret, withClientImpl});
@@ -628,9 +631,16 @@ export function createPgApi({env, csrfSecret, withClientImpl}) {
           return json(200, {data: result});
         }
 
-        const route = match(method, url.pathname);
+        const service=method==='POST'&&servicePaths.get(url.pathname);
+        const route = service || match(method, url.pathname);
         if (!route) throw Object.assign(new Error('请求不存在'), {status: 404, code: 'NOT_FOUND'});
 
+        let runtimeServiceClaims;
+        if(service){
+          const check=await runtimeServicePreAuth(request,{env,limiter:env.RUNTIME_RATE_LIMITER,interfaceName:service.interfaceName});
+          if(check instanceof Response)return check;
+          runtimeServiceClaims=check.claims;
+        }
         const token = identity.tokenFrom(request);
         const allowAnonymous = ANONYMOUS_OK.has(route.key) || PRE_SESSION.has(route.key);
         let actorId = '';
@@ -661,7 +671,7 @@ export function createPgApi({env, csrfSecret, withClientImpl}) {
 
         return await route.handler({
           env, request, url, params: route.params, requestId, actorId, identity, csrfSecret,
-          withClientImpl, desktop,
+          withClientImpl, desktop,runtimeServiceClaims,runtimeRateLimited:Boolean(runtimeServiceClaims),
         });
       } catch (error) {
         const status = Number(error?.status) || 500;
