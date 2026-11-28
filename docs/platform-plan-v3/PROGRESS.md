@@ -50,6 +50,14 @@
 - **首页线上回执（Access 已登录）：** 从桌面首页发出原生 `OPTIONS`，`/api/v1/auth/login` 返回 204，`Access-Control-Allow-Origin` 精确为 `https://aitab-s5.os-063.workers.dev`，`Access-Control-Allow-Credentials: true`；`/open/api/v1/ping` 同为 204，两头均不存在，符合 S5 管理名单为空。对旧创作者、`null`、`*` 及正式域来源尝试指定 `Origin` 时，页面请求失败；网络事件也不能证明目标收到指定的来源。其中 `null` 向量看到 204 回显测试站来源，没有验证线上接收的 Origin 为 `null`。这些向量不计线上通过或业务失败，不据此回退。不读取 Cookie 或导出登录凭据。
 - 补充：匿名 curl 携旧创作者来源、`null`、`https://evil.example` 向登录接口发出 OPTIONS，均收到 403，未获可归因于 Worker 的预检响应。不将这三条计作 Worker 负例。
 
+**S6 F1 开工与 F2 迁移前置核对。** F1 改动范围：创作者发布规范、三入口与运行域决策、P8 三份验收清单、P13-02、样例和文档校验。P8 新编号不继承旧测试通过状态。
+
+F2 的 `display` 不能在存量数据库直接换约束：对本地测试库只读分组得到 `fullscreen=3`、`page=1`、`viewport-fullscreen=4`、`window=1`。唯一旧行是 `catalog_targets` 的平板目标，已经验证、发行已发布；`publication.mjs` 写此表，目录查询也从此表读取。不能把旧设备证据当成新显示模式的证据。未删除或重写历史目标，未访问远端数据库。
+
+**F1 规范验收通过。** `python checks/validate_docs.py --schema`：25 项通过，2 项可选检查未在该命令启用；三份清单同文，共 176 项。P8-01–43 中 42 项 pending、P8-25 deferred（待真机），均不计业务通过。正式文档不再引用旧独立创作者域名。Worker 构建通过；Worker＋桌面全量 818 项，809 通过、9 项为原登记 B 类、0 跳过。F1 回退仅涉及本批文档，不影响 S5 及 P2-15。
+
+**F2 存量边界待决。** 直接验证新约束会被上述已发布 `page` 行拒绝；跳过历史行验证不是全表通过，原地改 `display` 也不能证明新模式经过平板验证。建议保留原版本与原证据，对历史目标停止签发新运行票据；新候选版本按允许模式取得平板证据后另行发布。不把该处置当成已批准的停用或迁移。P8-43 未验收。
+
 ### 原部署方案（历史）
 
 S4 已确认通过。S5 只验证一个测试主站：浏览器 → 受保护的 workers.dev → Worker → 禁用缓存的 Hyperdrive → TCP VPC Service → 独立 Tunnel → HD-HL 测试库。沿用已选方案 B，不开放公网 5432，不碰生产域、DNS、WAF、Access 策略、旧库或旧 Tunnel。本方案只依据本地源码与既有记录；未登录 Cloudflare、未 SSH，账户能力、费用及服务器现状均未复核。
@@ -80,7 +88,7 @@ S4 已确认通过。S5 只验证一个测试主站：浏览器 → 受保护的
 3. **独立连接器。** 新建专属 OS 服务用户、配置及凭据目录、独立的 `cloudflared` 服务单元或容器，不覆盖旧服务。宿主进程可经已有回环映射；若容器运行，使用限定的私有容器网络和 PG 地址，不能把容器的 `127.0.0.1` 当宿主。只允许连接器到测试 PG 目标以及 [Tunnel 所需出站](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/)；不新增公网入站，不公布数据库 hostname。验证服务独立在线、目标可达，原 Tunnel 与端口映射未改。
 4. **最小权限。** 运行角色仅 `LOGIN`，非 owner、非超级用户，无 `CREATEDB/CREATEROLE/BYPASSRLS`、无 DDL；仅新库 `CONNECT`、`aitab_lite` 的 `USAGE`。检查经 `PUBLIC`/角色继承得到的有效权限，保留 RLS。按本批代码路径授予下表，不用 `ALL TABLES`、全序列或默认未来表授权。
 
-最终授权表（运行角色仅用于 S5 冒烟，不是注册、资料管理或生产通用角色）。每个读写列见 [`tools/s5-runtime-grants.sql`](../../tools/s5-runtime-grants.sql)。表名均属 `aitab_lite`。
+最终授权表（运行角色仅用于 S5 冒烟，不是注册、资料管理或生产通用角色）。每个读写列见仓库文件 `tools/s5-runtime-grants.sql`。表名均属 `aitab_lite`。
 
 | 对象 | 允许的操作 |
 |---|---|

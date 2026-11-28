@@ -194,17 +194,17 @@
     },
     {
       "id": "P8",
-      "title": "Creator 与手工上传 HTML5 游戏发行闭环",
+      "title": "创作者四页、zip 包规范与校验、审核发布、桌面 zip 窗口运行",
       "dependsOn": [
         "P7"
       ],
       "document": "steps/P8.md",
       "status": "pending",
       "deliverables": [
-        "Creator 门户项目/应用/版本/审核页面",
-        "手工上传 HTML5 游戏包：上传、校验、审核、冻结、发布、运行",
-        "发布原子性与回退",
-        "一个真实 HTML5 游戏完成获取与运行"
+        "web.aitab.de/creator 四页与主站登录",
+        "zip 包规范、本地/服务端校验与一致性",
+        "审核清单、预览、原子发布与回退",
+        "桌面 kind:'zip' iframe 窗口运行及完整闭环证据"
       ],
       "not_in_scope": [
         "不绑定 OpenGame，不做引擎侧生成与构建",
@@ -212,7 +212,7 @@
       ],
       "stop_conditions": [
         "游戏包校验无法拒绝篡改与越权资源：停止发布",
-        "G07 未完成：运行域相关验收标记推迟"
+        "G07 证书与路由未开通：运行域相关验收推迟"
       ]
     },
     {

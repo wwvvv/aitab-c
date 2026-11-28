@@ -2,9 +2,9 @@
   "documentVersion": "3.0",
   "status": "passed",
   "checkCount": 27,
-  "passedCount": 26,
+  "passedCount": 25,
   "failedCount": 0,
-  "skippedCount": 1,
+  "skippedCount": 2,
   "checks": [
     {
       "name": "JSON syntax",
@@ -16,7 +16,7 @@
       "name": "UTF-8 document text",
       "status": "pass",
       "passed": true,
-      "detail": "61 Markdown files"
+      "detail": "68 Markdown files"
     },
     {
       "name": "Markdown code fences",
@@ -46,7 +46,7 @@
       "name": "Decision IDs",
       "status": "pass",
       "passed": true,
-      "detail": "42 unique product baseline entries"
+      "detail": "43 unique product baseline entries"
     },
     {
       "name": "Stage IDs",
@@ -76,13 +76,13 @@
       "name": "Acceptance IDs unique",
       "status": "pass",
       "passed": true,
-      "detail": "144 checks"
+      "detail": "176 checks"
     },
     {
       "name": "Acceptance text matches in three places",
       "status": "pass",
       "passed": true,
-      "detail": "144 items identical across acceptance.json, ACCEPTANCE.md and steps/Px.md"
+      "detail": "176 items identical across acceptance.json, ACCEPTANCE.md and steps/Px.md"
     },
     {
       "name": "Acceptance status values",
@@ -112,19 +112,19 @@
       "name": "Latest fixed domains",
       "status": "pass",
       "passed": true,
-      "detail": "{'website': 'https://aitab.de', 'web': 'https://web.aitab.de', 'creator': 'https://creator.aitab.de', 'admin': 'https://open.aitab.de'}"
+      "detail": "{'website': 'https://aitab.de', 'web': 'https://web.aitab.de', 'admin': 'https://open.aitab.de'}"
     },
     {
       "name": "No obsolete product domains",
       "status": "pass",
       "passed": true,
-      "detail": "Only final product domains and unset isolation domain"
+      "detail": "No obsolete product domain references"
     },
     {
-      "name": "Unselected runtime domain remains unset",
+      "name": "Selected runtime domain is fixed",
       "status": "pass",
       "passed": true,
-      "detail": "No domain ownership fabricated"
+      "detail": "https://app.aitab.de"
     },
     {
       "name": "No unpublished client downloads",
@@ -139,10 +139,10 @@
       "detail": "13 vectors consistent, 10 public statuses covered"
     },
     {
-      "name": "Mobile viewport contract",
+      "name": "Device declarations",
       "status": "pass",
       "passed": true,
-      "detail": "mobile=true 使用 viewport-fullscreen；mobile=false 不声明 runtime.mobile"
+      "detail": "Only the mobile-enabled example declares a mobile target"
     },
     {
       "name": "JSON Schema examples",
@@ -164,16 +164,16 @@
     },
     {
       "name": "Delivered file checksums",
-      "status": "pass",
-      "passed": true,
-      "detail": "65 file digests match"
+      "status": "skipped",
+      "passed": false,
+      "detail": "Not requested in this run; pass --checksums"
     }
   ],
   "scope": "documentation only; project functionality, cloud and VPS deployment were not tested",
   "functionalAcceptance": {
-    "total": 144,
-    "passed": 74,
-    "pending": 12,
-    "deferred": 58
+    "total": 176,
+    "passed": 66,
+    "pending": 54,
+    "deferred": 56
   }
 }

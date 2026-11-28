@@ -55,8 +55,8 @@
     {
       "id": "D08",
       "topic": "创作者端",
-      "decision": "creator.aitab.de 承担应用与游戏创作、项目管理、审核提交、发行及收益管理。",
-      "source": "创作者中心独立",
+      "decision": "创作者后台位于 web.aitab.de/creator，沿用主站用户登录会话；不设独立域名、Worker 或 OIDC client。",
+      "source": "创作者后台与主站统一身份",
       "status": "confirmed_product_baseline"
     },
     {
@@ -244,21 +244,28 @@
     {
       "id": "D35",
       "topic": "运行隔离",
-      "decision": "第三方应用、AI 生成代码与可执行预览使用独立安全运行域；可信官方应用优先路径路由。",
-      "source": "精简域名与安全例外",
+      "decision": "第三方 zip 应用仅在桌面 iframe 窗口运行，地址为 https://app.aitab.de/<appId>/<version>/；预览使用 /preview/<previewSession>/；不提供新标签页打开。",
+      "source": "zip 应用运行隔离",
+      "status": "confirmed_product_baseline"
+    },
+    {
+      "id": "D43",
+      "topic": "创作者应用类型",
+      "decision": "MVP 仅启用 zip 应用类型；type 字段预留扩展。",
+      "source": "创作者中心 v3.1",
       "status": "confirmed_product_baseline"
     },
     {
       "id": "D36",
       "topic": "范围聚焦",
-      "decision": "本工程不包含 DDLI 展示站、阿里云 OSS、ESA 短链和 ddli.cn 接入。产品入口仅为 aitab.de 及其已列子域，全部流量经 Cloudflare。",
+      "decision": "本工程不包含 DDLI 展示站、阿里云 OSS、ESA 短链和 ddli.cn 接入。产品入口为 aitab.de、www.aitab.de、web.aitab.de、open.aitab.de；app.aitab.de 是 zip 运行基础设施主机。",
       "source": "先完成 AiTab",
       "status": "confirmed_product_baseline"
     },
     {
       "id": "D37",
       "topic": "管理员身份",
-      "decision": "open.aitab.de 是平台管理后台，普通用户中心继续内置于用户端，创作者权限由 Creator 管理。",
+      "decision": "open.aitab.de 是平台管理后台，普通用户中心继续内置于用户端；创作者后台权限由主站管理。",
       "source": "最新管理域名职责",
       "status": "confirmed_product_baseline"
     },

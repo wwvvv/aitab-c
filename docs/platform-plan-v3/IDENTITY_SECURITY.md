@@ -4,11 +4,11 @@
 
 ## 1. 统一用户与独立会话
 
-一个 `user_id` 关联 WebOS、Creator 与各应用身份。平台采用维护中的身份实现，选型与版本在 P0 记录；OAuth/OIDC 协议与加密算法使用经过维护的库。标准授权码流程使用 PKCE、state、nonce、精确回调白名单和服务端代码兑换。[AUTH01](SOURCES.md#auth01)
+一个 `user_id` 关联 WebOS、Creator 与各应用身份。创作者后台是 `web.aitab.de/creator` 的权限位，复用主站用户会话，不是管理员会话或独立 Origin/client。平台采用维护中的身份实现，选型与版本在 P0 记录；OAuth/OIDC 协议与加密算法使用经过维护的库。标准授权码流程使用 PKCE、state、nonce、精确回调白名单和服务端代码兑换。[AUTH01](SOURCES.md#auth01)
 
-各可信 Origin 分别建立 host-only、Secure、HttpOnly 会话 Cookie；使用 `__Host-` 前缀时 Path 为 `/`。SameSite 按登录流程验证设置，业务写入同时验证 Origin/CSRF。同一注册域的子域可能是 same-site，但仍是不同 origin；SameSite 本身不能替代 CSRF 和资源授权。
+各可信 Origin 分别建立 host-only、Secure、HttpOnly 会话 Cookie；使用 `__Host-` 前缀时 Path 为 `/`。`web.aitab.de` 的 Creator 路径共享主站会话，但不使用管理员会话。SameSite 按登录流程验证设置，业务写入同时验证 Origin/CSRF。同一注册域的子域可能是 same-site，但仍是不同 origin；SameSite 本身不能替代 CSRF 和资源授权。
 
-统一登录后的 Creator 只获得创作者业务权限。Admin 采用独立管理员会话及更严格的认证；普通用户或创作者会话不能直接升级为管理员身份。
+Creator 仅获得创作者业务权限并沿用主站会话。Admin 采用独立管理员会话及更严格的认证；普通用户或创作者会话不能直接升级为管理员身份。
 
 ## 2. 后台 open.aitab.de
 
@@ -48,7 +48,7 @@ Service Bindings 是私有调用机制，不是用户身份传播机制；绑定
 
 `web.aitab.de/apps/*` 中的代码属于同一 Origin，只承载平台审查并愿意共同承担同源风险的官方可信代码。LocalStorage/IndexedDB/OPFS 名称前缀只是组织方式。[WEB01](SOURCES.md#web01)
 
-第三方应用、AI 生成 HTML/JS、游戏、设计原型、可执行用户文件在独立注册运行域的独立 Origin 运行。父域会话 Cookie 不共享到运行域。iframe 使用经过应用能力审查的 sandbox、Permissions-Policy 和 CSP，授权消息严格检查 `event.origin`、`event.source`、通道 nonce、消息版本及参数。
+第三方 zip 应用、AI 生成代码与可执行预览在固定运行域 `https://app.aitab.de/<appId>/<version>/` 运行；预览使用 `/preview/<previewSession>/`。父域会话 Cookie 不共享到运行域。桌面 iframe sandbox 恰为 `allow-scripts`，不含 `allow-same-origin`；消息校验 `event.source`、`event.origin === "null"`、`frameToken`、消息版本及参数。
 
 可信编辑器中的预览同样属于不可信执行内容。用户上传 SVG/HTML 等主动内容按类型隔离或作为附件下载，不能直接放在系统 Origin 执行。
 
@@ -102,8 +102,8 @@ Service Bindings 是私有调用机制，不是用户身份传播机制；绑定
 
 ### 8.4 运行域 Cookie 隔离验收
 
-- 主站 Cookie 域名精确为 `web.aitab.de`（host-only），`Domain` 属性不写父域。
-- 运行域请求携带的任何主站 Cookie 数为 0；浏览器开发者工具 Network 面板逐请求核对。
-- 运行域响应不设置能写回主站的 Cookie。
-- 运行域 iframe 的 `sandbox` 不含 `allow-same-origin`（除非该应用另行审核通过）；`Permissions-Policy` 关闭 cookie 访问相关能力。
-- 跨域消息校验 `event.origin`、`event.source`、通道 nonce 与消息版本，四项缺一即丢弃。
+- `web.aitab.de` 与 `open.aitab.de` 会话 Cookie 必须 host-only，不得设置 `Domain=.aitab.de`；建议使用 `__Host-` 前缀。
+- 从 `app.aitab.de` 发起的请求不能携带主站或管理后台会话 Cookie；运行域响应不设置能写回主站的 Cookie。
+- 运行域直接文档访问（`Sec-Fetch-Dest` 不是 `iframe`）须 302 到 `web.aitab.de/`，响应包含 `Vary: Sec-Fetch-Dest`。
+- 运行域 iframe sandbox 恰为 `allow-scripts`，不含 `allow-same-origin`；其源为不透明源。
+- 跨域消息须同时校验 `event.source`、`event.origin === "null"` 与 `frameToken`，缺一即丢弃。

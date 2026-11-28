@@ -108,7 +108,7 @@ def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool 
 
     decisions = parsed.get('decisions.json', {}).get('decisions', [])
     ids = [d.get('id') for d in decisions]
-    record('Decision IDs', len(ids) == 42 and len(set(ids)) == len(ids), f'{len(ids)} unique product baseline entries')
+    record('Decision IDs', len(ids) == 43 and len(set(ids)) == len(ids), f'{len(ids)} unique product baseline entries')
 
     stage_items = parsed.get('stages.json', {}).get('stages', [])
     stage_ids = [s.get('id') for s in stage_items]
@@ -125,7 +125,7 @@ def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool 
 
     ac = parsed.get('acceptance.json', {}).get('items', [])
     ac_ids = [a.get('id') for a in ac]
-    record('Acceptance IDs unique', len(ac) == 144 and len(set(ac_ids)) == len(ac_ids), f'{len(ac)} checks')
+    record('Acceptance IDs unique', len(ac) == 176 and len(set(ac_ids)) == len(ac_ids), f'{len(ac)} checks')
 
     master = acceptance_table(ROOT / 'ACCEPTANCE.md')
     drift = []
@@ -147,7 +147,7 @@ def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool 
     if delivery:
         record('Delivery acceptance remains pending',
                all(a.get('status') == 'pending' and a.get('evidence') == [] for a in ac),
-               'Delivery snapshot: all 144 functional checks pending')
+               'Delivery snapshot: all 176 functional checks pending')
     else:
         skip('Delivery acceptance remains pending', 'Pass --delivery for the pre-implementation snapshot check')
     record('Passed checks have evidence',
@@ -178,18 +178,18 @@ def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool 
     origins = domains.get('origins', {})
     record('Latest fixed domains',
            origins == {'website': 'https://aitab.de', 'web': 'https://web.aitab.de',
-                       'creator': 'https://creator.aitab.de', 'admin': 'https://open.aitab.de'},
+                       'admin': 'https://open.aitab.de'},
            str(origins))
     old = []
     for p in docs + [p for p in files if p.suffix == '.json' and p.name != 'DOCUMENT_CHECK.json']:
         for v in ['admin.aitab.de', 'uc.aitab.de', 'go.aitab.de', 'video.aitab.de',
-                  'design.aitab.de', 'slides.aitab.de', 'aitab-apps.de']:
+                  'design.aitab.de', 'slides.aitab.de', 'aitab-apps.de', 'creator.' + 'aitab.de']:
             if v in p.read_text(encoding='utf-8'):
                 old.append(f'{p.relative_to(ROOT)}: {v}')
-    record('No obsolete product domains', not old, '; '.join(old) or 'Only final product domains and unset isolation domain')
-    record('Unselected runtime domain remains unset',
-           domains.get('runtimeDomain') is None and domains.get('runtimeDomainConfigKey') == 'APP_RUNTIME_DOMAIN',
-           'No domain ownership fabricated')
+    record('No obsolete product domains', not old, '; '.join(old) or 'No obsolete product domain references')
+    record('Selected runtime domain is fixed',
+           domains.get('runtimeDomain') == 'https://app.aitab.de',
+           str(domains.get('runtimeDomain')))
 
     clients = parsed.get('examples/client-registry.json', {}).get('clients', [])
     record('No unpublished client downloads',
@@ -233,16 +233,9 @@ def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool 
            ', '.join(case_errors) or f'{len(vectors)} vectors consistent, {covered} public statuses covered')
 
     manifests = [parsed.get(f'examples/app-manifest.{s}.json', {}) for s in ['web-app', 'web-game']]
-    mv = []
-    for name, m in zip(['web-app', 'web-game'], manifests):
-        comp = m.get('compatibility', {}).get('mobile')
-        rt_mobile = m.get('runtime', {}).get('mobile')
-        if comp is True and (not rt_mobile or rt_mobile.get('display') != 'viewport-fullscreen'):
-            mv.append(f'{name}: mobile=true 但 runtime.mobile 缺失或非 viewport-fullscreen')
-        if comp is False and rt_mobile is not None:
-            mv.append(f'{name}: mobile=false 但声明了 runtime.mobile')
-    record('Mobile viewport contract', not mv,
-           '; '.join(mv) or 'mobile=true 使用 viewport-fullscreen；mobile=false 不声明 runtime.mobile')
+    record('Device declarations', manifests[0].get('devices', {}).get('mobile') == 'viewport-fullscreen'
+           and 'mobile' not in manifests[1].get('devices', {}),
+           'Only the mobile-enabled example declares a mobile target')
 
     if strict_schema:
         try:
@@ -254,22 +247,10 @@ def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool 
             record('JSON Schema examples', not schema_errors, '; '.join(schema_errors) or 'Schema and both manifests validated')
 
             negative = []
-            bad_window = json.loads(json.dumps(manifests[0]))
-            bad_window['runtime']['mobile']['display'] = 'window'
-            if validator.is_valid(bad_window):
-                negative.append('mobile 使用 window 未被拒绝')
-            bad_mobile = json.loads(json.dumps(manifests[1]))
-            bad_mobile['runtime']['mobile'] = {'display': 'viewport-fullscreen'}
-            if validator.is_valid(bad_mobile):
-                negative.append('compatibility.mobile=false 时声明 runtime.mobile 未被拒绝')
-            bad_lazy = json.loads(json.dumps(manifests[1]))
-            bad_lazy['localization']['preloadOnAdd'] = True
-            if validator.is_valid(bad_lazy):
-                negative.append('strategy=lazy 配 preloadOnAdd=true 未被拒绝')
-            bad_online = json.loads(json.dumps(manifests[0]))
-            bad_online['localization'] = {'strategy': 'online', 'preloadOnAdd': True, 'offlineSupport': True}
-            if validator.is_valid(bad_online):
-                negative.append('strategy=online 配 preloadOnAdd/offlineSupport=true 未被拒绝')
+            for overrides in ({'devices': {'desktop': 'page'}}, {'devices': {'tablet': 'tab'}},
+                              {'permissions': ['storage.read']}, {'entry': '../index.html'}):
+                if validator.is_valid({**manifests[0], **overrides}):
+                    negative.append(str(overrides))
             record('JSON Schema negative cases', not negative, '; '.join(negative) or '4 invalid manifests rejected')
         except ImportError:
             record('JSON Schema examples', False, '--schema needs jsonschema installed; no dependency installed automatically')

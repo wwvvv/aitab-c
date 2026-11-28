@@ -4,7 +4,7 @@
 
 - `app-manifest.schema.json`：draft2020-12契约；校验权限声明格式，不授予权限。条件规则：`compatibility.mobile=true` 时 `runtime.mobile.display` 必填且固定 `viewport-fullscreen`；`mobile=false` 时不得出现 `runtime.mobile`；`localization.strategy=lazy` 时 `preloadOnAdd` 必须为 false；`strategy=online` 时 `preloadOnAdd` 与 `offlineSupport` 必须为 false。
 - `app-manifest.web-app.json`、`app-manifest.web-game.json`：虚构应用测试样例，设备值不代表实际应用已适配。
-- `domains.json`：最新固定域名、未定运行域与身份issuer建议。
+- `domains.json`：官网、WebOS、管理后台与创作者后台路径，以及已选定的运行域主机名；不代表 DNS/TLS 已开通。
 - `client-registry.json`：所有客户端初始planned；实际发布后才能标为可下载/可用。
 - `runtime-resolver-cases.json`：授权完成后的能力解析测试向量。
 - `invitation-cases.json`：并发、来源权益与可见性测试场景。

@@ -1,6 +1,6 @@
 # 实施待验证项与批准记录
 
-> 已作废（2026-11-27）：以 [CREATOR_PUBLISHING.md（v3.1）](../CREATOR_PUBLISHING.v3.1.md) 与 [PROGRESS.md](../PROGRESS.md) 为准，原因：下表及后文 G07 要求另选注册域的记录已由 `app.aitab.de` 方案替代，真实部署仍待验收。
+> 本文件保留既有环境盘点和批准记录。运行域统一为 `https://app.aitab.de`；G07 门禁只验收 DNS、Universal SSL 与 Worker 路由实际开通状态。
 
 日期：2026-11-27（P0 盘点后更新）。下列参数不影响需求文档完成，仅在对应实施阶段成为门禁。
 
@@ -13,8 +13,8 @@
 | G03 | HD-HL 磁盘容量/OS/已装服务/PG 版本/公网IP/防火墙/备份现状 | P0/P2 | confirmed | 磁盘 98 GiB（ext4）；OS Debian GNU/Linux 12 (bookworm)；内核 6.1.0-52-amd64；PostgreSQL 18.6；公网 199.47.242.116；防火墙 iptables: INPUT policy ACCEPT；1PANEL_BASIC/BEFORE/AFTER 链已建但未挂载到 INPUT，实际不生效；服务 postgresql(容器), docker, 1panel-core, openresty(容器), redis(容器), mysql(容器), ssh, cloudflared, cron；备份 10 2 * * * 保留 7 份 sql；路径 /opt/1panel/backup/tmp (本地暂存，上传后清空); GoogleDrive 1panel-Backup/199.47.242.116/。**2026-11-27 实测回填**，采集自 [G03_INTAKE.md](G03_INTAKE.md) |
 | G04 | Hyperdrive/VPC/Tunnel、TLS和数据库角色 | P0/P2/P13 | confirmed | 5432 对公网=closed，公网 IP=fixed，出站=open。**选定 方案 A：Cloudflare IP 白名单 + TLS verify-full**。5432 不对整个公网开放；未批准不改防火墙、不装隧道 |
 | G05 | Cloudflare账户、预算、资源配额 | 各阶段 | confirmed | 开发即用 Workers Paid。WfP 与 Containers 单独批准，v3.0 不开通 Containers。触达消费上限会使账号下全部 Worker 拒绝新请求。**2026-11-27 批准 [P1_CLOUD_AUTH.md](P1_CLOUD_AUTH.md) 第 1 节第 1–12 项**；P1-10 的告警阈值 50% / 80% 随账户侧落地 |
-| G06 | OIDC实现与用户/Creator登录流程 | P2 | pending | **2026-11-27：密码登录 + 会话 Cookie 已落地并验证**（[P2_REPORT.md](P2_REPORT.md) 第 3 节）；OIDC 授权码 + PKCE 未选定实现，P2-03 因此 pending。选定后补协议兼容与安全测试 |
-| G07 | 独立注册运行域、通配符DNS/证书 | P3/P4 | deferred | P3 结束前完成；域名可用与所有权、隔离/嵌入测试。**2026-11-27：P3 结束时未满足**，运行域未选定（`examples/domains.json` 中 `runtimeDomain` 仍为 null），P3-11 记 deferred；补齐依赖 G03 的 HD-HL 盘点。P4 的真实域名隔离验收因此推迟，先用本地多端口模拟。**2026-11-27：P4 已用 `:18287` 宿主 + `:18288` 运行域替身完成隔离策略验证（跨源无 CORS、`frame-ancestors` 只含宿主源、运行域无 Cookie、会话 Cookie host-only）**，真实域名下重跑同一组断言待 G07 |
+| G06 | OIDC实现与用户/Creator登录流程 | P2 | pending | **2026-11-27：密码登录 + 会话 Cookie 已落地并验证**（[P2_REPORT.md](P2_REPORT.md) 第 3 节）；Creator 后台沿用 `web.aitab.de` 用户会话，不设独立 client；OIDC 授权码 + PKCE 未选定实现，P2-03 因此 pending。选定后补协议兼容与安全测试 |
+| G07 | `app.aitab.de` DNS、Universal SSL 与 Worker 路由 | P3/P4/P8 | deferred | 运行主机名已定为 `https://app.aitab.de`，正式路径 `/<appId>/<version>/`、预览路径 `/preview/<previewSession>/`；需实际开通 DNS、Universal SSL 与 Worker 路由，并验证隔离/嵌入。**2026-11-27：**本地多端口模拟已验证跨源无 CORS、`frame-ancestors` 仅含宿主源、运行域无 Cookie、会话 Cookie host-only；真实域名下重跑同一组断言待 G07。该记录不表示 DNS/TLS 已开通。
 | G08 | 支付商户、区域、币种、退款与结算规则 | P7/P13 | pending | 测试通道；真实付款/提现授权 |
 | G09 | AI供应商、商业调用范围、模型/价格版本 | P7及引擎 | pending | 实际调用、预算与日志策略批准 |
 | G10 | 五个上游仓库commit/锁文件及许可范围 | P0及各引擎 | pending | UPSTREAM_LOCK、授权/署名记录、构建证据 |
@@ -58,11 +58,11 @@
 
 ## 2026-11-27 · P8 运行域状态
 
-> 已作废（2026-11-27）：以 [CREATOR_PUBLISHING.md（v3.1）](../CREATOR_PUBLISHING.v3.1.md) 与 [PROGRESS.md](../PROGRESS.md) 为准，原因：宿主源预览不能作为不同源运行证据。
+> 本历史记录已作废（2026-11-27）：宿主源预览不构成不同源运行证据。当前运行域与验收基线见本文件 G07、[CREATOR_PUBLISHING.v3.1.md](../CREATOR_PUBLISHING.v3.1.md) 与 [PROGRESS.md](../PROGRESS.md)。
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 预览 origin | 宿主源替代 | `APP_RUNTIME_ORIGIN` 指向宿主，预览路径 `/preview/<releaseId>/`；真实运行域待 G07 |
+| 预览 origin | 本地隔离模拟 | 本地向量不代表真实运行域；正式路径为 `https://app.aitab.de/preview/<previewSession>/`，实际 DNS/TLS/路由待 G07 |
 | 真机运行证据 | 未采集 | P8-09 与 P8-11 标 deferred，需 Android 与 iOS 实机 |
 | OpenGame / Containers / 渲染 | 未启用 | 与本阶段范围一致 |
 
@@ -104,5 +104,5 @@ SSH 只读采集于 HD-HL（`199.47.242.116:22109`），15 项全部实测，无
 | 门禁 | 状态 | 依据 |
 |---|---|---|
 | G14 | confirmed | 本地演练实测指标已录；备份频率/保留/格式/路径四项实测齐备 |
-| G07 | deferred 不变 | 运行域未选定，与 G03 无强依赖；选定后写入 `examples/domains.json` |
+| G07 | deferred | 运行主机名固定为 `https://app.aitab.de`，实际 DNS、Universal SSL、Worker 路由待 G07 开通验收 |
 | P2-10 | passed | 验收对象改为本地隔离演练的实测指标；HD-HL 网盘备份的还原由账号所有者自行执行，本工程不采集该 RPO/RTO |

@@ -46,7 +46,7 @@ web.aitab.de 为 WebOS 与手机 PWA 的统一入口。
 
 ### D08 · 创作者端
 
-creator.aitab.de 承担应用与游戏创作、项目管理、审核提交、发行及收益管理。
+创作者后台位于 `web.aitab.de/creator`，沿用主站用户登录会话；不设独立域名、Worker 或 OIDC client。
 
 ### D09 · 管理端
 
@@ -154,15 +154,15 @@ OpenGame 源码、素材、模板及模型授权以用户已取得完整授权�
 
 ### D35 · 运行隔离
 
-第三方应用、AI 生成代码与可执行预览使用独立安全运行域；可信官方应用优先路径路由。
+第三方 zip 应用仅在 `https://app.aitab.de/<appId>/<version>/` 运行，且只在桌面 iframe 窗口打开，不提供新标签页运行；MVP 仅启用 zip 类型，`type` 字段预留扩展。
 
 ### D36 · 范围聚焦
 
-本工程不包含 DDLI 展示站、阿里云 OSS、ESA 短链和 ddli.cn 接入。产品入口仅为 aitab.de 及其已列子域，全部流量经 Cloudflare。
+本工程不包含 DDLI 展示站、阿里云 OSS、ESA 短链和 ddli.cn 接入。产品入口为 aitab.de、www.aitab.de、web.aitab.de、open.aitab.de；app.aitab.de 是 zip 运行基础设施主机。
 
 ### D37 · 管理员身份
 
-open.aitab.de 是平台管理后台，普通用户中心继续内置于用户端，创作者权限由 Creator 管理。
+open.aitab.de 是平台管理后台，普通用户中心继续内置于用户端；创作者后台权限由主站管理。
 
 ### D38 · 交付方式
 
@@ -186,16 +186,15 @@ v3.0 MVP = P0–P6 + P7 测试通道支付与 AI 额度；P8 为手工上传 HTM
 
 ## 4. 固定域名与职责
 
-| 域名 | 职责 | 管理方式 |
+| 域名/路径 | 职责 | 管理方式 |
 |---|---|---|
-| `aitab.de` | 官网、公开应用详情、客户端下载信息 | 官网独立设计；接口契约共享 |
+| `aitab.de` | 官网、公开应用详情、客户端下载信息及公开创作者页 `/creator/{creatorId}` | 官网独立设计；接口契约共享 |
 | `www.aitab.de` | 跳转 `aitab.de` | 保留路径及安全查询参数 |
-| `web.aitab.de` | WebOS、PWA、用户中心、可信官方应用 | 用户端 |
-| `creator.aitab.de` | 应用/游戏创作与发行 | 创作者端 |
+| `web.aitab.de` | WebOS、PWA、用户中心、可信官方应用；创作者后台 `/creator` | 用户端与主站会话 |
 | `open.aitab.de` | Vben Admin 管理后台及管理 API | Access、MFA、管理员授权 |
-| `APP_RUNTIME_DOMAIN` | 第三方代码、AI 预览、可执行作品 | 独立注册域名，采购/验证后填入 |
+| `https://app.aitab.de` | zip 应用及预览隔离运行 | 已选定运行主机名；DNS/TLS/路由由 G07 验收 |
 
-账号认证采用现有域名的路径入口。官方应用按路径适配；新增独立产品域名须单独登记理由和审批。运行域是安全基础设施，不承担另一品牌。
+账号认证采用主站路径入口。官方应用按路径适配；运行域是安全基础设施，不承担另一品牌。
 
 ## 5. 工程实施默认值
 

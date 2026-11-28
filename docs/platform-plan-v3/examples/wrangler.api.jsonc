@@ -1,4 +1,4 @@
-// 业务 Worker 配置样例（用户端 API 与 PWA 入口）。
+// 主站 Worker 配置样例（用户端 API/PWA 与 `/creator/` 后台路径）。
 // 占位符 <...> 在部署前按实际资源替换；本文件不含真实账号 ID、资源 ID、token、连接串。
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -17,7 +17,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     // 静态资源优先直出；仅下列前缀走 Worker first。
-    "run_worker_first": ["/api/*", "/auth/*", "/apps/*/_preview/*"]
+    "run_worker_first": ["/api/*", "/auth/*", "/apps/*/_preview/*", "/creator/*"]
   },
 
   // 双绑定：按用途选择，不按调用点临时切换。
@@ -35,8 +35,7 @@
   ],
 
   "routes": [
-    { "pattern": "web.aitab.de/api/*", "zone_name": "aitab.de" },
-    { "pattern": "web.aitab.de/auth/*", "zone_name": "aitab.de" }
+    { "pattern": "web.aitab.de/*", "zone_name": "aitab.de" }
   ],
 
   // 未受保护的备用入口一律关闭，或同样挂 Access。

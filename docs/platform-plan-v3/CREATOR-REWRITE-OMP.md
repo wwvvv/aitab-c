@@ -31,22 +31,22 @@
 
 | 文件 | 位置 | 改什么 |
 |---|---|---|
-| `CREATOR_PUBLISHING.md` | 全文 | 用 `CREATOR_PUBLISHING.v3.1.md` 覆盖。旧文以 `creator.aitab.de`、Engine Adapter、商品/收益、Workers for Platforms 为主，与 v3.1 不符 |
+| `CREATOR_PUBLISHING.md` | 全文 | 用 `CREATOR_PUBLISHING.v3.1.md` 覆盖。旧文以 旧独立创作者域、Engine Adapter、商品/收益、Workers for Platforms 为主，与 v3.1 不符 |
 | `decisions.json` | D08（约 56–58 行） | 改为：创作者后台在 `web.aitab.de/creator`，沿用主站登录，不单独域名、不单独 Worker、不单独 OIDC client |
 | `decisions.json` | D35（约 247 行） | 改为：第三方 zip 在 `https://app.aitab.de/<appId>/<version>/` 运行，只在桌面 iframe 窗口打开；可新增一条决策：MVP 应用类型只启用 zip，`type` 字段预留；不提供“在新标签页打开” |
-| `FINAL_DECISIONS.md` | §D08 第 47–49 行；域名表第 188–196 行；D35 第 157 行 | 与上同步。域名表删除 `creator.aitab.de` 一行，改为 `web.aitab.de/creator` 路径；`APP_RUNTIME_DOMAIN` 填入 `https://app.aitab.de`（G07 运行域就定这个；DNS/TLS 实际开通仍走 G07，不在文档里假装已经解析） |
-| `DOMAINS_ROUTING.md` | 路由表第 9–17 行；第 39 行“网站/Creator作为独立client”；第 47–53 行入口说明 | 删 `creator.aitab.de` 两行，在 `web.aitab.de` 增加 `/creator/*`（创作者后台，主站会话）。运行域改为固定 `app.aitab.de`，路径 `/<appId>/<version>/*`、`/preview/<previewSession>/*`、`/__aitab/sdk.v1.js`。第 39 行改为 Creator 不是独立 client。官网路径 `/creator/{creatorId}`（公开创作者页）保留，注意不要和后台路径混淆：公开页在 `aitab.de`，后台在 `web.aitab.de/creator` |
+| `FINAL_DECISIONS.md` | §D08 第 47–49 行；域名表第 188–196 行；D35 第 157 行 | 与上同步。域名表删除 旧独立创作者域 一行，改为 `web.aitab.de/creator` 路径；`APP_RUNTIME_DOMAIN` 填入 `https://app.aitab.de`（G07 运行域就定这个；DNS/TLS 实际开通仍走 G07，不在文档里假装已经解析） |
+| `DOMAINS_ROUTING.md` | 路由表第 9–17 行；第 39 行“网站/Creator作为独立client”；第 47–53 行入口说明 | 删 旧独立创作者域 两行，在 `web.aitab.de` 增加 `/creator/*`（创作者后台，主站会话）。运行域改为固定 `app.aitab.de`，路径 `/<appId>/<version>/*`、`/preview/<previewSession>/*`、`/__aitab/sdk.v1.js`。第 39 行改为 Creator 不是独立 client。官网路径 `/creator/{creatorId}`（公开创作者页）保留，注意不要和后台路径混淆：公开页在 `aitab.de`，后台在 `web.aitab.de/creator` |
 | `examples/domains.json` | `origins.creator`（第 7 行）；`runtimeDomain`（第 13–14 行） | `origins` 只保留 website/web/admin 三个；可另加 `creatorPath: "https://web.aitab.de/creator"`。`runtimeDomain` 改为 `"https://app.aitab.de"`，配置键可保留或改为说明“已选定主机名” |
-| `checks/validate_docs.py` | 第 128、150 行验收项数 144；第 179–182 行固定域名；第 190–192 行“运行域必须仍为空”；第 185–188 行过时域名列表 | 项数改为 **176**（144 − 11 个旧 P8 + 43 个新 P8）。固定域名去掉 `creator.aitab.de`。运行域检查改为：必须等于 `https://app.aitab.de`。把 `creator.aitab.de` 加进过时域名列表（旧方案引用必须清零）。改完重跑并更新 `DOCUMENT_CHECK.json`、`CHECKSUMS.sha256` |
-| `ARCHITECTURE.md` | 第 16–22 行示意图（含 `creator.aitab.de`）；第 31 行首期部署 `aitab-creator`；第 74 行 Dynamic Workers | 示意图改为三入口 + `app.aitab.de`。首期部署去掉 `aitab-creator`，创作者页由主站 Worker 提供（`source/admin` monorepo 里单独构建的 creator 应用）。Dynamic Workers / Workers for Platforms 明确为后续，不在 v3.0 开通 |
+| `checks/validate_docs.py` | 第 128、150 行验收项数 144；第 179–182 行固定域名；第 190–192 行“运行域必须仍为空”；第 185–188 行过时域名列表 | 项数改为 **176**（144 − 11 个旧 P8 + 43 个新 P8）。固定域名去掉 旧独立创作者域。运行域检查改为：必须等于 `https://app.aitab.de`。把 旧独立创作者域 加进过时域名列表（旧方案引用必须清零）。改完重跑并更新 `DOCUMENT_CHECK.json`、`CHECKSUMS.sha256` |
+| `ARCHITECTURE.md` | 第 16–22 行示意图（含 旧独立创作者域）；第 31 行首期部署 `aitab-creator`；第 74 行 Dynamic Workers | 示意图改为三入口 + `app.aitab.de`。首期部署去掉 `aitab-creator`，创作者页由主站 Worker 提供（`source/admin` monorepo 里单独构建的 creator 应用）。Dynamic Workers / Workers for Platforms 明确为后续，不在 v3.0 开通 |
 | `README.md` | 域名表第 15–36 行附近 | 同上：Creator 改为路径；运行域写 `app.aitab.de` |
 | `OMP_START.md` | 第 19、25 行 | Creator 改为 `web.aitab.de/creator`；运行域写已选定的 `app.aitab.de`，G07 表示该域的证书与路由实际开通（域名与路径不再另选） |
 | `IDENTITY_SECURITY.md` | 第 7、11 行（WebOS、Creator 与各应用）；第 49–51 行运行隔离；第 103–108 行 §8.4 Cookie 隔离验收 | Creator 不再是独立 Origin / 独立 client，而是 `web.aitab.de/creator` 的权限位（主站会话，不是管理员会话）。§8.4 与新验收 P8-30：`web.aitab.de`、`open.aitab.de` 会话 Cookie 必须 host-only，禁止 `Domain=.aitab.de`，建议 `__Host-` 前缀；从 `app.aitab.de` 发出的请求不能带上主站或管理后台会话。另补：直接访问运行地址（`Sec-Fetch-Dest` 不是 `iframe`）须 302 到 `web.aitab.de`；iframe `sandbox` 不含 `allow-same-origin`；不透明源；跨域消息校验 `event.source` + `event.origin==="null"` + `frameToken`。 |
-| `API_SDK.md` | 第 17 行 CORS 白名单含 `creator.aitab.de`；第 25 行运行域；§SDK 相关段落 | 用户 API 白名单只留 `aitab.de`、`web.aitab.de`。写明运行域静态文件允许 `Access-Control-Allow-Origin: *`（无凭证）是例外，不计入 P2-15 的“通配 0 命中”。补 `/api/v1/creator/*`、`/api/v1/runtime/*` 与 `window.aitab` 能力表（与 xhs `window.xhs` 一一对应），对上 v3.1 第 9、10、12 节 |
+| `API_SDK.md` | 第 17 行 CORS 白名单含 旧独立创作者域；第 25 行运行域；§SDK 相关段落 | 用户 API 白名单仅 `web.aitab.de`。写明运行域静态文件允许 `Access-Control-Allow-Origin: *`（无凭证）是例外，不计入 P2-15 的“通配 0 命中”。补 `/api/v1/creator/*`、`/api/v1/runtime/*` 与 `window.aitab` 能力表（与 xhs `window.xhs` 一一对应），对上 v3.1 第 9、10、12 节 |
 | `DATABASE_MODEL.md` | `catalog_apps`、`catalog_releases`、projects/engine | 增加 `catalog_apps.type` 默认 `zip`；`catalog_releases.nickname_auth`；新表 `rt_cloud_records`、`rt_leaderboard_scores`、`rt_ai_usage`、`app_capability_grants`（v3.1 第 11 节）；`release_reviews.checklist`；预览会话哈希字段；`display` 去掉 `page`/`tab`（先查现有行）。`creator_projects.engine` 保留但 MVP 不写入（O7） |
 | `acceptance.json` / `ACCEPTANCE.md` / `steps/P8.md` | P8-01–P8-11（及 P8-11）；P8 阶段标题与交付物 | 按 v3.1 第 13 节换成 P8-01–P8-43，文案三处必须一致。旧 11 项删除或改号，不要两套并存。P8-25 初始 `deferred`（需真机），其余新项初始 `pending`（已有服务端证据的项等重跑后再标 passed） |
 | `acceptance.json` 等 | **P13-02**（acceptance.json 约 1120 行，ACCEPTANCE.md 第 215 行，steps/P13.md 第 36、67 行） | “四入口”改为“三入口”：官网、WebOS（含 `/creator`）、open 后台；运行域 `app.aitab.de` 的 TLS 可单列或并入此项，但 Creator 不再单独算一个入口 |
-| `acceptance.json` 等 | **P2-15**（ACCEPTANCE.md 第 61 行，steps/P2.md 第 49 行） | CORS 白名单去掉 `creator.aitab.de`。该项此前已 passed，改文案后必须重跑 `tools/p2-acceptance.mjs`（或等价），通过再保持 passed 并更新 `records/P2_REPORT.md` 第 273 行附近的用例 |
+| `acceptance.json` 等 | **P2-15**（ACCEPTANCE.md 第 61 行，steps/P2.md 第 49 行） | CORS 白名单去掉 旧独立创作者域。该项此前已 passed，改文案后必须重跑 `tools/p2-acceptance.mjs`（或等价），通过再保持 passed 并更新 `records/P2_REPORT.md` 第 273 行附近的用例 |
 | `stages.json` | P8（约 196–215 行） | 标题和 deliverables 改为：`web.aitab.de/creator` 四页、zip 包规范/校验、审核发布、桌面 `kind:'zip'` 窗口运行。停止条件仍含 G07（证书与路由未开通则运行域验收推迟） |
 | `TRACEABILITY.md` | D08/D13/D15/D26/D35/D42 行 | 映射改到新 CREATOR_PUBLISHING 与 `app.aitab.de` / `/creator` |
 | `PRODUCT_SCOPE.md` | 第 9 行创作者路径 | 去掉独立创作者域名；MVP 路径改为上传 zip → 预览 → 审核 → 上架 → 桌面窗口运行 |
@@ -79,7 +79,7 @@
 | `source/workers/src/pg/publication.mjs` 约 804–805 行预览 `sandbox` | 改为 `allow-scripts`（不加 forms/popups） |
 | `source/workers/src/packages/inspect.mjs` | `DISPLAYS` 去掉 `page`/`tab`；`permissions` 非空拒绝（`PERMISSIONS_NOT_USED`）；新增 12 种文件类型白名单与“恰好一个 `.html`”、内联脚本/`on*`/`javascript:` 扫描、`__aitab/` 路径拒绝；`fetch(` 等字样出提示；外链扫描的 SVG 命名空间误报按 O3 |
 | `source/workers/src/packages/zip.mjs` | 上限沿用（O1）；可导出给本地 `aitab-check.mjs` 打包 |
-| `source/workers/src/pg/router.mjs`、`src/security/cors.mjs` | CORS 去掉 `creator.aitab.de`；新增 `/api/v1/creator/*`；API 一律 `Cache-Control: no-store` |
+| `source/workers/src/pg/router.mjs`、`src/security/cors.mjs` | CORS 去掉 旧独立创作者域；新增 `/api/v1/creator/*`；API 一律 `Cache-Control: no-store` |
 | 新迁移（不改已有 028/035） | `catalog_apps.type`、`checklist`、预览会话哈希、`display` 约束 |
 | 运行域 Worker（可与主 Worker 同仓分路由） | `app.aitab.de` 读 R2、强制 v3.1 §8.1 CSP（`connect-src 'none'`）、`Sec-Fetch-Dest` 判断、HTMLRewriter 注入 SDK |
 | 宿主侧 SDK 桥（桌面窗口宿主页，本工程 `source/webos/ddli-lite` 内） | `postMessage` 校验、本地缓存（宿主 IndexedDB，用户×应用）、`getLaunchOptions`、`getWindowInfo`、把云存储/排行榜/AI 调用转到 `/api/v1/runtime/*` |
@@ -113,8 +113,8 @@ A 批（工程卫生）、B 批（前端迁移）、C 批（文档事实校对�
 F1. 方案文档（只改事实，不加解释性或提示性段落）
  1. 将 CREATOR_PUBLISHING.v3.1.md 覆盖为 CREATOR_PUBLISHING.md（保留 v3.1 文件作对照或按仓库习惯归档）。
  2. 按 CREATOR-REWRITE-OMP.md 第二节清单，改 decisions.json、FINAL_DECISIONS.md、DOMAINS_ROUTING.md、examples/domains.json、ARCHITECTURE.md、README.md、OMP_START.md、IDENTITY_SECURITY.md、API_SDK.md、DATABASE_MODEL.md、PRODUCT_SCOPE.md、RUNTIME_CAPABILITIES.md、TEST_RELEASE.md、TRACEABILITY.md、stages.json、GATES.md（G07）、CHANGELOG.md，以及清单 2.2 中仍出现旧域名或旧运行方式的文件。
- 3. 验收项：acceptance.json、ACCEPTANCE.md、steps/P8.md 换成 v3.1 第 13 节的 P8-01–P8-43，三处文案一致；P13-02 改为三入口；P2-15 白名单去掉 creator.aitab.de。
- 4. 同步 checks/validate_docs.py：验收项数 176；固定域名三入口；运行域必须是 https://app.aitab.de；creator.aitab.de 列入过时域名并清零文档引用。
+ 3. 验收项：acceptance.json、ACCEPTANCE.md、steps/P8.md 换成 v3.1 第 13 节的 P8-01–P8-43，三处文案一致；P13-02 改为三入口；P2-15 白名单去掉 旧独立创作者域。
+ 4. 同步 checks/validate_docs.py：验收项数 176；固定域名三入口；运行域必须是 https://app.aitab.de；旧独立创作者域 列入过时域名并清零文档引用。
  5. 跑：cd docs/platform-plan-v3 && python checks/validate_docs.py --schema
     通过后更新 DOCUMENT_CHECK.json 与 CHECKSUMS.sha256。
  6. 文档以新规范为准：PROGRESS.md 作为唯一进度文档；records/P8_REPORT.md、GATES.md 以及其它与新规范不符的过时内容标“已作废”并指向新文档。
@@ -124,7 +124,7 @@ F1. 方案文档（只改事实，不加解释性或提示性段落）
 F2. 包规范、库表、发布 API（服务端）
  1. inspect.mjs / zip.mjs：按 v3.1 第 2、3 节：12 种文件类型白名单、恰好一个 .html、permissions 非空拒绝（PERMISSIONS_NOT_USED）、display 去掉 page/tab、禁内联脚本与 on* / javascript:、禁 __aitab/ 路径、fetch( 等字样提示；打出零依赖的 aitab-check.mjs。
  2. 新迁移（不改已有迁移文件）：catalog_apps.type 默认 zip；catalog_releases.nickname_auth；release_reviews.checklist；预览会话哈希；display 约束去掉 page/tab（先查出现有行）。
- 3. 创作者 API 与预览兑换按 v3.1 第 7、12 节补齐（含 PUT /creator/releases/:releaseId 的 nicknameAuth）；CORS 去掉 creator.aitab.de；API 响应 no-store。
+ 3. 创作者 API 与预览兑换按 v3.1 第 7、12 节补齐（含 PUT /creator/releases/:releaseId 的 nicknameAuth）；CORS 去掉 旧独立创作者域；API 响应 no-store。
  4. publication.mjs / runtime.mjs 的 framePolicy 只剩 allow-scripts，与 §8.3 对齐。
  5. 跑包校验与发布相关验收（tools/p8-acceptance.mjs 中已有服务端项，按新 ID 更新断言）。同一批好包/坏包比对 aitab-check.mjs 与服务端结论。
  本批验收：P8-02、P8-03、P8-04、P8-05、P8-07、P8-08、P8-11、P8-13（服务端部分）。

@@ -2,37 +2,11 @@
   "schemaVersion": 1,
   "appId": "example.game",
   "name": "示例小游戏",
-  "type": "game",
+  "kind": "game",
   "version": "1.0.0",
-  "developerId": "example.creator",
-  "visibility": "invitation",
-  "compatibility": {
-    "desktop": true,
-    "tablet": false,
-    "mobile": false
+  "entry": "index.html",
+  "devices": {
+    "desktop": "fullscreen"
   },
-  "runtime": {
-    "launchAuthorization": "required",
-    "clients": [
-      "web"
-    ],
-    "desktop": {
-      "display": "fullscreen"
-    },
-    "systemCapsule": true,
-    "requiredCapabilities": [
-      "webgl"
-    ]
-  },
-  "permissions": [
-    "identity.basic",
-    "data.app",
-    "share.create"
-  ],
-  "localization": {
-    "strategy": "lazy",
-    "preloadOnAdd": false,
-    "offlineSupport": false
-  },
-  "description": "仅演示邀请发行与桌面目标，不是实际发布记录。mobile 未适配时 runtime.mobile 不出现。"
+  "permissions": []
 }

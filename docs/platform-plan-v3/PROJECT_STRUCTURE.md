@@ -17,12 +17,11 @@ aitab-Cloudflare/
 ├─ source/
 │  ├─ package.json / pnpm-workspace.yaml   # 新平台工作区，具体路径P1确认
 │  ├─ webos/                              # 原桌面与适配模块
-│  ├─ admin/                              # Vben前端
-│  ├─ creator/                            # 新增创作者门户
+│  ├─ admin/                              # Vben 工作区；apps/creator 独立构建到主站 /creator/
 │  ├─ apps/                               # LightRead、Memora等
 │  ├─ studios/                            # 五个独立上游集成
 │  ├─ vendor/                             # 经来源清单确认的前端依赖
-│  ├─ services/                           # web/creator/open/platform/jobs
+│  ├─ services/                           # web/open/platform/jobs；无独立 Creator Worker
 │  ├─ packages/                           # contracts/sdk/ui/runtime/sync等
 │  ├─ infrastructure/                     # 无密钥配置与IaC
 │  └─ tests/                              # 跨服务与真实运行时测试

@@ -11,6 +11,7 @@
 | 异步任务 | Queues、必要Workflows、定时触发 | 后台事件、恢复和维护 |
 | 创作引擎（P9–P12） | DO、Dynamic Workers、Artifacts | 后续版本；v3.0 不开通 Containers/Sandbox |
 | 第三方后端发行（后续） | Workers for Platforms | v3.0 不开通，开通前单独批准 |
+| 第三方 zip 静态运行域 | `app.aitab.de` 按应用版本或预览会话分路径 | 不是每应用一个子域；DNS/TLS/路由须经 G07，未开通前仅本地验收 |
 | 应用实际需要 | Images、浏览器自动化、邮件、检索、实时媒体 | 单独预算与性能验证 |
 
 v3.0（P0–P8）开通范围仅为第一行与第三行中实际用到的项；第四、五行属于后续版本。

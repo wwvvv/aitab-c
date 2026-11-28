@@ -1,6 +1,6 @@
 # 架构与服务边界
 
-版本：v3.0 · 编制日期：2026-11-27 · 状态：开发规范，工程实施待验收
+版本：v3.0 · 编制日期：2026-11-27 · 状态：开发规范，工程实施待验收。Creator 后台与 zip 运行边界按 v3.1 执行。
 
 ## 1. 目标结构
 
@@ -8,38 +8,37 @@
 
 ```text
 用户 → Cloudflare（大陆用户到达海外节点）
-     → Worker（静态资源优先；/api/*、/auth/*、受保护预览走 Worker first）
+     → Worker（静态资源优先；/api/*、/auth/*、受保护预览与运行域路由由 Worker first 处理）
      → Hyperdrive → HD-HL PostgreSQL（荷兰，4C8G，磁盘待 P0 实测）
 ```
 
 主数据库主机 HD-HL 位于荷兰。HD-HL 只运行 PostgreSQL 与既有运维组件，不部署 OpenMotion 或其他重负载引擎。v3.0 不开通 Containers，不部署渲染服务。
 
 ```text
-aitab.de                       web.aitab.de                 creator.aitab.de          open.aitab.de
-独立官网与公开详情             WebOS/PWA与官方应用          创作者门户                受保护管理端
-        │                             │                            │                         │
-        └──────────────┬──────────────┴────────────────────────────┘                         │
-                       ▼                                                                     ▼
-             受控平台入口 / Service Bindings                                  Admin专用入口和管理权限
-                       └──────────────────────────┬──────────────────────────────────────────┘
+aitab.de                       web.aitab.de                    open.aitab.de
+独立官网与公开详情             WebOS/PWA、官方应用、Creator    受保护管理端
+        │                             │                              │
+        └──────────────┬──────────────┘                              │
+                       ▼                                             ▼
+             受控平台入口 / Service Bindings                          Admin专用入口和管理权限
+                       └──────────────────────────┬──────────────────┘
                                                   ▼
                                        AiTab Platform Core
                       身份 · 目录 · 邀请 · 项目 · 文件授权 · 订单 · 权益 · AI预算 · 发行
                             │                     │                      │
-                      Hyperdrive                 R2              Jobs/Engine Adapters
-                            │                私有与公共对象          │
-                  HD-HL PostgreSQL                           动态预览
-                  荷兰 · 4C8G · 磁盘待测                       隔离代码
-                     核心业务事实
+                      Hyperdrive                 R2                 运行域 Worker
+                            │                私有与公共对象                 │
+                  HD-HL PostgreSQL                       app.aitab.de 路径隔离
+                  荷兰 · 4C8G · 磁盘待测                桌面 iframe zip 应用
 ```
+
+不可信 zip 运行域：`https://app.aitab.de/<appId>/<version>/`（预览路径为 `/preview/<previewSession>/`），仅在桌面 iframe 中打开。
 
 Service Bindings 提供 Worker 内部调用；它不自动传播经过认证的最终用户或 Access 上下文。入口完成身份验证并构造受控 ActorContext，业务层复核资源与操作权限。[CF03](SOURCES.md#cf03)
 
 ## 2. 部署单位与模块
 
-首期部署 `aitab-web`、`aitab-creator`、`aitab-open` 和内部 `aitab-platform`。官网作为独立交付物接 API。身份先作为 Platform 内部模块，由 `/auth/*` 可信入口暴露；需要独立扩缩容时再拆独立 Worker。
-
-后台任务出现时加入 `aitab-jobs`；Engine Adapter 与执行单元属于 P9–P12 后续版本，v3.0 不部署。服务名称按 `{name}-{environment}` 区分。每个部署单位可以独立构建，Worker 数量与域名数量无关。
+首期部署 `aitab-web`、`aitab-open` 与内部 `aitab-platform`。Creator 由主站 Worker 在 `web.aitab.de/creator` 提供；官网作为独立交付物接 API。身份先作为 Platform 内部模块，由 `/auth/*` 可信入口暴露；需要独立扩缩容时再拆独立 Worker。
 
 | 业务模块 | 权威职责 | 主要状态 |
 |---|---|---|
@@ -71,7 +70,7 @@ HTTP入口 → 认证与请求上下文 → 业务服务 → Repository/Engine A
 
 创作引擎：可信引擎可以获得自己的最小权限服务账号；用户生成代码、构建脚本、预览和第三方应用只获得任务/应用级能力。
 
-动态代码预览采用 Dynamic Workers 与独立运行域。v3.0 不开通 Containers、不部署渲染服务；Workers for Platforms 与渲染适配器属于后续版本，开通前单独批准。[CF08](SOURCES.md#cf08)[CF09](SOURCES.md#cf09)[CF07](SOURCES.md#cf07)
+不可信 zip 应用在固定运行域 `app.aitab.de` 的路径 Origin 运行，且只在桌面 iframe 中打开。MVP 不开通 Dynamic Workers、Workers for Platforms 或 Containers；后续采用动态隔离执行或渲染适配器须另行批准。[CF08](SOURCES.md#cf08)[CF09](SOURCES.md#cf09)[CF07](SOURCES.md#cf07)
 
 ## 5. 数据与故障边界
 

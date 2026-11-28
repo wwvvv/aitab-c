@@ -1,4 +1,4 @@
-// 静态资源 Worker 配置样例（官网与预构建前端资源）。
+// 静态资源 Worker 配置样例（官网、WebOS/PWA 与预构建前端资源）。
 // 只服务静态资源，不连接数据库，不配置 placement。
 {
   "$schema": "node_modules/wrangler/config-schema.json",

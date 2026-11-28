@@ -1,3 +1,7 @@
+## S6 F1 · 创作者发行规范 v3.1
+
+创作者后台纳入 WebOS `/creator`，沿用主站会话；运行域按发布版本或预览会话分路径，只在桌面 iframe 运行。P8 重新编号为 01–43；规范同步不代表这些能力已验收。
+
 ## v3.0 · 2026-11-27 · P2-10 口径收窄
 
 - 修改 `acceptance.json`、`ACCEPTANCE.md`、`steps/P2.md`：P2-10 的 expected 改为「隔离库完成实际备份还原并记录实测指标；HD-HL 网盘备份的还原由账号所有者自行执行，本工程不采集该 RPO/RTO」；状态 `deferred` → `passed`，evidence 指向 P2_REPORT 9.1 与 GATES 的实测记录。

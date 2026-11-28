@@ -8,6 +8,8 @@ WebOS沿用现有桌面、窗口、设置、拖拽、分组、小组件、应用
 
 参考工程当前通过 `source/vendor/itab-2.3.31` 发行资源和多个 `adaptItab*` 模块组装桌面；P1先复现这条构建路径。不得把“统一Vue技术栈”解释为重新写原桌面或把React Studio转换成Vue。源码证据见 [SOURCE_BASELINE.md](SOURCE_BASELINE.md)。
 
+创作者中心复用 `source/admin` 的组件，单独构建并挂载到主站 `/creator/`：应用列表、上传更新、提交审核、审核状态。VibeSDK、OpenGame 与 Studio 集成不属于 P8。
+
 ## 2. 共享设计系统范围
 
 提取当前已有CSS变量、图标规范和业务组件，用于客户端AppCard/AppDetail/AppAction/DeviceIcons、登录权限、系统胶囊、状态与客户端引导。Admin沿Vben/Ant Design Vue习惯；Creator新增管理界面优先复用成熟组件。

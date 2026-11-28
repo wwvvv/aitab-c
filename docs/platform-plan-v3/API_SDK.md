@@ -1,6 +1,6 @@
 # 平台API、SDK与接口兼容
 
-版本：v3.0 · 编制日期：2026-11-27 · 状态：开发规范，工程实施待验收
+版本：v3.1 · 编制日期：2026-11-28 · 状态：开发规范，工程实施待验收
 
 ## 1. 契约原则
 
@@ -14,15 +14,15 @@
 
 | 入口 | 允许的 Origin |
 |---|---|
-| 用户 API（`web.aitab.de/api/*`、`/auth/*`） | 仅 `https://web.aitab.de` |
+| 用户 API（`web.aitab.de/api/*`、`/auth/*`、`/creator/*`、`/runtime/*`） | 仅 `https://web.aitab.de` |
 | 管理 API（`open.aitab.de/api/*`） | 仅 `https://open.aitab.de` |
 
 - 用户和管理名单分别读取 `CORS_USER_ORIGINS`、`CORS_ADMIN_ORIGINS`；未配置即拒绝。与规范形式的 Origin 完整字符串比对，不接受大小写别名、末尾斜杠、通配或 `null`。
-- `Access-Control-Allow-Origin` 只回显上述精确值；不使用 `*`，不反射请求头里的 Origin。
+- `Access-Control-Allow-Origin` 只回显上述精确值；不反射请求头里的 Origin。
 - 未知 Origin 不输出 CORS 响应头，由浏览器侧阻断。
 - `Access-Control-Allow-Credentials: true` 仅对白名单内 Origin 输出，且必须配合精确 Origin 值。
 - 预检缓存 `Access-Control-Max-Age` 不超过 600 秒。
-- 运行域（`APP_RUNTIME_DOMAIN`）不属于业务 API 的 CORS 白名单；运行域与平台之间只经 postMessage 通道通信。
+- 运行域（`APP_RUNTIME_DOMAIN`）不属于业务 API 的 CORS 白名单。运行域静态文件响应允许 `Access-Control-Allow-Origin: *`，且不带凭证；这是不透明源加载字体等静态子资源的明确例外，不计入业务 API 的通配命中。
 
 ### 1.2 CSRF
 
@@ -94,11 +94,18 @@
 - **S4-e 下线契约：** `/dtab/*`、`/ddli-ai/v1/*` 不再提供服务，直接访问返回 404，不重定向到新 API，不读取旧 Cookie 或 D1。新端尚无接口的相册、完整阅读器、管理端余项显示「暂不可用」；不发送旧请求。取消 D1 运行绑定，不迁移或删除数据库。
 - 本批经确认关闭反馈提交及旧图形验证码，入口显示「暂不可用」。Turnstile 服务端验证和 PostgreSQL 反馈写入单列后续，本批不新增反馈接口或云资源。
 
-## 4. SDK结构
+## 4. zip 应用 SDK
 
-首期共享 `auth`、`app`、`runtime`、`system`、`storage`、`data`、`sync`、`share`；商业阶段加入 `payment`、`entitlements`、`ai`、`jobs`；Creator使用独立受授权 `publishing`。游戏存档先复用data/sync，成就和排行榜按真实游戏需要增加。
+第三方 zip 应用使用 `window.aitab`，不使用通用平台 SDK 的其他能力。其方法、参数、返回字段、错误码和配额与 CREATOR_PUBLISHING.md 第 9 节逐项对应 `window.xhs`；桌面宿主页桥接调用平台 API，应用自身无网络请求能力。
 
-SDK通过Web适配器、未来extension/native适配器隔离系统能力。只抽象已使用的接口；不为尚未发布终端创建大量空实现。现有应用存储库经adapter接入。
+| SDK 能力 | 平台路径 | 说明 |
+|---|---|---|
+| 本地缓存、启动参数、窗口信息 | 宿主页完成 | `miniTool.getLaunchOptions/getWindowInfo` 与 `setStorage/getStorage/getStorageInfo/removeStorage/clearStorage`；本地缓存按用户×应用隔离 |
+| 云存储 | `/api/v1/runtime/cloud/{add,update,query,remove}` | 逐项状态与限制见规范 §9.6.2 |
+| 排行榜 | `/api/v1/runtime/rank/{submit,list,me}` | 昵称授权、榜单与周期规则见规范 §9.6.3 |
+| AI 文本 | `/api/v1/runtime/ai/generate` | `window.aitab.AI.createModel(name).generateText(...)`；阶段额度与待定项见规范 §9.6.4 |
+
+宿主每条消息校验 iframe 来源、`origin === "null"`、frameToken、协议版本及方法白名单；appId 从宿主记录取得。`/api/v1/runtime/*` 与创作者 API 响应均为 `Cache-Control: no-store`。除上述能力外不暴露 SDK 方法；完整调用约定及错误码以 CREATOR_PUBLISHING.md §9、§12 为准。
 
 ## 5. 重要DTO示例
 
@@ -107,7 +114,7 @@ SDK通过Web适配器、未来extension/native适配器隔离系统能力。只�
 // 9 种状态，穷举覆盖；新增状态须同时更新 SDK 与 manifest schemaVersion。
 type ResolveResult =
   | { status: 'ready'; appId: string; releaseId: string; targetId: string;
-      display: 'window'|'page'|'tab'|'viewport-fullscreen' }
+      display: 'window'|'fullscreen'|'viewport-fullscreen' }
   | { status: 'not_added'; appId: string; detailUrl: string }
   | { status: 'access_required'; appId: string; detailUrl: string }
   | { status: 'trial_expired'; appId: string; productId: string; detailUrl: string }
@@ -127,27 +134,3 @@ interface JobRequest {
 }
 ```
 
-| # | status | 触发条件 | 前端动作 |
-|---|---|---|---|
-| 1 | `ready` | 全部检查通过 | 打开应用，带一次性票据 |
-| 2 | `not_added` | 账号未获取该应用 | 跳应用详情 |
-| 3 | `access_required` | 邀请/私有发行，账号无有效 grant | 跳应用详情，显示固定提示 |
-| 4 | `trial_expired` | 试用 grant 过期且未购买 | 跳详情，展示商品 |
-| 5 | `purchase_required` | 付费功能未购买 | 跳详情，展示商品 |
-| 6 | `client_required` | 当前设备有已发布兼容客户端 | 展示下载或唤起 |
-| 7 | `client_not_released` | 该设备类别的客户端尚未发布 | 中性提示，无下载按钮 |
-| 8 | `device_unsupported` | 手机访问仅桌面应用 | 固定文案「设备未适配，请用电脑访问」 |
-| 9 | `service_unavailable` | 数据库或依赖不可达 | 固定文案「服务暂不可用」，`retryable: true` |
-| 10 | `app_suspended` | 平台暂停了该应用的新启动 | 固定文案「应用已暂停」，无重试按钮 |
-
-`examples/runtime-resolver-cases.json` 的 13 条向量覆盖全部 10 种状态。`app_suspended` 排在 `not_added` 之前：应用被暂停时，用户该看到暂停，而不是「先添加这个应用」。
-
-设备能力不足（缺少 release 声明的某项能力）在内部单列为 `capability_missing`，对外折叠为 `device_unsupported`，文案同为「设备未适配，请用电脑访问」：两者对用户的可行动作相同，都是换设备。
-
-服务器根据验证后的会话和应用能力解析appId与ownerId，不使用调用方自行声明的对象归属。下载URL从管理员审核的客户端注册表取值。
-
-## 6. 兼容与版本
-
-SDK与manifest均有schemaVersion及最低宿主版本，服务端明确拒绝未知危险字段/超出权限的能力。发布记录冻结使用的SDK契约；破坏性修改提供迁移窗口，旧在线编辑会话保留其资源和兼容接口。
-
-协议样例、manifest schema和解析测试向量位于 `examples/`。它们是本包设计示例，功能实现和运行证明由阶段测试提供。

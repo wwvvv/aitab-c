@@ -1,6 +1,6 @@
 # 应用运行、兼容性与系统胶囊
 
-版本：v3.0 · 编制日期：2026-11-27 · 状态：开发规范，工程实施待验收
+版本：v3.1 · 编制日期：2026-11-28 · 状态：开发规范，工程实施待验收
 
 ## 1. 自动解析结果
 
@@ -38,9 +38,9 @@ Capability Resolver 使用已审核发行要求、当前client标识、设备信
 
 手机 mobile target 的 display固定为 `viewport-fullscreen`：占满可用视口而不是强制浏览器 Fullscreen API。普通网页保留浏览器系统栏是可接受的浏览器边界。PWA使用standalone窗口，处理动态viewport、软键盘、横竖屏、安全区。
 
-电脑按应用实测使用window/page/tab/fullscreen；全屏和页面模式保留应用原有工具栏、路由、文件、快捷键等。平板独立验证。
+MVP zip 包的 `devices.display` 仅为 `window`、`fullscreen`、`viewport-fullscreen`，其中全屏由宿主窗口统一管理；不提供 `page` 或 `tab`。平板单独验收。
 
-第三方应用在PWA内嵌入独立Origin时，必须完成权限、存储分区、输入、音视频及支付回跳测试。顶层跨域可能离开PWA；无法满足移动体验的目标保持desktop-only，完成验证后再开放mobile。
+运行于不透明源隔离 iframe 的第三方 zip 应用遵循 CREATOR_PUBLISHING.md §8：只允许 SDK 桥接的平台能力，不访问外网或浏览器持久存储。
 
 ## 5. 系统胶囊
 
@@ -52,11 +52,7 @@ Capability Resolver 使用已审核发行要求、当前client标识、设备信
 
 Web Components/Shadow DOM可作为样式适配，普通同源页面内胶囊不是安全覆盖层。真正Fullscreen API必须把必要控件纳入全屏DOM结构，或由受控宿主提供覆盖；canvas请求全屏的实际兼容性单独验收。
 
-## 6. 宿主桥与应用SDK
-
-SDK分 browser host API、iframe message bridge、server capability API。宿主与应用握手传协议版本、appId、releaseId、通道nonce及受限能力清单。浏览器身份消息不含主站Cookie或数据库凭据。
-
-所有有副作用的SDK操作由服务端按用户、应用、资源、额度验证。直接同源调用的官方应用同样进入业务授权，不能只靠路由前缀识别应用权限。
+第三方 zip SDK 是 `window.aitab`，经 postMessage 与宿主通信；宿主校验 `event.source`、`event.origin === "null"`、frameToken、协议版本和方法白名单。服务端能力调用由宿主页携带用户会话请求 `/api/v1/runtime/*`，逐次验证用户、应用、授权与额度。SDK 能力及降级以 CREATOR_PUBLISHING.md §9 为准。
 
 生命周期定义 launch/foreground/background/prepareClose/closed（尽力）；页面被系统回收时不保证触发退出事件，因此自动保存和恢复不依赖closed回调。
 

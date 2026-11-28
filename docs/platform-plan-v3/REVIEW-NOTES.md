@@ -32,7 +32,7 @@
 - **已确认**：只用 `aitab.de` 走 Cloudflare；不做大陆静态加速；`ddli.cn` / OSS / ESA 不纳入本工程。
 - **技术事实（给 Aco 看，不必在方案里展开「风险论述」）**：Cloudflare 在中国大陆没有数据中心，大陆用户会被分到海外节点，延迟和可用性通常差于海外用户。[CN1] `.de` 不在工信部可备案后缀名单里，`aitab.de` 不能办 ICP 备案，也用不上 Enterprise China Network。[CN2][CN3] 大陆用户的完整路径是：**大陆网络 → Cloudflare 海外节点 →（需要查库时）经 Hyperdrive 到荷兰 HD-HL**。静态资源仍在离用户最近的 Cloudflare 海外节点提供。[PL1]
 - **方案里要写成的硬规则（做法、约束、可测标准，不写「已接受的风险」）**：
-  1. 产品域名仅 `aitab.de`、`www.aitab.de`、`web.aitab.de`、`creator.aitab.de`、`open.aitab.de`；运行域仍按 `APP_RUNTIME_DOMAIN` 待填。本工程不实施 `ddli.cn`、OSS、ESA、短链。
+  1. 当时规划的独立 Creator 入口已废止。现行三入口为官网、WebOS（含 `/creator`）及 open 后台；运行域选定 `app.aitab.de`，开通仍受 G07 约束。本工程不实施 `ddli.cn`、OSS、ESA、短链。
   2. 在 `ARCHITECTURE.md` / `DOMAINS_ROUTING.md` 用一句话写清访问路径：大陆与海外用户都经 Cloudflare；业务查询经 Hyperdrive 到达荷兰 HD-HL。
   3. P0 增加可测项：从大陆电信、联通、移动及手机网络，访问部署在 Workers 上的测试路由，记录延迟 p50、p95 和失败率，写入 `records/GATES.md`。没有这组数字不得把「大陆可用」写成对外承诺。
   4. 分享与官网规范网址（canonical）保持 `https://aitab.de/store/{appId}`，与现规范一致。
@@ -144,7 +144,7 @@ Hyperdrive 使用事务级连接池。禁止把多步远程操作包进一个长
 
 - **在哪**：`API_SDK.md`；`IDENTITY_SECURITY.md`；`STORAGE.md` §4；`CATALOG_INVITATIONS.md` §4
 - **问题与要写入的硬规则**：
-  1. **CORS**：在 `API_SDK.md` 增加「跨域与 CSRF」一节。允许的 Origin 仅 `https://aitab.de`、`https://web.aitab.de`、`https://creator.aitab.de`（管理 API 仅 `https://open.aitab.de`）。禁止 `Access-Control-Allow-Origin: *`，禁止把请求里的 Origin 原样反射回去。带凭据的写操作同时校验 CSRF / Origin。公开只读 GET 与带凭据接口分别写明。
+  1. **CORS**：以 `API_SDK.md` 为准。正式用户接口仅允许 `https://web.aitab.de`，管理接口仅允许 `https://open.aitab.de`；不反射未知来源，无通配。带凭据的写操作校验 CSRF 与 Origin。
   2. **密钥**：在 `IDENTITY_SECURITY.md` 增加存放规则：生产用 Worker Secrets；本地 `.dev.vars` 入 `.gitignore`；R2 预签名只用单 bucket 最小权限的 S3 API 令牌；Hyperdrive 连接串视为密钥；提交前做密钥扫描；阶段报告和 `records/COMMANDS.md` 禁止明文。
   3. **人机验证与限流**：邀请码/链接失败按账号与 IP 计数；达到约定阈值（文档给出默认数字，例如每小时失败 N 次后要求 Turnstile，超过 M 次锁定）必须走 Turnstile，服务端调用 siteverify，不得只靠前端小部件。注册、登录、AI 任务提交同样设配额。
   4. **运行域 Cookie**：同一运行域下的应用子域互相隔离 Cookie（运行域加入 Public Suffix List，或运行域上的应用不使用 Cookie）。免费通用证书只覆盖一级通配符，多级子域单独验证。作为 P4/P8 可测项。
@@ -315,7 +315,7 @@ Workers 消费上限按账号生效，触达后全部 Worker 拒绝新请求。[
 - 数据库不可达时：登录、支付、邀请领取返回「服务暂不可用」，不得显示成功。健康检查覆盖 Worker、Hyperdrive、PostgreSQL 及隧道（若启用）。恢复在隔离主机还原并校验后再切流。禁止在 HD-HL 上部署 OpenMotion 或其他重负载引擎。
 - 备份：沿用 HD-HL 1Panel → Google 网盘的定时备份；P0 登记频率/保留/格式/路径；P2 用网盘备份做隔离还原演练；备份失败要告警。不新增 R2 备份或 pgBackRest。
 - 监控告警：磁盘（P0 测容量后设 80%/90% 或同等阈值）、WAL、连接数、归档、CPU/内存、进程、Hyperdrive 失败、隧道存活。
-- API_SDK.md：CORS 白名单仅 https://aitab.de、https://web.aitab.de、https://creator.aitab.de，管理 API 仅 https://open.aitab.de；禁止 * 与反射 Origin；写 CSRF 规则。ResolveResult 补齐 9 种状态。
+- API_SDK.md：早期多用户来源方案已由 P2-15 收紧为分环境、分角色的精确名单；写请求校验 CSRF。ResolveResult 补齐 9 种状态。
 - IDENTITY_SECURITY.md：密钥存放与扫描规则；密码哈希算法与参数；Access 校验读 Cf-Access-Jwt-Assertion，按 kid 匹配 public_certs，校验 iss/aud/exp；关闭未保护的 workers.dev 与预览 URL，或同样加 Access；运行域 Cookie 隔离的验收标准。
 - CATALOG_INVITATIONS.md：邀请码字符规则；失败计数阈值；Turnstile 必须服务端 siteverify。
 - STORAGE.md：预签名仅 S3 接口域名、不支持 POST、>100MB 分片、Content-Type 纳入签名。

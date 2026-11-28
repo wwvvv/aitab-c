@@ -4,15 +4,15 @@
   "origins": {
     "website": "https://aitab.de",
     "web": "https://web.aitab.de",
-    "creator": "https://creator.aitab.de",
     "admin": "https://open.aitab.de"
   },
   "aliases": {
     "www.aitab.de": "aitab.de"
   },
-  "runtimeDomain": null,
+  "creatorPath": "https://web.aitab.de/creator",
+  "runtimeDomain": "https://app.aitab.de",
   "runtimeDomainConfigKey": "APP_RUNTIME_DOMAIN",
   "identityIssuerProposal": "https://web.aitab.de/auth",
   "canonicalAppDetail": "https://aitab.de/store/{appId}",
-  "note": "设计样例；不包含真实Cloudflare资源ID，也不代表DNS已配置。"
+  "note": "设计样例；已选定运行域主机名，但不含真实Cloudflare资源ID，也不代表DNS或TLS已配置。"
 }

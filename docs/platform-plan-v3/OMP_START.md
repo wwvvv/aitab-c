@@ -16,13 +16,13 @@
 
 ## 固定方向
 
-AiTab单品牌；实施目录为新工程；官网 `aitab.de` / `www.aitab.de` 独立设计；WebOS/PWA位于 `web.aitab.de`；Creator位于 `creator.aitab.de`；管理员专用后台位于 `open.aitab.de`。
+AiTab单品牌；实施目录为新工程；官网 `aitab.de` / `www.aitab.de` 独立设计；WebOS/PWA位于 `web.aitab.de`，Creator后台位于 `web.aitab.de/creator` 并沿用主站用户会话；管理员专用后台位于 `open.aitab.de`。
 
 现有WebOS、LightRead、Memora、Vben Admin和Studio前端完整继承，以接口与构建适配接入。平台后端采用Cloudflare Workers、TypeScript/Hono/Zod/Drizzle，主数据为 HD-HL PostgreSQL（荷兰，4C8G）经Hyperdrive访问，核心文件使用R2。
 
 应用和游戏统一分发；平台基础免费、应用内独立收费包含AI；支持应用/作者邀请；普通分享进入应用详情；添加后按设备自动准备必要资源；手机仅viewport全屏，标题下显示支持设备图标；原生应用交互优先。
 
-首发Web/PWA，后续客户端按能力协议扩展。官网视觉由用户另行设计；当前开发聚焦AiTab自身服务。第三方生成代码运行域通过安全门禁确定。
+首发Web/PWA，后续客户端按能力协议扩展。官网视觉由用户另行设计；当前开发聚焦AiTab自身服务。运行域主机名固定为 `app.aitab.de`；G07 验收该域 DNS、证书与路由是否实际开通。
 
 ## 本轮执行范围：只执行P0
 

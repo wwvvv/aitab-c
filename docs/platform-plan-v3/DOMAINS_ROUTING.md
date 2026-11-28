@@ -11,10 +11,11 @@
 | `web.aitab.de` | `/apps/{appId}/*` | 可信官方应用路由；既有路径可保留别名 |
 | `web.aitab.de` | `/api/v1/*`、`/auth/*`、兼容 `/dtab/*` | 用户 API、登录与兼容服务 |
 | `web.aitab.de` | `/invite/{token}` | 邀请预览与领取流程 |
-| `creator.aitab.de` | `/`、`/projects/*`、`/studio/app/*`、`/studio/game/*` | 创作者门户与Studio入口 |
-| `creator.aitab.de` | `/api/*`、`/auth/callback` | 同源Creator API与认证回调 |
+| `web.aitab.de` | `/creator/*` | 创作者后台，使用主站用户会话与权限 |
 | `open.aitab.de` | `/`、`/api/*` | 受保护后台页面与管理API |
-| 运行域 | 项目/应用隔离Origin | 第三方应用及可执行预览 |
+| `app.aitab.de` | `/<appId>/<version>/*` | zip 应用正式运行资源 |
+| `app.aitab.de` | `/preview/<previewSession>/*` | zip 应用预览资源 |
+| `app.aitab.de` | `/__aitab/sdk.v1.js` | 运行时 SDK |
 
 `www.aitab.de` → `aitab.de` 使用永久规范化跳转。登录/邀请/token 类 URL 不应用长期重定向缓存。
 
@@ -36,7 +37,7 @@ SPA回退仅作用于明确导航请求。丢失JS、WASM、图片及API返回�
 
 ## 4. 跨Origin登录
 
-统一身份服务逻辑先部署在Platform中，公开issuer建议 `https://web.aitab.de/auth`。网站/Creator作为独立client，使用授权码+PKCE、state、nonce与回调白名单，各自建立host-only会话。Admin另有管理员realm与Access前置验证。[AUTH01](SOURCES.md#auth01)
+统一身份服务逻辑先部署在Platform中，公开issuer建议 `https://web.aitab.de/auth`。Creator 不是独立 client，沿用主站用户会话；Admin 另有管理员 realm 与 Access 前置验证。[AUTH01](SOURCES.md#auth01)
 
 身份服务保持一次用户身份；仅在真正需要登录时发起导航，不依赖第三方Cookie静默iframe。上游需要OIDC配置时，由受控适配器注入issuer/client，不交给浏览器填写供应商密钥。
 
@@ -46,10 +47,10 @@ SPA回退仅作用于明确导航请求。丢失JS、WASM、图片及API返回�
 
 ```text
 用户 → Cloudflare（大陆用户到达海外节点）
-     → Worker（静态资源优先；/api/*、/auth/*、受保护预览走 Worker first）
+     → Worker（静态资源优先；/api/*、/auth/*、受保护预览及 app.aitab.de 路径运行由 Worker first 处理）
      → Hyperdrive → HD-HL PostgreSQL（荷兰，4C8G，磁盘待 P0 实测）
 ```
 
-- 产品入口仅 `aitab.de` 及本文件已列子域；不使用 `ddli.cn`、阿里云 OSS、ESA 与短链。
-- `run_worker_first` 与 Placement 分开配置：静态资源优先，仅 `/api/*`、`/auth/*` 与受保护预览走 Worker first。
-- 主数据库主机 HD-HL 位于荷兰；5432 不对整个公网开放；v3.0 不开通 Containers。
+产品入口仅 `aitab.de` 及本文件已列子域；不使用 `ddli.cn`、阿里云 OSS、ESA 与短链。
+`run_worker_first` 与 Placement 分开配置：静态资源优先，`/api/*`、`/auth/*`、受保护预览、`web.aitab.de/creator/*` 与 `app.aitab.de` 运行路由由 Worker 处理。
+主数据库主机 HD-HL 位于荷兰；5432 不对整个公网开放；v3.0 不开通 Containers。

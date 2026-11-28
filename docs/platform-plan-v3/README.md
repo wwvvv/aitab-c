@@ -4,21 +4,20 @@
 
 ## 从这里开始
 
-本包以本次会话最终决策为依据，提供产品规范、后端架构、前端复用、数据/API、安全、浏览器本地化、Studio接入、阶段任务和验收。它是待实施的开发规范，不是已完成项目。
+本包以本次会话最终决策为依据，提供产品规范、后端架构、前端复用、数据/API、安全、浏览器本地化、Creator zip 发布规范、阶段任务和验收。它是待实施的开发规范，不是已完成项目。
 
-推荐放置：`D:\opt\aitab-Cloudflare\docs\platform-plan-v3\`。ZIP内已有 `platform-plan-v3/` 顶层目录，解压到新工程 `docs/` 即可；已有同名目录先备份/比较，保持其他文件原样。本轮没有将文件写入你的Windows目录。
+推荐放置：`D:\opt\aitab-Cloudflare\docs\platform-plan-v3\`。ZIP内已有 `platform-plan-v3/` 顶层目录，解压到新工程 `docs/` 即可；已有同名目录先备份/比较，保持其他文件原样。
 
 优先阅读 [最终决策](FINAL_DECISIONS.md)，然后把 [OMP启动指令](OMP_START.md) 交给本地AI。先P0，随后按 [路线图](ROADMAP.md)逐阶段执行。
 
 ## 固定入口
 
-| 域名 | 职责 |
+| 域名/路径 | 职责 |
 |---|---|
 | aitab.de / www.aitab.de | 独立设计的官网；www跳转主域 |
-| web.aitab.de | 网页WebOS及手机PWA |
-| creator.aitab.de | 应用/游戏创作发行 |
+| web.aitab.de | 网页WebOS及手机PWA；创作者后台 `/creator` 使用主站会话 |
 | open.aitab.de | 独立受保护的管理员后台 |
-| APP_RUNTIME_DOMAIN（待定） | 第三方代码及预览隔离基础设施 |
+| app.aitab.de | zip 应用运行与预览；DNS/TLS/路由待 G07 实际开通验收 |
 
 ## 阅读导航
 
@@ -39,18 +38,17 @@
 | 证据和待定项 | [SOURCE_BASELINE](SOURCE_BASELINE.md)、[SOURCES](SOURCES.md)、[GATES](records/GATES.md) |
 | 样例 | [examples/README](examples/README.md) |
 
-另见 [决策追踪矩阵](TRACEABILITY.md)：42项决策均对应实施规范和阶段。
+另见 [决策追踪矩阵](TRACEABILITY.md)：D01–D43 均对应实施规范和阶段。
 
 ## 内容效力
 
-用户已确认的产品边界见decisions.json及FINAL_DECISIONS；数据库、endpoint、TTL和资源划分是本包给出的实施设计；VPS规格、PG主版本、商户、模型、运行域、CLI版本和上游提交是实际验证门禁。
+用户已确认的产品边界见 decisions.json 及 FINAL_DECISIONS；数据库、endpoint、TTL 和资源划分是本包给出的实施设计；VPS规格、PG主版本、商户、模型、运行域资源是否开通、CLI版本和上游提交是实际验证门禁。
 
 源码观察只证明当前读取内容，GitHub README不代表自托管或Cloudflare兼容性已验证。正式部署前固定版本并执行对应测试。
 
 ## 文档校验
 
-在本包目录运行 `python checks/validate_docs.py`。如已安装jsonschema，可额外执行严格JSON Schema样例验证；生成本包时已运行该项。校验结果和初始工程验收分开：DOCUMENT_CHECK.json记录文档检查，acceptance.json记录功能验收。
-
+在本包目录运行 `python checks/validate_docs.py`。如已安装jsonschema，可额外执行严格JSON Schema样例验证。校验结果和初始工程验收分开：DOCUMENT_CHECK.json记录文档检查，acceptance.json记录功能验收。
 交付快照验证可使用 `python checks/validate_docs.py --schema --checksums --delivery`；`--delivery`要求全部功能验收仍为pending，仅用于原始交付包。正常开发更新状态后使用默认模式，并为passed项填写证据。
 
 CHECKSUMS.sha256是交付快照。后续OMP更新PROGRESS或专题文档后，原始摘要自然会变化；更新记录需重新生成，而不是删除用户改动来匹配旧摘要。

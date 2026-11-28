@@ -1,6 +1,6 @@
 # PostgreSQL数据模型与一致性
 
-版本：v3.0 · 编制日期：2026-11-27 · 状态：开发规范，工程实施待验收
+版本：v3.1 · 编制日期：2026-11-28 · 状态：开发规范，工程实施待验收
 
 ## 1. 建模原则
 
@@ -15,23 +15,30 @@ UUID类ID由服务端生成；时间使用UTC；金额以整数最小货币单�
 | 域 | 实体 | 重要字段/约束 |
 |---|---|---|
 | identity | users、sessions、roles、role_assignments | 规范化用户名/邮箱唯一；会话摘要、有效期、撤销；管理员realm独立 |
-| identity | oauth_clients、authorization_codes | client/redirect白名单；单次代码；PKCE挑战与过期 |
-| catalog | creators、apps | AppID稳定唯一；owner_creator；type；visibility；状态 |
-| catalog | app_drafts、releases、release_targets、release_artifacts | appId＋版本/渠道；不可变artifactHash；设备要求；目标SDK版本 |
-| catalog | user_apps、ratings、favorites | 用户/应用唯一记录；评价修改规则；计数可重建 |
-| runtime | launch_tickets、app_sessions、client_releases | 票据hash唯一；app/release/origin绑定；发布下载状态 |
-| access | invitations、redemptions、access_grants | token/code摘要；领取限额；invitation/user唯一；来源grant |
-| desktop | desktop_documents、sync_operations、snapshots | user/module/revision；user/app/operationId唯一；历史快照 |
-| projects | projects、project_members、engine_project_map | owner；engine；external_project_key唯一；成员权限 |
-| storage | files、file_refs、uploads | provider/key/version；摘要/大小；引用归属；上传状态 |
-| commerce | products、orders、payments、refunds、subscriptions | app/sku；订单金额快照；provider/eventId唯一；状态版本 |
-| entitlement | entitlements、quota_reservations、usage_entries | user/app/product/source；有效期；额度单位；任务结算唯一 |
-| settlement | journal_entries、journal_lines、settlements | 不可变复式账本；币种平衡；退款关联冲正；结算批次 |
-| jobs | jobs、job_attempts、outbox、inbox | stable jobId；engineTaskId；lease/fencing；事件唯一 |
-| publishing | submissions、reviews、deployments、active_releases | 审核证据；版本摘要；环境；发布指针 |
-| audit | audit_events | 操作者/动作/资源/requestId；脱敏差异及时间 |
+| catalog | `catalog_apps` | `app_id` 唯一；`kind` 为 `app`/`game`；新增 `type text NOT NULL DEFAULT 'zip' CHECK (type IN ('zip'))`；owner、visibility、状态 |
+| catalog | `catalog_releases` | app/版本/渠道；不可变 artifactHash；新增 `extracted_prefix text`、`nickname_auth boolean NOT NULL DEFAULT false` |
+| catalog | `catalog_targets` | release/device/display/verified/evidence；`display` 移除 `page`、`tab`，改约束前先检查存量 |
+| publishing | `release_reviews` | 审核证据与 `checklist jsonb NOT NULL DEFAULT '{}'` |
+| publishing | `preview_tickets` | 新增 `preview_session_hash`、`preview_session_expires_at`；仅存 session 哈希 |
+| runtime | `rt_cloud_records` | 按 app/user 隔离；JSON 对象及字节数 |
+| runtime | `rt_leaderboard_scores` | 按应用、榜、周期、用户保留最好成绩 |
+| runtime | `rt_ai_usage` | 按用户与北京时间日期计次；具体口径按 O10 |
+| runtime | `app_capability_grants` | 按应用开通云存储、AI 等能力 |
+| projects | `creator_projects` | 保留 `engine` 约束（含 `opengame`/`openmotion`）；MVP 不写入，O7 |
+| catalog | `user_apps`、`ratings`、`favorites` | 用户/应用唯一记录；计数可重建 |
+| runtime | `launch_tickets`、`app_sessions`、`client_releases` | 票据摘要；app/release/origin 绑定 |
+| access | `invitations`、`redemptions`、`access_grants` | token/code 摘要；领取限额与来源 |
+| desktop | `desktop_documents`、`sync_operations`、`snapshots` | user/module/revision；操作幂等 |
+| projects | `projects`、`project_members`、`engine_project_map` | owner/member；MVP zip 发布不依赖引擎适配 |
+| storage | `files`、`file_refs`、`uploads` | 对象引用归属及上传状态 |
+| commerce | `products`、`orders`、`payments`、`refunds`、`subscriptions` | 账务事实与状态 |
+| entitlement | `entitlements`、`quota_reservations`、`usage_entries` | 权益与任务额度 |
+| settlement | `journal_entries`、`journal_lines`、`settlements` | 不可变复式账本 |
+| jobs | `jobs`、`job_attempts`、`outbox`、`inbox` | stable jobId；lease/fencing |
+| audit | `audit_events` | 操作者/动作/资源/requestId；脱敏差异及时间 |
 
-实体可以按实现阶段合理合并或拆分，但唯一约束和授权边界保持一致。新增表需标注所有者、索引、增长策略和保留策略。
+逻辑实体按实现阶段合理合并或拆分，唯一约束和授权边界保持一致。新增表需标注所有者、索引、增长策略和保留策略。物理表名与本工程迁移一致：发布设备目标为 `catalog_targets`，不是 `catalog_release_targets`。
+
 
 ## 3. 强一致事务
 
@@ -137,7 +144,7 @@ UUID类ID由服务端生成；时间使用UTC；金额以整数最小货币单�
 
 `max_connections`、扩展与实测 RPO/RTO 在 P2 演练后回填 [records/GATES.md](records/GATES.md)。OpenMotion 部署文档使用 PostgreSQL 17，仅作兼容性样本，不自动决定本工程版本。[UP02](SOURCES.md#up02)
 
-## 8. 验收
+| P8-43 | 新增运行时表与列、约束按 CREATOR_PUBLISHING.md §11；不改已有迁移；存量 `catalog_targets` 先只读检查，历史记录按 §11 报告，不删除、不改写、不伪造替代证据 | |
 
 | 验收 ID | 测法 | 阈值 |
 |---|---|---|

@@ -1,4 +1,4 @@
-// 管理 Worker 配置样例（open.aitab.de）。
+// 管理 Worker 配置样例（open.aitab.de）；Creator 后台不在此 Worker 部署。
 // 前置 Access 策略校验 Cf-Access-Jwt-Assertion；本文件不含真实 audience 或团队域名。
 {
   "$schema": "node_modules/wrangler/config-schema.json",

@@ -142,17 +142,49 @@ v3.0 MVP 验收范围：P0–P8。P9–P12 为后续版本，状态 `deferred`�
 
 | ID | 检查 | 通过条件 | 状态 |
 |---|---|---|---|
-| P8-01 | 上传界面 | 手工上传 HTML5 包界面可用，进度、重试、包信息展示正确，无解释性文案。 | deferred |
-| P8-02 | 包校验 | 拒绝缺失入口文件、非法路径、越权外链与超限体积；篡改包 hash 不匹配时失败。 | passed |
-| P8-03 | 候选版本 | 上传生成候选版本，未审核候选不进入公开目录。 | passed |
-| P8-04 | 沙箱预览 | 预览可运行且仅上传者与审核人可见，预览不继承正式运行权限。 | passed |
-| P8-05 | 版本冻结 | 候选修改使旧审批失效；已发布游戏不被新上传覆盖。 | passed |
-| P8-06 | 审核可追溯 | 审核意见与包 hash、manifest 权限、设备证据绑定。 | passed |
-| P8-07 | 发布原子性 | 资源准备部分失败保留旧有效版本，目录不指向坏包。 | passed |
-| P8-08 | 权限分离 | 预览权限与正式运行权限分离，未授权访问被拒绝。 | passed |
-| P8-09 | 完整闭环 | 上传→审核→发布→应用中心添加→电脑与已验证手机运行。 | deferred |
-| P8-10 | 运营管理 | 发布暂停/恢复/回退与用户数据保护在 open 后台可审计。 | passed |
-| P8-11 | 手工游戏闭环 | 手工上传 HTML5 游戏包→校验→审核→发布→应用中心获取→电脑与已验证手机运行，全链路留证；包篡改与越权资源被拒绝。 | deferred |
+| P8-01 | 创作者四页 | `source/admin` monorepo 里单独构建的 creator 应用，`base` 为 `/creator/`，由主站 Worker 挂到 `web.aitab.de/creator`；4 页可用，菜单只有这四页；用主站登录，无独立 Cookie，不在 `open.aitab.de`、不经过 Access、不用管理员会话；无解释性文案；没有 旧独立创作者域 引用；页 2 有“用户头像昵称授权”勾选 | pending |
+| P8-02 | 包校验 | 拒缺失 manifest/入口、`.html` 不是恰好一个、非法路径、`__aitab/` 开头路径、越权外链、超限（条目/单文件/总量/zip）、hash 不匹配；用各超限边界值各一个测试包 | pending |
+| P8-03 | 类型与禁止项 | 白名单（`.html .css .js .png .jpg .jpeg .gif .webp .svg .woff .woff2 .json`）外扩展名、内联 `<script>`、`on*=`、`javascript:`、外部地址被拒；`fetch(`、`XMLHttpRequest`、`eval`、`WebAssembly`、`localStorage`、`window.xhs` 等字样出提示不拒；带 SVG 命名空间的真实包不误报 | pending |
+| P8-04 | manifest | 非空 `permissions` 被拒（`PERMISSIONS_NOT_USED`），缺省或空数组通过；`display` 不接受 `page`/`tab`；`appId`/`version` 与后台一致 | pending |
+| P8-05 | 本地校验一致 | 同一批好包/坏包，`aitab-check.mjs` 与服务端结论逐项一致，退出码与 JSON 结构符合 3 | pending |
+| P8-06 | Skill 与口令 | 下载包内文件齐全（含 `examples/`）、规范版本号一致；口令按钮复制出的文本含当前版本与下载地址；SKILL.md 含 4.2 的替换对照与调用规则 | pending |
+| P8-07 | 候选与类型字段 | 上传生成候选，未审核候选不进公开目录；`catalog_apps.type` 默认 `zip`，UI 无类型选择 | pending |
+| P8-08 | 版本冻结 | 候选修改使旧审批失效；已发布版本不被新上传覆盖 | pending |
+| P8-09 | 审核可追溯 | 审核记录绑定包 hash、manifest hash、设备证据、清单勾选 | pending |
+| P8-10 | 审核清单 | 清单 8 项可勾选并落库；`kind=game` 缺“首关可玩”不能通过；包内有 `submitScore` 而未勾选昵称授权，自动项 3 不通过 | pending |
+| P8-11 | 发布原子性 | 资源准备失败保留旧有效版本，目录不指向坏包 | pending |
+| P8-12 | 预览与二维码 | 预览票据 30 分钟、单次兑换；二维码内容含 `#` 后密钥；手机扫码在页内 iframe 运行 | pending |
+| P8-13 | 预览权限分离 | 仅上传者与审核人可见；他人、过期、已兑换、旧票均被拒；预览不继承正式运行权限 | pending |
+| P8-14 | 运行响应头 | 运行域任一响应含 8.1 的 CSP（`sandbox allow-scripts`、`connect-src 'none'`、无 `unsafe-eval`、无 `wasm-unsafe-eval`、`frame-ancestors` 仅主站）、Permissions-Policy 等；静态文件带 `ACAO: *`，API 路径 0 命中 `*` | pending |
+| P8-15 | 只能在 iframe 里打开 | 直接访问（`Sec-Fetch-Dest: document`、缺失）→ 302 到 `web.aitab.de`；`iframe` 值正常；子资源值正常；`Vary` 存在；目标浏览器都发该头；宿主 iframe 属性只有 `allow-scripts`，无 `allow-same-origin`、无 `allow-forms`、无 `allow="fullscreen"` | pending |
+| P8-16 | 读不到主站数据 | 应用内读 `document.cookie` 为空、访问 `localStorage`/`indexedDB` 抛安全异常；运行域请求携带的主站 Cookie 数 0 | pending |
+| P8-17 | 应用间隔离 | 应用 A 读不到应用 B 的本地缓存与云存储；伪造消息里的 appId 无效 | pending |
+| P8-18 | 外网请求被拦 | 包内页面 `fetch`/XHR（含请求本包文件）、WebSocket、EventSource、外部 img/script/font 全部失败；包内 `<img>`/`<script>`/`<link>` 引用本包文件成功 | pending |
+| P8-19 | SDK 握手与来源 | 握手前调用失败且 `errMsg` 为 `...:fail not ready`、无 `errCode`；来源不是该 iframe、origin 不是 `null`、token 错、版本错、方法不在白名单的消息都被丢弃；`window.aitab` 只含已开放方法 | pending |
+| P8-20 | 本地缓存 | `setStorage/getStorage/getStorageInfo/removeStorage/clearStorage`：数据必须是 JSON 字符串；单 key 1 MB、合计 10 MB 边界；key 不存在时成功且 `data:""`；`encrypt` 与写入不一致时不返回明文（O20 定后补断言）；按用户×应用隔离，`clearStorage` 只清本应用；不使用浏览器存储回退 | pending |
+| P8-21 | 调用约定、可用性与版本 | Promise 与 `success/fail/complete` 两种形态（有回调返回 `undefined`）；成功 `errMsg:"<api>:ok"`；失败 `{errMsg:"<api>:fail …", errCode?}`；本地参数错误 10001 且不发请求；`getLaunchOptions` 与 `launchOptions` 一致；版本缺失时状态为“版本未知”，不走浏览器存储；方法缺失时示例包能降级 | pending |
+| P8-22 | 运营管理 | 暂停/恢复/回退在 open 后台可审计，运行域即时生效；暂停后 `/runtime/*` 调用失败 | pending |
+| P8-23 | 创作者页文案 | 4 页 + 审核页逐页检查，只有必要文案 | pending |
+| P8-24 | 无独立创作者部署 | 创作者前端只存在于 `source/admin` monorepo 的单独应用中；仓库内无 `aitab-creator` Worker、无 Creator 单独 OIDC client、CORS 无 旧独立创作者域；不部署到 `open.aitab.de`，不经过 Access，不使用管理员会话，无独立二级域名 | pending |
+| P8-25 | 完整闭环 | 一个真实 zip 游戏（含本地缓存、云存储、排行榜调用）：上传→校验→预览→审核→发布→应用中心添加→桌面 iframe 窗口运行；电脑与已验证手机留证；篡改与越权资源被拒 | deferred |
+| P8-26 | zip 走原窗口路径 | `resolveAppFrame` 对合法运行域地址返回 `{kind:'zip',src}`，非法地址返回 `null`；宿主按目录指针或预览会话拼地址，不采用桌面记录里未经校验的 `iframeSrc`；`restored-tool-frame.mjs` 对 `zip` 使用运行域地址、`sandbox` 恰为 `allow-scripts`、`referrerpolicy=no-referrer`；`external` 分支行为不变 | pending |
+| P8-27 | 登录门沿用 | 需要登录的 zip 应用未登录时被 `app-login-gate` 拦住；登录后可打开；`resolveAppFrame` 能识别 zip 地址，不会被门误判为“应用失效” | pending |
+| P8-28 | 无打开外链入口 | zip 应用内 `window.open` 无效（无 `allow-popups`）；SDK 没有打开外链的方法；宿主不得把 zip 消息转到 `web-compat.js` 的 `window.open`；`web-compat.js` 的 `openUrl` 行为不变 | pending |
+| P8-29 | 会话 Cookie 只绑自己的主机 | `web.aitab.de` 与 `open.aitab.de` 下发的会话 Cookie 均为 host-only，响应头 Set-Cookie 不出现 `Domain=.aitab.de` 或 `Domain=aitab.de`；建议带 `__Host-` 前缀。从 `app.aitab.de` 发出的请求携带的主站会话数为 0、管理后台会话数为 0；运行域响应不设置会话 Cookie | pending |
+| P8-30 | 云存储：新增与查询 | `addCloudStorage` 返回按位置对应的 `{id,status}`，id 为 24 位十六进制；`queryCloudStorage` 三种模式（`ids` 点查要求 `collection` 且无分页字段 / 单 collection 分页 / 跨 collection 分页）；`limit` 默认 20；末页无 `nextCursor`；游标版本变更后旧游标失效；读取失败整次 reject | pending |
+| P8-31 | 云存储：更新与删除 | `updateCloudStorage` 整行覆盖（未提交字段不保留）、无版本校验后写覆盖；同批重复 id 被拒；`removeCloudStorage` 幂等（不存在也成功）；重复 id 在 SDK 本地 10001 且未发请求 | pending |
+| P8-32 | 云存储：批量、配额与逐项状态 | 100 条通过、101 条 1002；`content` 65536 字节通过、65537 字节 1003；`content` 传字符串本地报错；批量不包事务，注入一条失败后其余条目仍写入且响应码 2003；注入连接中断得到 `UNKNOWN` 与 2004 | pending |
+| P8-33 | 云存储：隔离与创作者不可见 | 用户 A 读不到用户 B 的数据；应用 A 读不到应用 B 的数据；换设备同账号可读回；创作者接口、管理后台接口、代码检索中无读取 `rt_cloud_records` 的路径（除 `/runtime/cloud/*`） | pending |
+| P8-34 | 排行榜：提交 | 分数 ±1,000,000 通过、超出与非有限值 1004；低分提交成功并返回总榜历史最高分；高分提交更新各周期；总/月/周/日四行同一事务写入（注入失败则四行都不变）；同分先到者靠前、名次不并列 | pending |
+| P8-35 | 排行榜：查询与名次 | `getRankList` 固定 100 条、降序、`nickname` 缺失为 `null`；`board` 1–5、`period` 四个枚举，非法值本地 10001 且未发请求；`getMyRank` 四个 status 各有用例，500 名边界（第 500 名为 `EXACT`、第 501 名为 `OVER_LIMIT`） | pending |
+| P8-36 | 排行榜：北京时间重置 | 注入时钟：北京时间周日 23:59:59 → 周一 00:00:00，日榜与周榜切换；月末 → 次月 1 日 0 点，月榜切换；总榜不重置；新一期不含上期成绩；API 里没有历史榜单查询；服务器时区不同（UTC）结果一致 | pending |
+| P8-37 | 授权与降级 | 未勾选昵称授权的版本调用排行榜 1005；未加白应用调用云存储 1006；加白后可用；授权查询失败 2008；示例包在 1005/1006 下隐藏入口且不报错 | pending |
+| P8-38 | 限频 | 每应用每接口 150 QPS：超限 429 + `errCode 2009`，且发生在鉴权之前（未登录请求超限也得到 2009）；不同应用、不同接口互不影响；批量调用按一次计；实现方式按 O13 | pending |
+| P8-39 | AI 文本 | `createModel().generateText()` 返回 `choices` 与 `request_id`；`messages` 40 条/12000 字符边界；`max_output_tokens` 超 2048 收敛；`temperature` 越界本地 10001；第 101 次当日调用 `AI_QUOTA_EXCEEDED`；未加白 `AI_NOT_ALLOWED`；审核命中 `AI_CONTENT_BLOCKED`；`choices` 为空时示例包不报错；包内、日志、响应中无模型 key | pending |
+| P8-40 | 服务端不缓存 | 所有 `/api/v1/runtime/*` 响应 `Cache-Control: no-store`；代码检索无对用户数据、榜单、API 响应的 KV / Cache API / 内存缓存写入；同一榜单连续两次读取都发生数据库查询；榜单缓存只出现在示例包的应用端代码里 | pending |
+| P8-41 | 其余 API 的阶段与占位 | 9.6.6 与 9.6.5 里标“后续”的方法在 `window.aitab.miniTool` 上不存在（`typeof` 不是 `function`），示例包能降级；`getWindowInfo` 返回 9.6.1 的字段且 `menuButtons.back/me/share/capsule` 为 `null` | pending |
+| P8-42 | 赞赏接口定义 | 本阶段只验文档与类型：`sdk.d.ts` 含 `rewardAuthor`、`setCloseRetentionEnabled` 的签名与错误码（10001、10002）；v3.0 无支付相关表、路由与渠道配置 | pending |
+| P8-43 | 数据库迁移 | 新迁移文件创建 `rt_cloud_records`、`rt_leaderboard_scores`、`rt_ai_usage`、`app_capability_grants` 及 `catalog_apps.type`、`catalog_releases.nickname_auth`、`release_reviews.checklist` 等；约束（id 格式、`content_bytes ≤ 65536`、`board 1–5`、分数范围）可用违规插入验证；不改已有迁移；可在测试库重复执行 | pending |
 
 ## P9 · VibeSDK应用创作接入（后续版本，v3.0不验收）
 
@@ -212,7 +244,7 @@ v3.0 MVP 验收范围：P0–P8。P9–P12 为后续版本，状态 `deferred`�
 | ID | 检查 | 通过条件 | 状态 |
 |---|---|---|---|
 | P13-01 | MVP范围 | P0–P8 所有对外开放能力有真实验收证据；子集发布准确标明范围；P9–P12 不出结论。 | pending |
-| P13-02 | 四入口 | 官网、WebOS、Creator、open后台的实际TLS/认证/路由通过。 | pending |
+| P13-02 | 三入口 | 官网、WebOS（含 `/creator`）、open 后台的实际 TLS/认证/路由通过；运行域 `app.aitab.de` 的 TLS 可单列或并入此项，Creator 不单独计为入口。 | pending |
 | P13-03 | 手机实机 | 安装/打开/全屏/退出/缓存更新/离线/恢复/链接真实设备通过。 | pending |
 | P13-04 | 安全总回归 | 邀请、应用、文件、预览、管理、任务与供应商权限边界通过。 | pending |
 | P13-05 | 购买与账本 | 应用商品→付款→权益→AI消耗→退款/对账全链路可追溯。 | pending |

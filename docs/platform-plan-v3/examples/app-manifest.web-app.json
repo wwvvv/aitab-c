@@ -2,43 +2,12 @@
   "schemaVersion": 1,
   "appId": "example.reader",
   "name": "示例阅读应用",
-  "type": "app",
+  "kind": "app",
   "version": "1.0.0",
-  "developerId": "example.creator",
-  "visibility": "public",
-  "compatibility": {
-    "desktop": true,
-    "tablet": true,
-    "mobile": true
-  },
-  "runtime": {
-    "launchAuthorization": "required",
-    "clients": [
-      "web",
-      "pwa"
-    ],
-    "desktop": {
-      "display": "window"
-    },
-    "mobile": {
-      "display": "viewport-fullscreen"
-    },
-    "systemCapsule": true,
-    "requiredCapabilities": [
-      "indexeddb"
-    ]
-  },
-  "permissions": [
-    "identity.basic",
-    "storage.app",
-    "data.app",
-    "sync.app",
-    "share.create"
-  ],
-  "localization": {
-    "strategy": "eager",
-    "preloadOnAdd": true,
-    "offlineSupport": true
-  },
-  "description": "文档schema测试示例；不代表实际LightRead兼容性已验收。"
+  "entry": "index.html",
+  "devices": {
+    "desktop": "window",
+    "tablet": "fullscreen",
+    "mobile": "viewport-fullscreen"
+  }
 }
