@@ -12,10 +12,10 @@ test('anonymous reading uses guest library for all operations and never uploads 
  await f.api.list();await f.api.upload(new File(['文本'],'book.txt'),'Book','');await f.api.file('id');await f.api.progress('id',{});await f.api.remove('id');
  assert.deepEqual(f.local,['list','upload','file','progress','remove']);assert.ok(f.calls.every(c=>c.path==='/api/v1/auth/session'));
 });
-test('authenticated reader keeps existing account transport and CSRF',async()=>{
- const f=fixture();f.identity='alice';await f.api.list();await f.api.upload(new File(['文本'],'book.txt'),'Book','');
+test('authenticated reader does not request legacy service and reports unavailable',async()=>{
+ const f=fixture();f.identity='alice';await assert.rejects(f.api.list(),/暂不可用/);
  assert.equal(f.api.userId,'alice');assert.equal(f.api.isGuest,false);assert.deepEqual(f.local,[]);
- const write=f.calls.find(c=>c.init.method==='POST');assert.ok(write.init.body instanceof FormData);assert.equal(write.init.headers['X-Dtab-CSRF'],'csrf-alice');
+ assert.ok(f.calls.every(c=>c.path==='/api/v1/auth/session'));
 });
 test('guest to account transition blocks existing operations rather than merging or uploading',async()=>{
  const f=fixture();await f.api.list();f.identity='alice';await assert.rejects(f.api.upload(new File(['x'],'x.txt'),'x',''),{code:'READER_IDENTITY_CHANGED'});

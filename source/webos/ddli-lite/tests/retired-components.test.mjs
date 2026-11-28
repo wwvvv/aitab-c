@@ -49,7 +49,7 @@ test('templates and fresh or existing guest storage apply conversion without tou
  for(const key of ['app-gallery','app-reader','app-notes','app-pdfConvert-extra','books'])assert.ok(existing.data.has(key));
  assert.equal(existing.data.get('app-timestamp'),'conversion settings');
  const writes=existing.writes;migrateStoredComponents(existing,options);assert.equal(existing.writes,writes);
- const fresh=storage();await seedGuestTemplate({storage:fresh,fetchImpl:async()=>({ok:true,json:async()=>({code:200,data:template.snapshot()})})});migrateStoredComponents(fresh,options);assertClean({...source,navConfig:JSON.parse(fresh.data.get('navConfig'))});
+ const fresh=storage();await seedGuestTemplate({storage:fresh,fetchImpl:async()=>Response.json(template.snapshot())});migrateStoredComponents(fresh,options);assertClean({...source,navConfig:JSON.parse(fresh.data.get('navConfig'))});
 });
 
 test('history restore sanitizes legacy desktop before direct database update',async()=>{

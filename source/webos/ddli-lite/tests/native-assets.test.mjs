@@ -8,45 +8,16 @@ import {adaptItabAddIconPanel} from '../src/itab-2331-add-entry.mjs';
 import {adaptItabWallpaperPanel} from '../src/itab-2331-wallpapers.mjs';
 
 const original=name=>readFile(new URL('../../../vendor/itab-2.3.31/chunks/'+name,import.meta.url));
-const session=()=>Response.json({data:{user:{id:'owner'},csrfToken:'csrf'}});
-const signIn=(id)=>Response.json({data:{user:{id},csrfToken:'csrf'}});
 
-test('native upload preserves the object signature and returned URL for each purpose',async()=>{
- const saved=globalThis.fetch,calls=[];
- globalThis.fetch=async(url,options)=>{
-  calls.push([url,options]);
-  return url==='/api/v1/auth/session'?session():Response.json({code:200,data:{item:{url:'https://img.example/public.png'}}});
- };
- try{
-  for(const [path,purpose] of [['itab/wallpaper/202601/a.png','wallpaper'],['user-website-icon-v2/a.png','icon'],['icons-submit/a.png','icon'],['blog/avatar/a.png','component'],['itab/temp/app-stock/a.png','component']]){
-   const file=new Blob(['image'],{type:'image/png'});
-   assert.equal(await ossUpload({path,file}),'https://img.example/public.png');
-   const [url,request]=calls.at(-2);
-   assert.equal(url,'/dtab/assets');assert.equal(request.method,'POST');
-   assert.equal(request.credentials,'same-origin');assert.equal(request.headers['X-Dtab-Client'],'newtab-v1');assert.equal(request.headers['X-Dtab-CSRF'],'csrf');
-   assert.equal(request.body.get('purpose'),purpose);assert.equal(request.body.get('file').type,'image/png');
-  }
- }finally{globalThis.fetch=saved;}
-});
-
-test('unsupported files and unauthenticated or failed requests reject without exposing details',async()=>{
+test('native upload is unavailable without making legacy or replacement API requests',async()=>{
  const saved=globalThis.fetch;let calls=0;
  try{
-  globalThis.fetch=async()=>{calls++;return Response.json({code:401},{status:401});};
-  await assert.rejects(ossUpload({path:'itab/temp/app-speedtest/a.dat',file:new Blob(['x'])}),/仅支持/);
-  await assert.rejects(ossUpload({path:'user-website-icon-v2/a.svg',file:new Blob(['x'],{type:'image/svg+xml'})}),/仅支持/);
+  globalThis.fetch=async()=>{calls++;throw Error('unexpected request');};
+  await assert.rejects(ossUpload({path:'blog/avatar/a.png',file:new Blob(['image'],{type:'image/png'})}),/暂不可用/);
   assert.equal(calls,0);
-  const file=new Blob(['x'],{type:'image/jpeg'});
-  await assert.rejects(ossUpload({path:'blog/avatar/a.jpg',file}),/请先登录/);
-  globalThis.fetch=async(url)=>url==='/api/v1/auth/session'?session():Response.json({code:500,msg:'sensitive backend detail'},{status:500});
-  await assert.rejects(ossUpload({path:'blog/avatar/a.jpg',file}),error=>error.message==='图片上传失败，请稍后重试');
-  globalThis.fetch=async()=>{throw Object.assign(Error('Failed to fetch'),{status:401})};
-  await assert.rejects(ossUpload({path:'blog/avatar/a.jpg',file}),error=>error.message==='图片上传失败，请稍后重试');
-  let sessions=0;
-  globalThis.fetch=async(url)=>url==='/api/v1/auth/session'?signIn(++sessions===1?'owner':'other'):Response.json({code:200,data:{item:{url:'https://img.example/x'}}});
-  await assert.rejects(ossUpload({path:'blog/avatar/a.jpg',file}),/登录状态已变化/);
  }finally{globalThis.fetch=saved;}
 });
+
 
 test('native replacement and caller seams use the returned public URL',async()=>{
  assert.match(adaptItabAssetUpload().toString(),/export \{ossUpload\} from "\/ddli\.cn\/native-asset-upload.mjs"/);

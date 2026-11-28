@@ -16,3 +16,16 @@ test('real loopback API transport rejects unsigned and accepts signed diagnostic
   assert.equal((await fetchHttp(address,{headers})).status,403);assert.equal(queries,1)
  }finally{await server.close()}
 })
+test('VPS transport returns 404 for legacy API namespaces before forwarding',async()=>{
+ let calls=0
+ const key='a'.repeat(64),runtime={config:{origin:'https://site.example'},handle:async()=>{calls++;return new Response('unexpected')},pool:{query:async()=>({rows:[]})}}
+ const server=await startApiServer({runtime,key,apiOrigin:'https://tabapi.ddli.cn',port:0})
+ try{
+  for(const route of ['/dtab/desktop','/dtab/auth/session','/ddli-ai/v1/status']){
+   const headers=new Headers({host:'tabapi.ddli.cn'})
+   const address=`http://127.0.0.1:${server.port}${route}`
+   assert.equal((await fetchHttp(address,{headers})).status,404)
+  }
+  assert.equal(calls,0)
+ }finally{await server.close()}
+})

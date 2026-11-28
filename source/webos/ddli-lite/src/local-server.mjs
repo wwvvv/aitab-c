@@ -26,7 +26,7 @@ export async function startLocalServer({ runtime, host = '127.0.0.1', port = 181
         ...(!['GET', 'HEAD'].includes(req.method) ? { body: Readable.toWeb(req), duplex: 'half' } : {}),
       })
       const pathname = new URL(request.url).pathname
-      const handler = pathname.startsWith('/dtab/') || templatePaths.has(pathname) || runtime.publicPaths?.has(pathname) ? runtime.handle : nativeHandler
+      const handler = pathname.startsWith('/dtab/') || pathname.startsWith('/ddli-ai/') ? null : templatePaths.has(pathname) || runtime.publicPaths?.has(pathname) ? runtime.handle : nativeHandler
       const response = handler ? await handler(request) : new Response('Not found', { status: 404 })
       // Keep multiple Set-Cookie fields distinct when available.
       const headers = Object.fromEntries(response.headers)

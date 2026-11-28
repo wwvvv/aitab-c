@@ -55,8 +55,8 @@ test('actual 2.3.31 assets expose component, published-template and reset APIs o
   const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}
   let requests=0
   const fetchImpl=async(path,options)=>{
-    requests++;assert.equal(path,'/catalog/desktop-template');assert.equal(options.redirect,'error')
-    return Response.json({code:200,data:{navConfig:[{id:'published'}],baseConfig:{theme:'published'},unionConfig:[]}})
+    requests++;assert.equal(path,'/ddli.cn/default-layout.json');assert.equal(options.redirect,'error')
+    return Response.json({navConfig:[{id:'published'}],baseConfig:{theme:'published'},unionConfig:[]})
   }
   assert.equal(await seedGuestTemplate({storage,fetchImpl}),true)
   assert.equal(JSON.parse(values.get('navConfig'))[0].id,'published')

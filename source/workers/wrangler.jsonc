@@ -13,7 +13,7 @@
     "run_worker_first": true
   },
   "ai": {"binding": "AI", "remote": true},
-  "d1_databases": [{"binding": "DB", "database_name": "aitab-local", "migrations_dir": "migrations", "remote": false}],
+  "hyperdrive": [{"binding": "HYPERDRIVE_DIRECT", "id": "<HYPERDRIVE_CONFIG_ID>", "remote": false}],
   "r2_buckets": [
     {"binding": "PUBLIC_FILES", "bucket_name": "ddli-public", "remote": false},
     {"binding": "PRIVATE_FILES", "bucket_name": "ddli-private", "remote": false}

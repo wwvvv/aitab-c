@@ -33,7 +33,7 @@ test('site default reads current setting without mutating fallback; version guar
 });
 test('fresh guest gets template but existing guest edits are never overwritten',async()=>{
  const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};let calls=0;
- const fetchImpl=async()=>{calls++;return {ok:true,json:async()=>({code:200,data:{navConfig:[{id:'group'}],baseConfig:{theme:'new'}}})}};
+ const fetchImpl=async url=>{calls++;assert.equal(url,'/ddli.cn/default-layout.json');return {ok:true,json:async()=>({navConfig:[{id:'group'}],baseConfig:{theme:'new'}})}};
  assert.equal(await seedGuestTemplate({storage,fetchImpl}),true);assert.deepEqual(JSON.parse(data.get('navConfig')),[{id:'group'}]);
  data.set('navConfig','edited');assert.equal(await seedGuestTemplate({storage,fetchImpl}),false);assert.equal(calls,1);assert.equal(data.get('navConfig'),'edited');
 });

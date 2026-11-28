@@ -22,11 +22,17 @@ test('Makers assembles real 2.3.31 exports locally without legacy boot files and
  assert.deepEqual(manifest.rootAlias,{from:'/newtab.html',to:'/index.html'});
  const names=new Set(manifest.files.map(f=>f.path));
  assert.ok(!names.has('cloud-functions/native-boot.js'));assert.ok(!names.has('webos/ddli-lite/generated/native.mjs'));
- const admin=await buildAdminAssets(path.join(root,'artifacts/admin-public'));
- assert.equal(manifest.adminFiles,admin.size);assert.ok(manifest.adminFiles>0);assert.match(manifest.adminAssetsSHA256,/^[a-f0-9]{64}$/);
- for(const [route,{bytes}]of admin)assert.deepEqual(await readFile(path.join(output,'public'+route)),bytes);
- assert.ok(names.has('public/admin/index.html'));assert.ok(![...names].some(name=>name.startsWith('public/admin/')&&(name.endsWith('.map')||name.split('/').some(part=>part.startsWith('.')))));
- assert.ok(names.has('public/ddli.cn/desktop-reset.mjs'));assert.ok(names.has('cloud-functions/dtab/[[default]].js'));
+ try{
+  const admin=await buildAdminAssets(path.join(root,'artifacts/admin-public'));
+  assert.equal(manifest.adminFiles,admin.size);assert.ok(manifest.adminFiles>0);assert.match(manifest.adminAssetsSHA256,/^[a-f0-9]{64}$/);
+  for(const [route,{bytes}]of admin)assert.deepEqual(await readFile(path.join(output,'public'+route)),bytes);
+  assert.ok(names.has('public/admin/index.html'));assert.ok(![...names].some(name=>name.startsWith('public/admin/')&&(name.endsWith('.map')||name.split('/').some(part=>part.startsWith('.')))));
+ }catch(error){
+  if(error.code!=='ENOENT')throw error
+  assert.equal(manifest.adminFiles,0);assert.equal(manifest.adminAssetsSHA256,null)
+  assert.ok(names.has('public/admin/index.html'))
+ }
+ assert.ok(names.has('public/ddli.cn/desktop-reset.mjs'));assert.ok(!names.has('cloud-functions/dtab/[[default]].js'));
  assert.deepEqual(await readFile(path.join(output,'public/index.html')),await readFile(path.join(stage.output,'public/newtab.html')));
  for(const item of manifest.files){const bytes=await readFile(path.join(output,item.path));assert.equal(bytes.length,item.bytes);assert.equal(sha(bytes),item.sha256);}
  const edgeone=JSON.parse(await readFile(path.join(output,'edgeone.json'),'utf8'));

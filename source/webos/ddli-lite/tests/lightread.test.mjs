@@ -18,11 +18,12 @@ test('LightRead static handler owns only its prefix and does not serve siblings'
  assert.equal((await handle(new Request('http://localhost/lightread/.gitignore'))).status,404);
  const r=await handle(new Request('http://localhost/lightread/package.json'));assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'application/json');assert.equal((await r.json()).version,'2.7.1');
 });
-test('LightRead native shell bridges theme and mobile navigation without reimplementing its UI',async()=>{
+test('LightRead native shell launches static page without legacy bridge requests',async()=>{
  const base=new URL('../src/browser/',import.meta.url);
- const dialog=await readFile(new URL('reader-dialog.mjs',base),'utf8'),content=await readFile(new URL('lightread-content.mjs',base),'utf8'),host=await readFile(new URL('lightread-host.mjs',base),'utf8');
- assert.match(dialog,/d-dialog-BK8MwWUY/);assert.match(dialog,/mobileReader/);assert.match(content,/location\.replace/);assert.match(content,/postMessage/);assert.match(host,/--primary-color/);assert.match(host,/--el-border-radius-base/);
- assert.doesNotMatch(content+host,/#(?:[a-f0-9]{6})\b/i);
+ const dialog=await readFile(new URL('reader-dialog.mjs',base),'utf8'),content=await readFile(new URL('lightread-content.mjs',base),'utf8'),host=await readFile(new URL('lightread-host.mjs',base),'utf8'),api=await readFile(new URL('reader/reader-api.mjs',base),'utf8');
+ assert.match(dialog,/LIGHTREAD_URL/);assert.match(content,/src:this\.frameUrl/);assert.match(host,/LIGHTREAD_URL='\/lightread\/'/);
+ assert.doesNotMatch(content+host+api,/['"`]\/dtab\//);
+ assert.match(api,/阅读暂不可用/);
 });
 test('LightRead PWA worker and navigation are limited to its subdirectory',async()=>{
  const config=await readFile(new URL('vite.config.ts',upstream),'utf8');assert.match(config,/ddliBase = '\/lightread\/'/);assert.match(config,/scope: ddliBase/);assert.match(config,/navigateFallbackAllowlist/);assert.match(config,/display: ddli \? 'fullscreen'/);

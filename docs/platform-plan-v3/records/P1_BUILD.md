@@ -60,7 +60,7 @@
 
 ## 3. 构建命令（P1-01）
 
-四条命令，按依赖顺序执行。每条在独立空产物目录下可从零生成。
+以下为 P1 原始构建记录。**S4-e 起**，本地 Worker 装配只需要步骤 0 和 4；不再复制旧管理端、阅读器、相册的预编译客户端。这三处入口显示「暂不可用」，不需要重建或删除旧产物。下列步骤 1–3 仅供查阅 P1。
 
 ```bash
 # 0. Workers 依赖（含 wrangler）
@@ -105,7 +105,7 @@ node tools/build-workers.mjs
 | 图标镜像 | `artifacts/itab-icons` + `manifest.json` | 4481 文件 + 摘要 |
 | 应用图标 | `artifacts/native-icons` | 清单、尺寸、sha256 |
 | 应用封面 | `artifacts/native-covers` | 清单、768×432、sha256 |
-| 三端产物 | `artifacts/{admin-workers,lightread-web,memora-web}` | 存在性 |
+| 三端产物（仅 P1 历史） | `artifacts/{admin-workers,lightread-web,memora-web}` | S4-e 起不读取 |
 
 ### 3.2 装配输出
 

@@ -72,12 +72,6 @@ export function createIconMirror({manifest,directory,origin=''}){
    const headers=new Headers(response.headers);headers.delete('content-length');
    return new Response(localize(await response.text()),{status:response.status,headers});
   },
-  // Only desktop saves are rewritten; the request is otherwise passed through untouched.
-  async delocalizeRequest(request){
-   if(new URL(request.url).pathname!=='/dtab/desktop'||request.method!=='PUT'||!request.body)return request;
-   const headers=new Headers(request.headers);headers.delete('content-length');
-   return new Request(request.url,{method:request.method,headers,body:delocalize(await request.text())});
-  },
   async handle(request){
    const headers={'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
    if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,Allow:'GET, HEAD'}});

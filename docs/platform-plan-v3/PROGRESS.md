@@ -1,5 +1,28 @@
 # AiTab v3.0 实施进度
 
+## S4-e：本地切换完成，仅剩 9 项已知 B 类失败
+
+- 两个旧 API 前缀直接返回 404。Worker 配置模板及本地活动配置均不含 D1 绑定；未删除数据库或卷、未迁移数据、未部署。反馈暂不提交，Turnstile 与 PostgreSQL 写入延期。
+- 实机：`node tools/s4e-acceptance.mjs` 通过（8 个路径 × 4 种方法，无 Set-Cookie；首页、目录、访客会话及三个延后入口符合契约）。浏览器打开相册、阅读器、管理端均见「暂不可用」；桌面启动期间旧 API 请求数为 0。Worker 重载时本地 PostgreSQL 容器退出，启动原容器后真实 HTTP 验收通过。
+- `node tools/build-workers.mjs`、`node tools/check-layout.mjs` 通过；Worker 路由和公开快照测试 5/5 通过。S4-d 真实应用写入及布局冲突回归通过。
+- 每批提交前运行 `node --test source/webos/ddli-lite/tests/*.test.mjs`：#22 修复后 688/720 通过；A 类保留混合覆盖、移除 7 项纯旧流程后 694/713 通过；C 类修复后 704/713 通过。各批均无跳过。
+- 包装请求按真实 URL 下线，不设 Cookie、不转发。成员仍只能按契约更新自己的头像；外源 POST 拒绝（403），允许来源访问只读操作时拒绝该方法（405）。新登录会清空活动缓存，不改写历史快照；Makers 装配仍生成并使用 `/aitab` 默认入口，补齐其装配缺失的桌面依赖。
+- 已知问题：下列 9 项在 S4-d 基线上也失败；保留测试，不作为本次切换的阻断项。路径相对 `source/webos/ddli-lite/tests/`。
+
+| 测试文件:行号 | 受影响的用例 | 原因 |
+|---|---|---|
+| `admin-assets.test.mjs:6` | 历史管理端资源的来源与方法限制 | 缺少 `artifacts/admin-public` |
+| `api-assembly.test.mjs:31` | CLI 装配 API 与独立引擎 | 历史 VPS 装配缺少相对导入依赖 |
+| `api-assembly.test.mjs:68` | 显式装配范围排除历史文件 | 同上 |
+| `api-assembly.test.mjs:94` | worker resource 漂移 | 同上，先于预期的资源校验失败 |
+| `api-assembly.test.mjs:94` | pinned public source 漂移 | 同上，先于预期的源码校验失败 |
+| `api-assembly.test.mjs:101` | 锁文件与 Docker 基础镜像 | 同上 |
+| `api-assembly.test.mjs:121` | 不可变快照与产物篡改 | 同上 |
+| `api-assembly.test.mjs:140` | 并发源码变更 | 同上 |
+| `icon-delivery.test.mjs:29` | VPS API 图标与私有文件隔离 | 同上 |
+
+- 历史实现另见[模块清单](records/S4E_LEGACY_INVENTORY.md)和[切换时的旧前缀索引](records/S4E_PREFIX_LOCATIONS.md)。本批未修复历史 VPS 装配，不代表该发布方式已可用。
+
 ## S4-d 本地验收
 
 - 已先在 `API_SDK.md` 记录布局版本、同步冲突和重复请求的处理契约。范围不含历史恢复点和旧数据。

@@ -17,15 +17,13 @@ async function fixture(){
  await writeFile(path.join(directory,'files',name),svg)
  return {work,directory}
 }
-test('audited icons rewrite static and JSON, preserving source and desktop round trips',async()=>{
+test('audited icons localize static and JSON output without modifying the source',async()=>{
  const {directory}=await fixture(),icons=await readIconDelivery(directory,origin)
  const original=new Map([['main.js',Buffer.from('const icon="'+url+'?v=2"')]])
  assert.ok(icons.mirror.rewriteAssets(original).get('main.js').includes(origin+'/aitab-assets/'+name+'?v=2'))
  assert.ok(original.get('main.js').includes(url))
  const response=await icons.mirror.localizeResponse(new Response(JSON.stringify({icon:url}),{headers:{'content-type':'application/json'}}))
  assert.equal((await response.json()).icon,origin+'/aitab-assets/'+name)
- const request=await icons.mirror.delocalizeRequest(new Request(origin+'/dtab/desktop',{method:'PUT',body:JSON.stringify({icon:origin+'/aitab-assets/'+name})}))
- assert.equal((await request.json()).icon,url)
  assert.equal(icons.summary.files,1)
 })
 test('API includes audited icons and explicit directory, excluding unrelated private files',async()=>{

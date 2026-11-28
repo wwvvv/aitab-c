@@ -14,14 +14,8 @@ export function createReaderApi({fetchImpl=globalThis.fetch,guest=createGuestRea
   if(owner!==undefined&&owner!==nextOwner){invalid=true;csrf='';user=null;throw changed();}
   owner=nextOwner;csrf=nextCsrf;user=next;return user;
  }
- async function request(path,method='GET',body,{raw=false,keepalive=false}={}){
-  const headers={'X-Dtab-Client':'newtab-v1'};
-  if(method!=='GET')headers['X-Dtab-CSRF']=csrf;
-  if(body!==undefined&&!(body instanceof FormData)){headers['Content-Type']='application/json';body=JSON.stringify(body);}
-  const response=await fetchImpl('/dtab/reader/books'+path,{method,headers,body,credentials:'same-origin',cache:'no-store',redirect:'error',keepalive});
-  if(response.status===401){invalid=true;throw changed();}
-  if(raw&&response.ok)return response.arrayBuffer();
-  const json=await response.json();if(!response.ok||json.code!==200)throw Object.assign(Error(json.msg||'阅读请求失败'),{status:response.status});return json.data;
+ async function request(){
+  throw Error('阅读暂不可用');
  }
  const dispatch=async(local,remote)=>{await session();return owner==='guest'?local():remote();};
  return {session,get userId(){return user?.userId||'';},get isGuest(){return owner==='guest';},

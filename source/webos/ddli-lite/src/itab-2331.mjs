@@ -184,7 +184,12 @@ export async function buildItab2331Assets({ directory, inventory }) {
   assets.set(restoredToolFrameModulePath,await readFile(new URL('./browser/restored-tool-frame.mjs',import.meta.url)));
   assets.set('/ddli.cn/restored-utility-speed.mjs',await readFile(new URL('./browser/restored-utility-speed.mjs',import.meta.url)));
   for(const app of nativeApps){
-    for(const [url,file] of nativeAppFiles(app))assets.set(url,await readFile(new URL(file,import.meta.url)));
+    for(const [url,file] of nativeAppFiles(app)){
+      const bytes=await readFile(new URL(file,import.meta.url));
+      // Reader pages are served one level deeper than the source tree.
+      assets.set(url,url==='/ddli.cn/apps/reader/reader-api.mjs'
+        ?Buffer.from(bytes.toString().replace("'../identity-api.mjs'","'/ddli.cn/identity-api.mjs'")):bytes);
+    }
     if(app.vendor){
       const vendor=JSON.parse(await readFile(new URL('../vendor/'+app.vendor+'/provenance.json',import.meta.url),'utf8'));
       for(const entry of vendor.files){

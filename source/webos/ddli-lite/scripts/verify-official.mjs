@@ -33,13 +33,8 @@ export async function verifyOfficial(candidate) {
   if (!environmentKeys.includes('DDLI_LITE_ORIGIN')) fail('OFFICIAL_ORIGIN_MISSING')
   const routes = JSON.parse(await readFile(path.join(directory, '.edgeone/routes.json'), 'utf8'))
   if (!routes.conf?.rewrites?.some(rule => rule.source === '/__dtab_storage_boot.mjs' && rule.destination === '/native-boot')) fail('OFFICIAL_BOOT_REWRITE_MISSING')
-  for (const pattern of ['^/native-boot$', '^/dtab/(.*)$', '^/__dtab_media/(.*)$']) {
+  for (const pattern of ['^/native-boot$', '^/catalog/desktop-template$', '^/compat/status$', '^/__dtab_media/(.*)$']) {
     if (!routes.routes?.some(route => route.src === pattern && route['server-name'] === 'api-node')) fail('OFFICIAL_FUNCTION_ROUTE_MISSING')
-  }
-  const publicPaths=[...createPublic({origin:manifest.origin}).paths]
-  for(const route of publicPaths){
-    const pattern='^'+route.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$'
-    if(!routes.routes?.some(item=>item.src===pattern&&item['server-name']==='api-node'))fail('PUBLIC_FUNCTION_ROUTE_MISSING')
   }
   let staticFilesVerified = 0
   for (const file of manifest.files.filter(file => file.path.startsWith('public/'))) {
@@ -65,7 +60,7 @@ try{
     ['/native-boot?page=app&page=app',400],
     // A configuration outage is NOT business acceptance. In this network-none,
     // credential-free verifier an unconfigured BFF must fail, not turn green.
-    ['/dtab/auth/session',401],
+    ['/dtab/auth/session',404],
     ['/catalog/desktop-template',200],
     ['/__dtab_media/disabled.wasm',503],
     ['/compat/status',200],

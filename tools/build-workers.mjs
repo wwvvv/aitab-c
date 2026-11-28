@@ -1,4 +1,4 @@
-import {readFile,writeFile,mkdir,rename,cp,readdir} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,rename,readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {removeBuiltInItabLinks} from '../source/webos/ddli-lite/src/itab-2331-outbound.mjs';
 import {createHash} from 'node:crypto';
@@ -6,7 +6,6 @@ import {fileURLToPath} from 'node:url';
 import {buildItab2331Assets,isItab2331PublicAsset} from '../source/webos/ddli-lite/src/itab-2331.mjs';
 import {readIconDelivery} from '../source/webos/ddli-lite/scripts/icon-delivery.mjs';
 import {loadItab2331Defaults} from '../source/webos/ddli-lite/src/itab-2331-defaults.mjs';
-import {buildAdminAssets} from '../source/webos/ddli-lite/src/admin-assets.mjs';
 import {catalogSeedRows} from '../source/workers/src/catalog-seed.mjs';
 import {nativeIconReplacements} from '../source/webos/ddli-lite/src/app-icons.mjs';
 import {productVersion} from '../source/webos/ddli-lite/src/product-version.mjs';
@@ -40,18 +39,17 @@ const analyticsHost=['https://www.google-analytics.com/g/collect','/ddli.cn/anal
 const bingPicture=[/https?:\/\/cn\.bing\.com\/(?:\/?)th([?#])/g,'/bing-assets/th$1'];
 // Addresses the front end assembles from data are not part of the entry bundle.
 // Rewrite every shipped text asset, then leave the manifest and hashes untouched.
-async function localizeShipped(dir,prebuilt=false){
+async function localizeShipped(dir){
  for(const entry of await readdir(dir,{withFileTypes:true})){
   if(entry.name==='aitab-assets')continue;
   const file=path.join(dir,entry.name);
-  if(entry.isDirectory()){await localizeShipped(file,prebuilt||(dir===path.join(stage,'public')&&['admin','lightread','memora'].includes(entry.name)));continue;}
+  if(entry.isDirectory()){await localizeShipped(file);continue;}
   if(!/\.(?:js|mjs|css|html|webmanifest)$/.test(entry.name)||file.endsWith(path.join('ddli.cn','desktop-icon-map.mjs')))continue;
   const text=await readFile(file,'utf8');
-  let next=toLive(dir.endsWith(path.sep+'chunks')?removeBuiltInItabLinks(entry.name,text):text)
+  const next=toLive(dir.endsWith(path.sep+'chunks')?removeBuiltInItabLinks(entry.name,text):text)
    .replaceAll(paletteAlias[0],paletteAlias[1])
    .split(analyticsHost[0]).join(analyticsHost[1])
    .replace(bingPicture[0],bingPicture[1]);
-  if(prebuilt)next=next.replaceAll('/__ddli/','/ddli.cn/');
   if(next!==text)await writeFile(file,next);
  }
 }
@@ -84,13 +82,12 @@ for(const [url,bytes] of assets){
  }
  const target=path.join(stage,'public',url.slice(1));await mkdir(path.dirname(target),{recursive:true});await writeFile(target,bytes);
 }
-const adminSource=process.env.AITAB_ADMIN_ASSETS||path.join(root,'artifacts/admin-workers');
-await buildAdminAssets(adminSource);await cp(adminSource,path.join(stage,'public/admin'),{recursive:true});
-await cp(path.join(root,'artifacts/lightread-web'),path.join(stage,'public/lightread'),{recursive:true});
-// The album surface is compiled from Memora's Vue SFCs, not the native host bridge.
-const memoraSource=path.join(root,'artifacts/memora-web');
-await readFile(path.join(memoraSource,'index.html'));
-await cp(memoraSource,path.join(stage,'public/memora'),{recursive:true});
+// These legacy clients have no platform API yet; do not publish their bundles.
+for(const [dir,title] of [['admin','管理端'],['lightread','阅读器'],['memora','相册']]){
+ const target=path.join(stage,'public',dir);
+ await mkdir(target,{recursive:true});
+ await writeFile(path.join(target,'index.html'),`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>${title}</title><main><h1>${title}</h1><p>暂不可用</p></main></html>`);
+}
 const current=await json('artifacts/itab-2.3.31/widget-import/current-snapshot.json');
 if(!/^artifacts\/itab-2\.3\.31\/widget-import\/snapshot-\d+\/snapshot\.json$/.test(current.snapshot))throw Error('Invalid widget snapshot path');
 const snapshot=await json(current.snapshot);
@@ -108,10 +105,8 @@ const localize=text=>{
  for(const [from,to] of iconReplacements)text=text.replaceAll(from,to);
  return icons.mirror.localize(text).replaceAll('/__ddli/','/ddli.cn/');
 };
-const quote=v=>v===null?'NULL':typeof v==='boolean'?String(+v):typeof v==='number'?String(v):"'"+String(typeof v==='object'?JSON.stringify(v):v).replaceAll("'","''")+"'";
-const insert=(table,rows)=>rows.map(row=>'INSERT OR IGNORE INTO '+table+'('+Object.keys(row).join(',')+') VALUES('+Object.values(row).map(quote).join(',')+');');
-const seed=[...insert('public_widgets',rows.widgets),...insert('app_center_apps',rows.apps),...insert('public_websites',rows.websites||[]),...insert('public_wallpapers',rows.wallpapers||[]),"UPDATE site_settings SET default_desktop="+quote(initialDesktop)+' WHERE singleton=1 AND default_desktop IS NULL;'];
 const bundledDesktop=localize(JSON.stringify(initialDesktop));
+await writeFile(path.join(stage,'public-catalog.json'),localize(JSON.stringify({widgets:rows.widgets,websites:rows.websites,wallpapers:rows.wallpapers})));
 await writeFile(path.join(stage,'default-desktop.json'),bundledDesktop);
 await writeFile(path.join(stage,'public/ddli.cn/default-layout.json'),bundledDesktop);
 // Native widget previews and desktop placement share this build-time trusted list.
@@ -121,7 +116,6 @@ await writeFile(path.join(stage,'public/ddli.cn/app-icons.mjs'),await readFile(p
 // The worker maps outgoing JSON with this table; it has no file system of its own.
 await writeFile(path.join(stage,'icon-map.json'),icons.manifestBytes.toString('utf8'));
 await writeFile(path.join(stage,'large-assets.json'),JSON.stringify(largeAssets));
-await writeFile(path.join(stage,'seed.sql'),localize(seed.join('\n'))+'\n');
 await writeFile(path.join(stage,'public/_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/admin/*\n  Cache-Control: no-store\n');
 await patchInitWallpaper(path.join(stage,'public/js/init.js'));
 await localizeShipped(path.join(stage,'public'));

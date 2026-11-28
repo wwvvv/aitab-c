@@ -11,50 +11,41 @@ const env = () => ({ DDLI_LITE_MODE: 'makers', DDLI_LITE_ORIGIN: 'https://itab.e
   DDLI_LITE_CSRF_SECRET: 'fixture-only-not-deployment-secret-1234567890' })
 const desktop = { schemaVersion: 1, navConfig: [], baseConfig: {} }
 
-test('runtime exposes public site fields and link redirects independently of member authentication',async()=>{
- const basics={name:'本站',icon:'',description:'说明',helpUrl:'https://example.com/help',contactUrl:''},queries=[];
+test('runtime retires legacy routes and keeps public template reads',async()=>{
+ const queries=[];
  class Pool extends EventEmitter {
   async query(sql){queries.push(sql);if(sql==='SHOW server_version_num')return {rows:[{server_version_num:'180006'}]};
    if(sql==='SELECT version FROM aitab_lite.schema_version')return {rows:[{version:2}]};
-   if(sql==='SELECT site_basics FROM aitab_lite.site_settings WHERE singleton')return {rows:[{site_basics:basics}]};
+   if(sql==='SELECT default_desktop FROM aitab_lite.site_settings WHERE singleton')return {rows:[]};
    throw Error('Unexpected query');}
-  connect(){throw Error('Public metadata must not require a login');}
+  connect(){throw Error('Retired route must not connect');}
   async end(){}
  }
  const runtime=await createRuntime({env:env(),Pool,initialDesktop:desktop});
  try{
-  const response=await runtime.handle(new Request(env().DDLI_LITE_ORIGIN+'/dtab/site-settings'));
-  assert.deepEqual((await response.json()).data,basics);
-  const help=await runtime.handle(new Request(env().DDLI_LITE_ORIGIN+'/dtab/site/help'));
-  assert.equal(help.status,302);assert.equal(help.headers.get('location'),basics.helpUrl);
+  for(const path of ['/dtab/site-settings','/dtab/site/help','/dtab/site/contact','/dtab/desktop','/ddli-ai/v1/status'])
+    assert.equal((await runtime.handle(new Request(env().DDLI_LITE_ORIGIN+path))).status,404);
+  assert.equal((await runtime.handle(new Request(env().DDLI_LITE_ORIGIN+'/catalog/desktop-template'))).status,200);
   assert.ok(queries.every(sql=>sql.startsWith('SELECT ')||sql.startsWith('SHOW ')));
  }finally{await runtime.close();}
 });
 
-test('V2 opt-in checks all table shapes without DDL and registers guarded routes',async()=>{
+test('V2 opt-in checks table shapes but all retired routes return 404',async()=>{
  const queries=[];let ended=0;
  class Pool extends EventEmitter {
   async query(sql){queries.push(sql);if(sql==='SHOW server_version_num')return {rows:[{server_version_num:'180006'}]};
    if(sql==='SELECT version FROM aitab_lite.schema_version')return {rows:[{version:2}]};
    if(sql.endsWith(' LIMIT 0'))return {rows:[]};throw Error('Unexpected query');}
-  connect(){throw Error('Anonymous request must not connect');}
+  connect(){throw Error('Retired route must not connect');}
   async end(){ended++;}
  }
  const runtime=await createRuntime({env:env(),Pool,initialDesktop:desktop,notesV2:true});
  assert.equal(queries.filter(sql=>sql.endsWith(' LIMIT 0')).length,3);
  assert.ok(queries.every(sql=>sql.startsWith('SELECT ')||sql.startsWith('SHOW ')));
  const response=await runtime.handle(new Request(env().DDLI_LITE_ORIGIN+'/dtab/notes/sync',{method:'POST',headers:{origin:env().DDLI_LITE_ORIGIN,'x-dtab-client':'newtab-v1','content-type':'application/json'},body:'{"since":0}'}));
- assert.equal(response.status,401);await runtime.close();assert.equal(ended,1);
+ assert.equal(response.status,404);await runtime.close();assert.equal(ended,1);
 });
-test('V2 opt-in with missing tables fails closed and closes its pool',async()=>{
- let ended=0;
- class Pool extends EventEmitter {
-  async query(sql){if(sql==='SHOW server_version_num')return {rows:[{server_version_num:'180006'}]};
-   if(sql==='SELECT version FROM aitab_lite.schema_version')return {rows:[{version:2}]};throw Error('missing V2 tables');}
-  async end(){ended++;}
- }
- await assert.rejects(createRuntime({env:env(),Pool,initialDesktop:desktop,notesV2:true}),/missing V2/);assert.equal(ended,1);
-});
+
 test('Makers configuration sets explicit bounded pool and verified TLS', () => {
   const before = process.env.DDLI_LITE_MODE
   const config = buildConfig(env())
@@ -96,7 +87,7 @@ test('missing defaults opens no pool; readiness failure ends pool and performs n
   await assert.rejects(createRuntime({ env: env(), Pool, initialDesktop: desktop }))
   assert.equal(ended, 1)
 })
-test('ready runtime composes auth/document routes without DDL and closes once', async () => {
+test('ready runtime retires old routes without reading session or data', async () => {
   const queries = []
   let ended = 0
   class Pool extends EventEmitter {
@@ -106,16 +97,19 @@ test('ready runtime composes auth/document routes without DDL and closes once', 
       if (sql === 'SELECT version FROM aitab_lite.schema_version') return { rows: [{ version: 2 }] }
       throw Error('Unexpected database operation')
     }
-    connect() { throw Error('Anonymous request must not connect') }
+    connect() { throw Error('Retired routes must not connect') }
     async end() { ended++ }
   }
   const runtime = await createRuntime({ env: env(), Pool, initialDesktop: desktop })
-  assert.equal((await runtime.handle(new Request('https://internal.invalid/dtab/auth/session'))).status, 401)
-  assert.equal((await runtime.handle(new Request('https://internal.invalid/dtab/desktop'))).status, 401)
+  for (const path of ['/dtab/auth/session','/dtab/desktop','/dtab/assets','/ddli-ai/v1/status']) {
+    const response=await runtime.handle(new Request('https://internal.invalid'+path,{headers:{cookie:'ddli_web_token=old'}}))
+    assert.equal(response.status,404)
+    assert.equal(response.headers.get('cache-control'),'no-store')
+  }
   assert.deepEqual(queries, ['SHOW server_version_num', 'SELECT version FROM aitab_lite.schema_version'])
   await Promise.all([runtime.close(), runtime.close()])
   assert.equal(ended, 1)
-  assert.equal((await runtime.handle(new Request('https://internal.invalid/dtab/desktop'))).status, 503)
+  assert.equal((await runtime.handle(new Request('https://internal.invalid/dtab/desktop'))).status,503)
 })
 test('Makers concurrent requests reuse one runtime; env changes and local mode reject', async () => {
   let created = 0, closed = 0
@@ -124,10 +118,14 @@ test('Makers concurrent requests reuse one runtime; env changes and local mode r
     await new Promise(resolve => setTimeout(resolve, 5))
     return { handle: async () => new Response('fixture'), close: async () => { closed++ } }
   } })
-  const request = () => new Request('https://internal.invalid/dtab/auth/session')
-  const responses = await Promise.all([1, 2, 3].map(() => handler({ env: env(), request: request() })))
-  assert.ok(responses.every(response => response.status === 200))
-  assert.equal(created, 1)
+  const retiredRequest = () => new Request('https://internal.invalid/dtab/auth/session')
+  const retiredResponses = await Promise.all([1, 2, 3].map(() => handler({ env: env(), request: retiredRequest() })))
+  assert.ok(retiredResponses.every(response => response.status === 404))
+  assert.equal(created, 0)
+  const request = () => new Request('https://internal.invalid/catalog/desktop-template')
+  const response=await handler({env:env(),request:request()})
+  assert.equal(response.status,200)
+  assert.equal(created,1)
   assert.equal((await handler({ env: { ...env(), DDLI_LITE_CSRF_SECRET: 'changed-fixture-secret-value-1234567890' }, request: request() })).status, 503)
   assert.equal((await handler({ env: { ...env(), DDLI_LITE_MODE: 'local' }, request: request() })).status, 503)
   await Promise.all([handler.close(), handler.close()])
@@ -140,20 +138,21 @@ test('failed Makers initialization may retry without leaking error details', asy
     if (++attempts === 1) throw Error('fixture-private-detail')
     return { handle: () => new Response('ok'), close: async () => {} }
   } })
-  const context = () => ({ env: env(), request: new Request('https://internal.invalid/dtab/desktop') })
+  const context = () => ({ env: env(), request: new Request('https://internal.invalid/catalog/desktop-template') })
   const failed = await handler(context())
   assert.equal(failed.status, 503)
   assert.ok(!(await failed.text()).includes('fixture-private-detail'))
   assert.equal((await handler(context())).status, 200)
   await handler.close()
 })
-test('local server exposes only loopback and composes native and API handlers', async () => {
+test('local server exposes only loopback, serves current APIs, and rejects retired paths', async () => {
   const runtime = { config: { mode: 'local', origin: 'http://127.0.0.1:18138' },
-    handle: async request => Response.json({ path: new URL(request.url).pathname }) }
+    publicPaths:new Set(['/catalog/desktop-template']),handle: async request => Response.json({ path: new URL(request.url).pathname }) }
   await assert.rejects(startLocalServer({ runtime, host: '0.0.0.0' }))
   const local = await startLocalServer({ runtime, port: 0, nativeHandler: async () => new Response('original-adapter-fixture') })
   try {
-    assert.deepEqual(await (await fetch(local.url + '/dtab/desktop')).json(), { path: '/dtab/desktop' })
+    for(const path of ['/dtab/desktop','/ddli-ai/v1/status'])assert.equal((await fetch(local.url+path)).status,404)
+    assert.equal((await fetch(local.url+'/catalog/desktop-template')).status,200)
     assert.equal(await (await fetch(local.url + '/')).text(), 'original-adapter-fixture')
     const rejected = await new Promise((resolve, reject) => {
       get(local.url + '/dtab/desktop', { headers: { host: 'attacker.invalid' } }, response => {
@@ -182,7 +181,7 @@ test('history requires explicit V2 opt-in, reads table shapes only and routes al
  assert.ok(queries.every(sql=>sql.startsWith('SELECT ')||sql.startsWith('SHOW ')));
  for(const action of ['list','create','preview','restore','receipt']){
   const response=await runtime.handle(new Request(env().DDLI_LITE_ORIGIN+'/dtab/history/'+action,{method:'POST',headers:{origin:env().DDLI_LITE_ORIGIN,'x-dtab-client':'newtab-v1','content-type':'application/json'},body:'{}'}));
-  assert.equal(response.status,401);
+  assert.equal(response.status,404);
  }
  await runtime.close();assert.equal(ended,1);
 });
@@ -200,7 +199,7 @@ test('history disabled performs no history queries; missing schema fails startup
   }
   const pending=createRuntime({env:env(),Pool,initialDesktop:desktop,notesV2:true,historyRestore:enabled});
   if(enabled)await assert.rejects(pending,/missing history tables/);
-  else {const runtime=await pending;assert.equal((await runtime.handle(new Request(env().DDLI_LITE_ORIGIN+'/dtab/history/list'))).status,503);assert.ok(!queries.some(sql=>sql.includes('history_')));await runtime.close();}
+  else {const runtime=await pending;assert.equal((await runtime.handle(new Request(env().DDLI_LITE_ORIGIN+'/dtab/history/list'))).status,404);assert.ok(!queries.some(sql=>sql.includes('history_')));await runtime.close();}
   assert.equal(ended,1);assert.ok(queries.every(sql=>sql.startsWith('SELECT ')||sql.startsWith('SHOW ')));
  }
 });

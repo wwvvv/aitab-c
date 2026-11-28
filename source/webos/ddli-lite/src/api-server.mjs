@@ -28,7 +28,7 @@ export async function startApiServer({runtime,key,apiOrigin,port=38283,probe=fal
       if(req.headers.host!==address.host||!req.url?.startsWith('/')||req.url.startsWith('//'))return reject(403)
       const url=new URL(req.url,apiOrigin)
       const methods=canonicalTransportPath(req.url)&&transportMethods(url.pathname)
-      if(!methods||url.pathname==='/ddli.cn/probe'&&!probe)return reject(404)
+      if(url.pathname.startsWith('/dtab/')||url.pathname.startsWith('/ddli-ai/')||!methods||url.pathname==='/ddli.cn/probe'&&!probe)return reject(404)
       if(!methods.includes(req.method))return reject(405)
       const headers=new Headers(req.headers),body=await boundedBytes(Readable.toWeb(req),requestBodyLimit(url.pathname,headers),controller.signal)
       if(!verify({method:req.method,target:req.url,headers,body}))return reject(403)

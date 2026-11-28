@@ -8,8 +8,7 @@
   },
   "scripts": {
     "build": "node ../../tools/build-workers.mjs",
-    "dev": "wrangler dev --config ../../runtime/workers/wrangler.local.jsonc --ip 0.0.0.0 --port 8787 --persist-to ../../runtime/workers/state",
-    "migrate:local": "wrangler d1 migrations apply DB --local --config ../../runtime/workers/wrangler.local.jsonc --persist-to ../../runtime/workers/state"
+    "dev": "wrangler dev --config ../../runtime/workers/wrangler.local.jsonc --ip 0.0.0.0 --port 8787 --persist-to ../../runtime/workers/state"
   },
   "dependencies": {
     "@jsquash/jpeg": "1.6.0",

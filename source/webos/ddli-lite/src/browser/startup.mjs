@@ -138,9 +138,9 @@ export function upgradeBuiltInWallpaper(storage){
 export async function seedGuestTemplate({fetchImpl=fetch,storage}){
  // Retain guest edits; only initialize a fresh or identity-cleared desktop.
  if(storage.getItem('navConfig'))return false;
- const response=await fetchImpl('/catalog/desktop-template',{credentials:'same-origin',cache:'no-store',redirect:'error'});
- const body=await response.json(),value=body.data;
- if(!response.ok||body.code!==200||!Array.isArray(value?.navConfig)||!value.baseConfig||typeof value.baseConfig!=='object')throw Error('默认桌面加载失败');
+ const response=await fetchImpl('/ddli.cn/default-layout.json',{credentials:'same-origin',cache:'no-store',redirect:'error'});
+ const value=await response.json();
+if(!response.ok||!Array.isArray(value?.navConfig)||!value.baseConfig||typeof value.baseConfig!=='object')throw Error('默认桌面加载失败');
  storage.setItem('baseConfig',JSON.stringify(value.baseConfig));
  storage.setItem('navConfig',JSON.stringify(value.navConfig));
  storage.setItem('unionConfig',JSON.stringify(value.unionConfig||[]));

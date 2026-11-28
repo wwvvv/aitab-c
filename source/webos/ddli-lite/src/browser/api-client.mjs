@@ -32,6 +32,7 @@ export function createApiClient({fetchImpl} = {}) {
     if (!response.ok) {
       throw Object.assign(new Error(payload?.error?.message || payload?.msg || '请求失败'), {
         status: response.status,
+        code: payload?.error?.code,
         data: payload?.error ?? payload?.data,
       });
     }

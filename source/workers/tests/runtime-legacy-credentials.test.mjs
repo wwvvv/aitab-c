@@ -1,8 +1,7 @@
-// S4-b runtime boundary: the legacy desktop credential no longer authenticates.
-//
-// handleRequest is exercised end to end with a minimal D1-shaped stub and a
-// static-assets stub. The platform API and the anonymous legacy reads must keep
-// working; the old auth surface and every old protected route must not.
+// S4-e runtime boundary: legacy desktop and D1-backed APIs are retired.
+// The old API prefixes hard-fail; PostgreSQL APIs and public reads remain.
+// Tests exercise the runtime with a static-assets stub and prove there is no
+// D1 access for the retired endpoints.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
@@ -23,43 +22,19 @@ const SECRET = 'runtime-legacy-credential-secret-'.repeat(2);
 const LEGACY_TOKEN = 't'.repeat(43);
 const PLATFORM_TOKEN = 'p'.repeat(43);
 
-// D1-shaped stub. Only the two bootstrap reads need answers: file services needs
-// an asset_settings row and the public template needs site_settings. Every SQL
-// statement is recorded so a test can prove no session lookup happened.
-function stubDatabase(log) {
-  const first = (sql) => {
-    if (/FROM asset_settings/.test(sql)) {
-      return {singleton: 1, enabled: 0, max_file_bytes: 1024, revision: 0};
-    }
-    if (/FROM site_settings/.test(sql)) return {default_desktop: null};
-    return null;
-  };
-  return {
-    prepare(sql) {
-      log.push(sql);
-      const statement = {
-        bind() { return statement; },
-        async first() { return first(sql); },
-        async all() { return {results: []}; },
-        async run() { return {meta: {changes: 0}, results: []}; },
-      };
-      return statement;
-    },
-    async batch(statements) {
-      return statements.map(() => ({results: [], meta: {changes: 0}}));
-    },
-  };
+// Retired routes must not touch a database; this stub fails if they do.
+function stubDatabase() {
+  return {prepare() { throw Error('unexpected database access'); }};
 }
 
 function environment() {
-  const log = [];
   const env = {
     APP_ORIGIN: ORIGIN,
     CSRF_SECRET: SECRET,
-    DB: stubDatabase(log),
+    DB: stubDatabase(),
     PRIVATE_FILES: {},
     ASSETS: {
-      async fetch(request) {
+      async fetch() {
         return new Response('<html>ok</html>', {
           status: 200,
           headers: {'Content-Type': 'text/html; charset=utf-8'},
@@ -67,7 +42,7 @@ function environment() {
       },
     },
   };
-  return {env, log};
+  return {env};
 }
 
 function request(path, {method = 'GET', cookie, body, headers = {}} = {}) {
@@ -84,77 +59,30 @@ function request(path, {method = 'GET', cookie, body, headers = {}} = {}) {
 }
 
 const legacyCookie = `ddli_web_token=${LEGACY_TOKEN}`;
-
-test('the legacy auth surface is closed', async () => {
-  const {env, log} = environment();
-  const routes = [
-    request('/dtab/auth/registration'),
-    request('/dtab/auth/session', {cookie: legacyCookie}),
-    request('/dtab/auth/login', {method: 'POST', cookie: legacyCookie, body: {username: 'u', password: 'password-1'}}),
-    request('/dtab/auth/register', {method: 'POST', body: {username: 'u', password: 'password-1'}}),
-    request('/dtab/auth/password', {method: 'POST', cookie: legacyCookie, body: {currentPassword: 'a', newPassword: 'b'}}),
-    request('/dtab/auth/profile', {method: 'POST', cookie: legacyCookie, body: {nickname: 'x'}}),
-    request('/dtab/auth/delete-account', {method: 'POST', cookie: legacyCookie, body: {currentPassword: 'a'}}),
-    request('/dtab/auth/logout', {method: 'POST', cookie: legacyCookie}),
-  ];
-  for (const entry of routes) {
-    const response = await handleRequest(entry, env, {});
-    assert.equal(response.status, 410, entry.url);
-    assert.equal(response.headers.get('Set-Cookie'), null);
-    assert.equal((await response.json()).code, 410);
+test('old API routes hard 404 for all methods and never query D1', async () => {
+  const {env} = environment();
+  for (const prefix of ['/dtab', '/ddli-ai/v1']) {
+    for (const method of ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
+      const response = await handleRequest(request(`${prefix}/anything`, {method, cookie: legacyCookie}), env, {});
+      assert.equal(response.status, 404, `${method} ${prefix}`);
+    }
   }
-  assert.deepEqual(log, []);
 });
-
-test('a protected legacy route does not read the old cookie', async () => {
-  const {env, log} = environment();
-  const notes = await handleRequest(request('/dtab/notes/sync', {
-    method: 'POST', cookie: legacyCookie, body: {},
-    headers: {'X-Dtab-CSRF': 'x'.repeat(43)},
-  }), env, {});
-  assert.equal(notes.status, 401);
-  assert.equal((await notes.json()).code, 401);
-
-  const admin = await handleRequest(request('/dtab/admin/feedback', {
-    cookie: legacyCookie, headers: {'X-Dtab-Client': 'newtab-v1'},
-  }), env, {});
-  assert.equal(admin.status, 401);
-  assert.equal(log.some((sql) => /FROM sessions/i.test(sql)), false);
-});
-
-test('anonymous public reads are preserved', async () => {
+test('obsolete client prefixes redirect bare aliases and serve canonical index only', async () => {
   const {env} = environment();
-  const template = await handleRequest(request('/catalog/desktop-template'), env, {});
-  assert.equal(template.status, 200);
-  const body = await template.json();
-  assert.equal(body.code, 200);
-  assert.equal(typeof body.templateVersion, 'string');
-  assert.equal(template.headers.get('Set-Cookie'), null);
-});
-
-test('`/` and `/dtab` expire the old cookie instead of using it', async () => {
-  const {env} = environment();
-  for (const path of ['/', '/dtab']) {
-    const response = await handleRequest(request(path, {cookie: legacyCookie}), env, {});
-    assert.equal(response.status, 200, path);
-    const cookie = response.headers.get('Set-Cookie') || '';
-    assert.match(cookie, /ddli_web_token=;/);
-    assert.match(cookie, /Max-Age=0/);
-    assert.match(cookie, /HttpOnly/);
-    assert.match(cookie, /Path=\//);
+  for (const prefix of ['/admin', '/memora', '/lightread']) {
+    const bare = await handleRequest(request(prefix), env, {});
+    assert.equal(bare.status, 308, prefix);
+    assert.match(bare.headers.get('Location'), new RegExp(`${prefix}/$`));
+    const canonical = await handleRequest(request(`${prefix}/`), env, {});
+    assert.equal(canonical.status, 200, prefix);
+    const index = await handleRequest(request(`${prefix}/index.html`), env, {});
+    assert.equal(index.status, 200, prefix);
+    for (const path of [`${prefix}/assets/app.js`, `${prefix}/nested/index.html`]) {
+      const response = await handleRequest(request(path), env, {});
+      assert.equal(response.status, 404, path);
+    }
   }
 });
 
-test('the platform API still resolves its own session cookie', async () => {
-  const {env} = environment();
-  // The retired cookie means nothing to /api/v1: the request is anonymous.
-  const stale = await handleRequest(request('/api/v1/auth/session', {cookie: legacyCookie}), env, {});
-  assert.equal(stale.status, 401);
-  // The platform cookie is still presented to the platform identity layer, which
-  // cannot reach PostgreSQL here: the answer is unavailability, not a rejection.
-  const platform = await handleRequest(request('/api/v1/auth/session', {
-    cookie: `aitab_session=${PLATFORM_TOKEN}`,
-  }), env, {});
-  assert.equal(platform.status, 503);
-  assert.equal((await platform.json()).error.code, 'DB_UNAVAILABLE');
-});
+

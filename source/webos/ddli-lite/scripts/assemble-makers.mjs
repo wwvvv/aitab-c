@@ -1,4 +1,3 @@
-import {buildAdminAssets} from '../src/admin-assets.mjs'
 import { readFile, writeFile, mkdir, realpath, lstat, readdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
@@ -22,11 +21,9 @@ const sources = [
   'webos/ddli-lite/src/wallpaper-contract.mjs',
   'webos/ddli-lite/src/widget-contract.mjs',
   'webos/ddli-lite/src/reader-contract.mjs',
-  'webos/ddli-lite/src/ai-gateway.mjs',
   'webos/ddli-lite/src/app-center-stats-contract.mjs',
   'webos/ddli-lite/src/app-center-games-cutover.mjs','webos/ddli-lite/src/app-center-catalog.mjs',
   'webos/ddli-lite/src/retired-components.mjs',
-  'webos/ddli-makers/ai-agent.mjs',
   'webos/ddli-lite/src/desktop-entries.mjs',
   ...['native.mjs','handler.mjs','provenance.json',...Object.keys(publicSourcePins).filter(x=>x!=='bridge.mjs')].map(x=>'webos/ddli-lite/src/public-native/'+x),
   ...['makers-handler.mjs','https-proxy.mjs','component-transport.mjs','service-auth.mjs','cloud-routes.mjs','template.mjs'].map(x=>'webos/ddli-lite/src/'+x),
@@ -84,34 +81,11 @@ export async function assembleMakers({nativeStage,defaultsFile,origin,output,loc
   // Keep '/' and /newtab.html byte-identical after the reviewed icon rewrite.
   if(current)deliveredAssets.set('public/index.html',deliveredAssets.get('public/newtab.html'))
   for(const [name,bytes] of deliveredAssets)add(name,bytes)
-  let lightreadFiles=0
-  if(lightreadDirectory){
-    const root=path.resolve(lightreadDirectory),artifacts=path.resolve(workspace,'../artifacts')
-    if(!root.startsWith(artifacts+path.sep)||await realpath(root)!==root)reject('PROJECT_LIGHTREAD_ARTIFACT_PATH_REQUIRED')
-    const extensions=new Set(['.html','.js','.mjs','.css','.json','.webmanifest','.wasm','.png','.jpg','.jpeg','.webp','.avif','.svg','.ico','.woff','.woff2','.ttf','.ogg','.mp3','.m4a','.txt'])
-    const copy=async relative=>{
-      for(const name of await readdir(path.join(root,relative))){
-        if(name.startsWith('.'))reject('LIGHTREAD_HIDDEN_FILE')
-        const file=path.join(relative,name),info=await lstat(path.join(root,file))
-        if(info.isSymbolicLink())reject('LIGHTREAD_INDIRECT_FILE')
-        if(info.isDirectory()){await copy(file);continue}
-        if(!info.isFile()||!extensions.has(path.extname(name).toLowerCase())||info.size>32*1024*1024)reject('LIGHTREAD_ASSET_INVALID')
-        add('public/lightread/'+file.split(path.sep).join('/'),await readFile(path.join(root,file)));lightreadFiles++
-      }
-    }
-    await copy('')
-    if(!content.has('public/lightread/index.html')||!content.has('public/lightread/manifest.webmanifest')||!content.has('public/lightread/sw.js'))reject('LIGHTREAD_BUILD_INCOMPLETE')
-  }
+  if(adminDirectory||lightreadDirectory)reject('LEGACY_CLIENT_RETIRED')
   if(icons)for(const [name,bytes]of icons.files)add('public/aitab-assets/'+name,bytes)
-  let adminFiles=0,adminAssetsSHA256=null
   if(current){
-    const adminRoot=path.resolve(adminDirectory||path.resolve(workspace,'../artifacts/admin-public'))
-    if(adminDirectory&&!adminRoot.startsWith(path.resolve(workspace,'../artifacts')+path.sep))reject('PROJECT_ADMIN_ARTIFACT_PATH_REQUIRED')
-    const admin=await buildAdminAssets(adminRoot),inventory=[]
-    for(const [route,{bytes}] of admin){
-      const name='public'+route;add(name,bytes);inventory.push({path:name,bytes:bytes.length,sha256:sha(bytes)})
-    }
-    inventory.sort((a,b)=>a.path.localeCompare(b.path));adminFiles=inventory.length;adminAssetsSHA256=sha(JSON.stringify(inventory))
+    for(const [dir,label] of [['admin','管理端'],['lightread','阅读器'],['memora','相册']])
+      add('public/'+dir+'/index.html','<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>'+label+'</title><main>'+label+'暂不可用</main></html>')
   }
   add('webos/ddli-lite/generated/defaults.mjs','export default '+JSON.stringify(initialDesktop)+'\n')
   // The official CLI transforms import-looking text even inside string literals.
@@ -124,18 +98,13 @@ const handler=createMakersHandler({initialDesktop})
 export const onRequest=context=>${local?'Promise.resolve(new Response("Local qualification artifact",{status:503}))':'handler(context)'}
 `)
   const entry="export {onRequest} from '../../webos/ddli-lite/generated/entry.mjs'\n"
-  add('cloud-functions/dtab/[[default]].js',entry)
   add('cloud-functions/catalog/desktop-template.js',entry)
   add('cloud-functions/aitab/[[default]].js',entry)
   for(const route of publicPaths){
     const segments=route.slice(1).split('/')
     add('cloud-functions'+route+'.js',"export {onRequest} from '"+'../'.repeat(segments.length)+"webos/ddli-lite/generated/entry.mjs'\n")
   }
-  add('cloud-functions/__dtab_media/[[default]].js',`export const onRequest=({request})=>new Response(request.method==='HEAD'?null:'媒体工具尚未开放',{status:['GET','HEAD'].includes(request.method)?503:405,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Type':'text/plain; charset=utf-8'}})\n`)
-  const aiEntry='webos/ddli-makers/ai-agent.mjs'
-  const aiExport=method=>local?`export const ${method}=()=>new Response('Local qualification artifact',{status:503})\n`:null
-  add('agents/ddli-ai/v1/status.js',aiExport('onRequestGet')||`import {onRequest as handler} from '../../../${aiEntry}'\nexport async function onRequestGet(context){return handler(context)}\n`)
-  add('agents/ddli-ai/v1/chat/completions.js',aiExport('onRequestPost')||`import {onRequest as handler} from '../../../../${aiEntry}'\nexport async function onRequestPost(context){return handler(context)}\n`)
+  add('cloud-functions/__dtab_media/[[default]].js',`export const onRequest=({request})=>new Response(request.method==='HEAD'?null:'媒体工具尚未开放',{status:['GET','HEAD'].includes(request.method)?503:405,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8'}})\n`)
   add('.env.example',await source(workspace,'webos/ddli-makers/ai.env.example'))
   if(!current)add('cloud-functions/native-boot.js',`import {nativeResponse} from '../webos/ddli-makers/native-response.mjs'
 import bundle from '../webos/ddli-lite/generated/native.mjs'
@@ -175,10 +144,9 @@ console.log('Source candidate prepared; platform build/runtime qualification sti
     files.push({path:relative,bytes:bytes.length,sha256:sha(bytes)})
   }
   const manifest={schemaVersion:current?2:1,nativeVersion:current?'2.3.31':'legacy',rootAlias:current?{from:'/newtab.html',to:'/index.html'}:null,origin,localCheck:local,readyToDeploy:false,platformRoutesVerified:false,
-    cloudVerified:false,databaseConnected:false,browserVerified:false,staticFiles:native.staticFiles,adminFiles,adminAssetsSHA256,adminIncluded:adminFiles>0,adminDirectoryExplicit:Boolean(adminDirectory),
-    lightreadIncluded:lightreadFiles>0,lightreadFiles,aiRoutes:['/ddli-ai/v1/status','/ddli-ai/v1/chat/completions'],
+    cloudVerified:false,databaseConnected:false,browserVerified:false,staticFiles:native.staticFiles,adminFiles:0,adminAssetsSHA256:null,adminIncluded:false,adminDirectoryExplicit:false,
     defaultsSHA256:sha(JSON.stringify(initialDesktop)),icons:icons?{...icons.summary,staticPrefix:'/aitab-assets/',rewrittenAfterNativeVerification:true}:null,publicRoutes:[...publicPaths],inputs,files,
-    gaps:['Official Makers build and rewrite/function precedence qualification','Fixed HTTPS BFF upstream and runtime service credentials qualification','Original browser end-to-end','Other original public APIs not yet implemented',...(!lightreadFiles?['LightRead build not included; use --lightread']:[])]}
+    gaps:['Official Makers build and rewrite/function precedence qualification','Fixed HTTPS BFF upstream and runtime service credentials qualification','Original browser end-to-end','Other original public APIs not yet implemented']}
   await writeFile(path.join(out,'assembly-manifest.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx'})
   return {directory:out,files:files.length,staticFiles:native.staticFiles,localCheck:local,readyToDeploy:false}
 }

@@ -1,13 +1,13 @@
 import {spawnSync,spawn} from 'node:child_process';
 import path from 'node:path';
 import {readFileSync} from 'node:fs';
+import {parseEnv} from 'node:util';
 const root='/work',cli=path.join(root,'source/workers/node_modules/wrangler/bin/wrangler.js'),config='runtime/workers/wrangler.local.jsonc',persist='runtime/workers/state';
 const env={...process.env,WRANGLER_SEND_METRICS:'false',CI:'true'};
-for(const args of [
- ['d1','migrations','apply','DB','--local','--config',config,'--persist-to',persist],
- ['d1','execute','DB','--local','--config',config,'--persist-to',persist,'--file','artifacts/workers/seed.sql'],
- ['d1','execute','DB','--local','--config',config,'--persist-to',persist,'--file','runtime/workers/bootstrap.sql'],
-]){const r=spawnSync(process.execPath,[cli,...args],{cwd:root,env,stdio:['ignore','ignore','inherit']});if(r.status!==0)process.exit(r.status||1);console.log(JSON.stringify({localDatabaseOperation:args[1],completed:true}));}
+const pgKey='CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DIRECT';
+if(!env[pgKey])env[pgKey]=parseEnv(readFileSync(path.join(root,'runtime/workers/.dev.vars'),'utf8')).DATABASE_URL_DIRECT;
+if(!env[pgKey])throw Error(`Missing ${pgKey}`);
+if(!URL.canParse(env[pgKey])||!['aitab-v3-pg','127.0.0.1','localhost','[::1]'].includes(new URL(env[pgKey]).hostname))throw Error('Local Worker requires a local PostgreSQL host');
 const largeAssets=JSON.parse(readFileSync(path.join(root,'artifacts/workers/large-assets.json'),'utf8'));
 for(const asset of Object.values(largeAssets)){
  const r=spawnSync(process.execPath,[cli,'r2','object','put','ddli-public/'+asset.key,'--local','--config',config,'--persist-to',persist,'--file','artifacts/workers/'+asset.file,'--ct',asset.type,'--cc','public,max-age=3600'],{cwd:root,env,stdio:['ignore','ignore','inherit']});if(r.status!==0)process.exit(r.status||1);

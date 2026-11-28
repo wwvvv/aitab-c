@@ -45,22 +45,6 @@ test('non JSON and failed responses keep their status',async()=>{
  assert.equal((await make().localizeResponse(Response.json({code:401},{status:401}))).status,401)
 })
 
-test('a saved desktop returns to the original icon URLs',async()=>{
- const icons=make()
- const local=origin+iconPrefix+name
- const body=JSON.stringify({icon:local,keep:other,unknown:origin+iconPrefix+'b'.repeat(32)+'.png',note:'x'+local+'y'})
- const request=new Request(origin+'/dtab/desktop',{method:'PUT',headers:{'Content-Type':'application/json','Content-Length':String(Buffer.byteLength(body))},body})
- const saved=await (await icons.delocalizeRequest(request)).json()
- assert.equal(saved.icon,mirrored)
- assert.equal(saved.keep,other)
- assert.equal(saved.unknown,origin+iconPrefix+'b'.repeat(32)+'.png')
- assert.equal(saved.note,'x'+mirrored+'y')
- for(const [method,url] of [['GET','/dtab/desktop'],['PUT','/dtab/apps'],['POST','/dtab/desktop/reset']]){
-  const untouched=new Request(origin+url,{method,body:method==='GET'?undefined:body})
-  assert.equal(await icons.delocalizeRequest(untouched),untouched)
- }
- assert.equal(icons.delocalize('no icons here'),'no icons here')
-})
 
 test('manifest cannot name a path outside the mirror or share a file',()=>{
  for(const value of ['../x.png','a.png','a'.repeat(32)+'.html'])

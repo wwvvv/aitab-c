@@ -34,17 +34,14 @@ export function adaptItabSiteModule(path,bytes){
  if(!pins.has(path)||createHash('sha256').update(bytes).digest('hex')!==pins.get(path))throw Error('ITAB_SITE_MODULE_CHANGED');
  let source=bytes.toString();
  if(path.includes('/about-')){
-  source=once(source,'href="https://itab.link/?from=itab"','href="/dtab/site/help"');
-  source=once(source,'> 应用官网 </a>','> 使用帮助 </a>');
-  source=once(source,'href="https://itab.link/about/about.html"','href="/dtab/site/contact"');
-  source=once(source,'<div class="setting-panel" data-v-52d0bc7d><a href="/dtab/site/help"','<div class="setting-panel ddli-about-links" data-v-52d0bc7d><a href="/dtab/site/help"');
+  source=removeBetween(source,'<a href="https://itab.link/?from=itab"','<a href="https://itab.link/guide/privacy.html"');
+  source=once(source,'<div class="setting-panel" data-v-52d0bc7d><a href="https://itab.link/guide/privacy.html"','<div class="setting-panel ddli-about-links" data-v-52d0bc7d><a href="https://itab.link/guide/privacy.html"');
   source=once(source,'<a href="https://itab.link/guide/privacy.html" target="_blank" data-v-52d0bc7d> 🔐 隐私政策 </a><a href="https://itab.link/guide/disclaimer.html" target="_blank" data-v-52d0bc7d>💁‍♂️ 免责声明</a>','<a href="/privacy" target="_blank" rel="noopener noreferrer" data-v-52d0bc7d> 🔐 隐私政策 </a>');
   source=removeBetween(source,'a[5]||(a[5]=i("h2",{class:"mt-5 setting-li-sub"},"我们在这里"','a[7]||(a[7]=i("h2"');
   source=removeBetween(source,'a[7]||(a[7]=i("h2",{class:"mt20 setting-li-sub"},"鼓励一下我吧"','a[8]||(a[8]=d(');
   source=once(source,'<h2 class="mt20 setting-li-sub" data-v-52d0bc7d>特别鸣谢</h2><a href="https://itab.link/about/thanks.html" class="setting-panel lh24" target="_blank" data-v-52d0bc7d>🙏🏻 查看名单</a>','');
   source=once(source,'<h2 class="mt20 setting-li-sub" data-v-52d0bc7d>备案信息</h2><div class="setting-panel" data-v-52d0bc7d>陕ICP备2024024263号-2</div>','');
   source=once(source,"</div>',6)","</div>',2)");
-  source=once(source,'alt="itab"','alt="AiTab"');
  }else if(path.includes('/openFeedback-')){
   source='import {openFeedback} from "/ddli.cn/product-feedback.mjs";function n(){return "#"}function r(){openFeedback()}export{n as b,r as o};';
  }else if(path.includes('/app-BFeJIycl')){

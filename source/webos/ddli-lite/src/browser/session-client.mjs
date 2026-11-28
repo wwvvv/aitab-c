@@ -1,9 +1,6 @@
 // Browser identity + session boundary for the platform API (/api/v1).
-//
-// Personal data documents (desktop, notes, history, components) are not migrated
-// yet. Their methods stay on the client so existing callers fail explicitly with
-// DDLI_FEATURE_UNAVAILABLE instead of silently dropping work or reaching a
-// retired /dtab route.
+// Only layout sync has migrated; other native document operations fail closed.
+import {createApiClient} from './api-client.mjs';
 import {createIdentityApi} from './identity-api.mjs';
 
 const featureUnavailable = () => Object.assign(
@@ -14,6 +11,7 @@ const featureUnavailable = () => Object.assign(
 export function createSessionClient({fetchImpl = globalThis.fetch, onInvalidated = () => {}} = {}) {
   let session = null, generation = 0;
   const identityApi = createIdentityApi({fetchImpl});
+  const {platform}=createApiClient({fetchImpl});
 
   function invalidate() { session = null; generation++; onInvalidated(); }
 
@@ -78,13 +76,9 @@ export function createSessionClient({fetchImpl = globalThis.fetch, onInvalidated
     async sync(mode, input) {
       if(mode!=='pull'&&mode!=='push')throw featureUnavailable();
       if (!session?.csrfToken) throw Object.assign(Error('请先登录'), {status: 401});
-      const method=mode==='push'?'POST':'GET',path=mode==='push'?'/api/v1/sync/push':'/api/v1/sync/pull';
-      const headers={Accept:'application/json'};
-      if(mode==='push'){headers['Content-Type']='application/json';headers['X-CSRF-Token']=session.csrfToken;}
-      const response=await fetchImpl(path,{method,credentials:'same-origin',redirect:'error',cache:'no-store',headers,...(mode==='push'?{body:JSON.stringify(input)}:{})});
-      let body;try{body=await response.json();}catch{throw Error('同步响应无效');}
-      if(!response.ok)throw Object.assign(Error(body?.error?.message||'桌面同步失败'),{status:response.status,code:body?.error?.code});
-      return body.data;
+      return mode==='push'
+        ? platform('/sync/push',{method:'POST',input,csrfToken:session.csrfToken})
+        : platform('/sync/pull');
     },
     async desktop() { throw featureUnavailable(); },
     async read() { throw featureUnavailable(); },

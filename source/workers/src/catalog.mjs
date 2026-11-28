@@ -1,16 +1,15 @@
-import {randomUUID,randomBytes,createHash} from 'node:crypto';
+import {randomUUID,randomBytes} from 'node:crypto';
 import {createPublic} from '../../webos/ddli-lite/src/public.mjs';
 import {createAppCenterHandler} from '../../webos/ddli-lite/src/app-center-handler.mjs';
-import {parseWebsite,parseWebsiteQuery,parseAdminWebsiteQuery} from '../../webos/ddli-lite/src/website-contract.mjs';
-import {parseWallpaper,parseWallpaperQuery,wallpaperCategories} from '../../webos/ddli-lite/src/wallpaper-contract.mjs';
-import {parseWidgetQuery} from '../../webos/ddli-lite/src/widget-contract.mjs';
+import {parseWebsite,parseAdminWebsiteQuery} from '../../webos/ddli-lite/src/website-contract.mjs';
+import {parseWallpaper,parseWallpaperQuery} from '../../webos/ddli-lite/src/wallpaper-contract.mjs';
 import {applicationKey,parseApplication,parseApplicationQuery} from '../../webos/ddli-lite/src/application-contract.mjs';
 import {appCenterKey,appCenterRating,appCenterFailure} from '../../webos/ddli-lite/src/app-center-stats-contract.mjs';
-import {isItabDestination,unavailableWidget} from './catalog-policy.mjs';
+import {unavailableWidget} from './catalog-policy.mjs';
 import {widgetDescription,widgetCover} from '../../webos/ddli-lite/src/widgets.mjs';
 import {nativeIconUrl} from '../../webos/ddli-lite/src/app-icons.mjs';
 import {session,guardedBatch} from './security.mjs';
-import {applicationCapabilities} from './app-capabilities.mjs';
+import {publicWebsites,publicWidgets,publicRandomWidgets,publicWallpaperCategories,publicRandomWallpaper,publicWallpapers,wallpaperOrder} from './public-catalog-shared.mjs';
 export {seedCatalog,catalogSeedRows,catalogSeedStatements} from './catalog-seed.mjs';
 export {backendProcessingComponents,unavailableComponents} from './catalog-policy.mjs';
 
@@ -25,16 +24,14 @@ const nativeRow=(r,s,settings)=>{const tags=[...new Set(r.categories.map(c=>tags
 const latest=(a,b)=>a.kind!==b.kind?(a.kind==='native'?-1:1):a.kind==='native'?a.sortOrder-b.sortOrder||a.id.localeCompare(b.id):b.sortOrder-a.sortOrder||a.id.localeCompare(b.id);
 const search=(q,...v)=>!q||v.some(x=>String(x??'').toLowerCase().includes(q.toLowerCase()));
 const paged=(rows,page,size)=>{const total=rows.length;page=Math.min(page,Math.max(1,Math.ceil(total/size)));return {items:rows.slice((page-1)*size,page*size),total,page,pageSize:size};};
-const publicPage=(rows,page,size)=>({code:200,data:rows.slice((page-1)*size,page*size),count:rows.length,page,size,pages:Math.ceil(rows.length/size)});
 const id24=id=>{if(typeof id!=='string'||!/^[a-f0-9]{24}$/.test(id))throw fail(400);};
 const uuid=id=>{if(typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw fail(400);};
 export function createCatalogServices({db,origin,auth,csrfSecret,cookieName,allowLocal=false,weather,fetchImpl=globalThis.fetch}){
  const all=async(table,...credentials)=>{const statement=db.prepare('SELECT * FROM '+table);const result=credentials.length?(await guardedBatch(db,credentials[0],[statement],{admin:true}))[0]:await statement.all();return result.results.map(parse);};
  const change=async(token,statement)=>{const result=(await guardedBatch(db,token,[statement],{admin:true}))[0];if(!result.results?.length&&!result.meta?.changes)throw fail(404);};
- const websites={async listPublic(params){const {category,name,page,size}=parseWebsiteQuery(params);const rows=(await all('public_websites')).filter(r=>r.published&&!isItabDestination(r.url)&&(!category||r.categories.includes(category))&&search(name,r.name,r.url,r.description)).sort((a,b)=>a.sort_order-b.sort_order||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));return {code:200,data:rows.slice((page-1)*size,page*size).map(r=>({_id:r.id,name:r.name,url:r.url,imgSrc:r.icon||'/icon/icon_192.png',src:r.icon||'/icon/icon_192.png',description:r.description,backgroundColor:r.background_color||'',type:'icon'})),count:rows.length,total:rows.length,provenance:'AiTab public website library'};}};
- const wallpaperOrder=(a,b)=>(b.first_published_at??-1)-(a.first_published_at??-1)||(a.latest_rank??Infinity)-(b.latest_rank??Infinity)||a.id.localeCompare(b.id);
- const wallpapers={categories:()=>({code:200,data:wallpaperCategories}),async listPublic(params){const {category,page,size,sortKey,seed}=parseWallpaperQuery(params);const rows=(await all('public_wallpapers')).filter(r=>r.published&&(!category||r.categories.includes(category)));if(sortKey==='random'){const salt=seed||String(Date.now());rows.sort((a,b)=>createHash('md5').update(a.id+salt).digest('hex').localeCompare(createHash('md5').update(b.id+salt).digest('hex'))||a.id.localeCompare(b.id));}else if(sortKey==='useTotal')rows.sort((a,b)=>(a.hot_rank??Infinity)-(b.hot_rank??Infinity)||(a.first_published_at??Infinity)-(b.first_published_at??Infinity)||a.id.localeCompare(b.id));else rows.sort(wallpaperOrder);return publicPage(rows.map(r=>({_id:r.id,raw:r.raw,thumb:r.thumb||r.raw,...(r.name?{name:r.name}:{})})),page,size);},async random(){const rows=(await all('public_wallpapers')).filter(r=>r.published);const r=rows[Math.floor(Math.random()*rows.length)];return r?{code:200,data:r.raw,thumb:r.thumb||r.raw}:{code:200,data:'',thumb:''};}};
- const widgets={async listPublic(params){const {category,q,page,size,sortKey}=parseWidgetQuery(params);const rows=(await all('public_widgets')).filter(r=>usable(r)&&(!category||r.categories.includes(category))&&search(q,r.name,r.description)).sort((a,b)=>(sortKey==='downloadCount'?Number(b.original.downloadCount||0)-Number(a.original.downloadCount||0):0)||a.sort_order-b.sort_order||a.id.localeCompare(b.id));return publicPage(rows.map(widget),page,size);},async random(){const rows=(await all('public_widgets')).filter(r=>usable(r)&&r.recommended);for(let i=rows.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rows[i],rows[j]]=[rows[j],rows[i]];}return {code:200,data:rows.slice(0,6).map(widget)};}};
+ const websites={async listPublic(params){return publicWebsites(await all('public_websites'),params);}};
+ const wallpapers={categories:publicWallpaperCategories,async listPublic(params){return publicWallpapers(await all('public_wallpapers'),params);},async random(){return publicRandomWallpaper(await all('public_wallpapers'));}};
+ const widgets={async listPublic(params){return publicWidgets(await all('public_widgets'),params);},async random(){return publicRandomWidgets(await all('public_widgets'));}};
  const statItems=async()=>{const [adds,ratings]=await Promise.all([db.prepare('SELECT app_key,add_count FROM app_center_stats').all(),db.prepare('SELECT app_key,count(*) AS n,avg(rating) AS avg FROM app_center_ratings GROUP BY app_key').all()]);const result={};for(const r of adds.results)result[r.app_key]={adds:r.add_count,ratingCount:0,ratingAverage:0};for(const r of ratings.results)result[r.app_key]={...(result[r.app_key]||{adds:0}),ratingCount:r.n,ratingAverage:average(r.avg)};return result;};
  const validate=async key=>{const v=appCenterKey(key);if(v.kind!=='widget'||!(await all('public_widgets')).some(r=>r.id===key.slice(7)&&usable(r)))throw appCenterFailure(404,'应用不存在');return key;};
  const applications={async publicCatalog(){return {catalog:[],widgets:(await all('public_widgets')).filter(usable).sort((a,b)=>a.sort_order-b.sort_order||a.id.localeCompare(b.id)).map(r=>({...widget(r),recommended:r.recommended}))};}};
