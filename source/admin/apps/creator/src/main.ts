@@ -124,7 +124,14 @@ function App() {
 
 
   async function call(apiPath: string, method = 'POST', input?: unknown): Promise<unknown> {
-    return platform(apiPath, { method, input, csrfToken: csrf.value });
+    try {
+      return await platform(apiPath, { method, input, csrfToken: csrf.value });
+    } catch (failure) {
+      if (record(failure).code === 'CREATOR_QUALIFICATION_REQUIRED' && agreement.value) {
+        agreement.value = { ...agreement.value, signed: false };
+      }
+      throw failure;
+    }
   }
 
   function clearPreviewBridge() {
@@ -565,7 +572,7 @@ function App() {
       h('div', { class: 'title-row' }, [h('h1', '上传与更新'), link('#/', '我的应用')]),
       h('nav', { class: 'creator-nav' }, [link('#/', '应用列表'), link(`#/apps/${encodeURIComponent(appId)}/status`, '审核状态')]),
       h('p', { class: 'field-line' }, `应用：${app.value?.name || appId}`),
-      !agreement.value?.signed ? h(Alert, { type: 'warning', showIcon: true, message: '签署正式创作者协议后方可上传。' }) : null,
+      !agreement.value?.signed ? h(Alert, { type: 'warning', showIcon: true, message: '签署当前创作者协议后方可保存资料或上传。' }) : null,
       h('div', { class: 'upload-box' }, [
         h('label', ['候选版本号', h(Input, { value: candidateVersion.value, placeholder: 'x.y.z', onChange: (event: unknown) => { candidateVersion.value = inputValue(event); } })]),
         h(Upload, { accept: '.zip', maxCount: 1, beforeUpload: (value: File) => { file.value = value; validationErrors.value = []; validationWarnings.value = []; return false; }, onRemove: () => { file.value = null; } },
@@ -577,7 +584,7 @@ function App() {
       ]),
       app.value ? h('div', { class: 'form-grid' }, [
         h('label', ['名称', h(Input, { maxlength: 120, value: app.value.name, onChange: (event: unknown) => { if (app.value) app.value.name = inputValue(event); } })]),
-        h('label', ['分类', h(UiSelect, { value: app.value.kind || 'app', options: [{ value: 'app', label: '应用' }, { value: 'game', label: '游戏' }], onChange: (value: string) => { if (app.value) app.value.kind = value; } })]),
+        h('label', { for: 'creator-app-kind' }, ['分类', h(UiSelect, { id: 'creator-app-kind', value: app.value.kind || 'app', options: [{ value: 'app', label: '应用' }, { value: 'game', label: '游戏' }], onChange: (value: string) => { if (app.value) app.value.kind = value; } })]),
         h('label', ['简介', h(Input, { maxlength: 400, value: app.value.summary, onChange: (event: unknown) => { if (app.value) app.value.summary = inputValue(event); } })]),
         h('label', ['详情', h(Input.TextArea, { maxlength: 20000, value: app.value.description, onChange: (event: unknown) => { if (app.value) app.value.description = inputValue(event); } })]),
         h('label', ['图标', h(Upload, { accept: 'image/png,image/jpeg,image/webp,image/gif', maxCount: 1, showUploadList: false, beforeUpload: async (value: File) => { await uploadImage('icon', value); return false; } },
@@ -587,7 +594,7 @@ function App() {
         h('label', ['标签（逗号分隔）', h(Input, { value: (app.value.tags || []).join(','), onChange: (event: unknown) => { if (app.value) app.value.tags = inputValue(event).split(',').filter(Boolean); } })]),
         h('label', ['可见范围', h(UiSelect, { value: app.value.visibility || 'private', options: ['public', 'invitation', 'private'].map(value => ({ value, label: value })), onChange: (value: string) => { if (app.value) app.value.visibility = value; } })]),
         h(Checkbox, { checked: nicknameAuth.value, 'onUpdate:checked': (value: boolean) => { nicknameAuth.value = value; } }, () => '允许使用用户头像昵称（排行榜授权）'),
-        button('保存应用资料', saveApp, busy.value),
+        button('保存应用资料', saveApp, !agreement.value?.signed || busy.value),
       ]) : null,
     ]);
   }
