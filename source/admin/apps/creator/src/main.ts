@@ -536,7 +536,7 @@ function App() {
         link('/creator/guide/skill.zip', '下载 Skill'),
         h(Button, { onClick: async () => {
           try {
-            await navigator.clipboard.writeText(`请按 AiTab 包规范 v3.1 改写我的网页应用，目标是一个可上传的 zip 包。\n规范：https://web.aitab.de/creator/guide/spec.html\n1. 根目录放 aitab.manifest.json 与唯一 index.html，资源全部相对路径。\n2. 不访问外网、不用 fetch/XMLHttpRequest；资源放进包。\n3. 不写内联 script 或行内事件，脚本放外部 .js。\n4. 不用 localStorage、sessionStorage、indexedDB 或 cookie；数据能力按 Skill 说明调用 window.aitab。\n5. 调用平台能力前检查对象与方法，处理失败，不用私有接口或外部请求回退。\n6. 不开新窗口、不跳转、不嵌套 iframe、不下载文件。\n7. 用 node aitab-check.mjs 校验，通过后再打包为 zip。`);
+            await navigator.clipboard.writeText(`请按 AiTab 包规范 v3.1 改写我的网页应用，目标是一个可上传的 zip 包。\n规范：https://web.aitab.de/creator/guide/spec.html\n下载 Skill：https://web.aitab.de/creator/guide/skill.zip\n1. 根目录放 aitab.manifest.json 与唯一 index.html，资源全部相对路径。\n2. 不访问外网、不用 fetch/XMLHttpRequest；资源放进包。\n3. 不写内联 script 或行内事件，脚本放外部 .js。\n4. 不用 localStorage、sessionStorage、indexedDB 或 cookie；数据能力按 Skill 说明调用 window.aitab。\n5. 调用平台能力前检查对象与方法，处理失败，不用私有接口或外部请求回退。\n6. 不开新窗口、不跳转、不嵌套 iframe、不下载文件。\n7. 用 node aitab-check.mjs 校验，通过后再打包为 zip。`);
             notice.value = '改写口令已复制';
           } catch (e) { error.value = message(e, '复制失败，请检查剪贴板权限'); }
         } }, () => '复制 AI 改写口令'),
@@ -544,7 +544,7 @@ function App() {
         link('/creator/aitab-check.mjs', '校验器'),
       ]),
       agreement.value?.version === 'draft-0'
-        ? h('div', { class: 'draft-sign-row' }, [h(Checkbox, { disabled: true }, () => '协议草案'), link('#/agreement', '协议草案')])
+        ? h('div', { class: 'draft-sign-row' }, [h(Checkbox, { disabled: true, 'aria-label': '协议草案' }), link('#/agreement', '协议草案')])
         : null,
       !agreement.value?.signed && agreement.value?.version !== 'draft-0'
         ? h('div', { class: 'signing-panel' }, [
@@ -650,7 +650,7 @@ function App() {
         h('p', current.version),
         h('pre', { class: 'agreement-content' }, current.content),
         current.version === 'draft-0'
-          ? h('div', { class: 'draft-sign-row' }, [h(Checkbox, { disabled: true }, () => '协议草案'), link('#/agreement', '协议草案')])
+          ? h('div', { class: 'draft-sign-row' }, [h(Checkbox, { disabled: true }, () => '协议草案')])
           : h('div', { class: 'sign-controls' }, [
             h(Checkbox, { disabled: current.signed || !current.signingOpen, checked: accepted.value, 'onUpdate:checked': (value: boolean) => { accepted.value = value; } }, () => '我已阅读当前协议'),
             h(Button, { type: 'primary', loading: signing.value, disabled: current.signed || !current.signingOpen || !accepted.value, onClick: signAgreement }, () => current.signed ? '已签署' : '确认签署'),
