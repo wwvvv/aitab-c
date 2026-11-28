@@ -123,6 +123,8 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
   if(tail==='/')url.pathname=`/${retiredClient[1]}/index.html`;
   else if(tail!=='/index.html')return json(404,'请求不存在');
  }
+ if(path==='/creator')return Response.redirect(origin+'/creator/',308);
+ if(path==='/creator/')url.pathname='/creator/index.html';
  if(path==='/')url.pathname='/newtab.html';
  const served=await env.ASSETS.fetch(new Request(url,request));
  return clearsLegacyCredential?expireLegacySession(served,base.protocol==='https:'):served;

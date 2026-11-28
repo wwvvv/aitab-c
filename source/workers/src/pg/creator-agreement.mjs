@@ -9,6 +9,9 @@ async function using(env, fn) {
   return withClient(env, fn);
 }
 
+// Draft versions are readable but can never confer upload rights.
+const signingOpen = version => typeof version === 'string' && !version.startsWith('draft-');
+
 export async function readCreatorAgreement(env, {actorId}) {
   if (!actorId) throw reject(401, '未登录', 'AUTH_REQUIRED');
   return using(env, async (client) => {
@@ -18,8 +21,9 @@ export async function readCreatorAgreement(env, {actorId}) {
     const qualification = await client.query(`SELECT signed_version, signed_sha256, signed_at, restricted FROM aitab_lite.creator_qualification WHERE member_id=$1`, [actorId]);
     const row = qualification.rows[0];
     return {version: version.version, content: version.content, sha256: version.sha256,
-      signed: Boolean(row && row.signed_version === version.version && row.signed_sha256 === version.sha256),
-      signedAt: row?.signed_at || null, restricted: row?.restricted === true};
+      signingOpen: signingOpen(version.version),
+      signed: Boolean(signingOpen(version.version) && row && row.signed_version === version.version && row.signed_sha256 === version.sha256),
+      signedAt: row?.signed_version === version.version ? row.signed_at : null, restricted: row?.restricted === true};
   });
 }
 
@@ -31,6 +35,7 @@ export async function signCreatorAgreement(env, {actorId, version, sha256}) {
       const active = await client.query(`SELECT version, content, sha256 FROM aitab_lite.creator_agreement_version WHERE active FOR SHARE`);
       if (active.rowCount !== 1) throw unavailable();
       const agreement = active.rows[0];
+      if (!signingOpen(agreement.version)) throw reject(403, '协议草案暂不开放签署', 'CREATOR_AGREEMENT_DRAFT');
       if (typeof version !== 'string' || version !== agreement.version || sha256 !== agreement.sha256) throw reject(409, '协议版本已变更', 'CREATOR_AGREEMENT_VERSION');
       const result = await client.query(`INSERT INTO aitab_lite.creator_qualification(member_id,signed_version,signed_sha256,signed_at)
         VALUES ($1,$2,$3,now()) ON CONFLICT(member_id) DO UPDATE SET signed_version=EXCLUDED.signed_version,
@@ -51,7 +56,7 @@ export async function assertCreatorQualified(env, {actorId}) {
       FROM aitab_lite.creator_qualification q LEFT JOIN aitab_lite.creator_agreement_version v ON v.active
       WHERE q.member_id=$1`, [actorId]);
     const row = result.rows[0];
-    if (!row || row.restricted || !row.version || row.signed_version !== row.version || row.signed_sha256 !== row.sha256) {
+    if (!row || row.restricted || !signingOpen(row.version) || row.signed_version !== row.version || row.signed_sha256 !== row.sha256) {
       throw reject(403, '请先签署当前创作者协议', 'CREATOR_QUALIFICATION_REQUIRED');
     }
     return true;

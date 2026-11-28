@@ -26,23 +26,58 @@
 //      keeps serving the old build.
 import {randomBytes, randomUUID, createHash} from 'node:crypto';
 import {withClient, transaction, setLocal} from '../db/pg.mjs';
-import {signRequest, assertObjectKey} from '../storage/sigv4.mjs';
+import {assertObjectKey} from '../storage/sigv4.mjs';
 import {inspectPackage, assertInspectable} from '../packages/inspect.mjs';
+import {readZipDirectory, readZipEntry} from '../packages/zip.mjs';
 import {hostOrigin, runtimeOrigin, framePolicy} from '../runtime/domain.mjs';
 
 const PREVIEW_TTL_MS = 30 * 60 * 1000;
 const PREVIEW_PATH_PREFIX = '/preview/';
-
 const reject = (status, message, code, detail = {}) =>
   Object.assign(new Error(message), {status, code, ...detail});
 const badInput = (message = '请求参数不正确') => reject(400, message, 'PUBLISH_INPUT');
 const notFound = () => reject(404, '版本不存在', 'RELEASE_NOT_FOUND');
-// `detail` is forwarded: a refusal that names the missing device is actionable,
-// and a bare 409 tells the reviewer only that something was wrong.
 const conflict = (message, code, detail) => reject(409, message, code, detail);
-
 const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex');
 const manifestHash = (manifest) => sha256(Buffer.from(JSON.stringify(manifest)));
+const packageBucket = (env) => {
+  if (!env.PRIVATE_FILES) throw reject(503, '私有包存储未绑定', 'PACKAGE_STORAGE');
+  return env.PRIVATE_FILES;
+};
+const extractedPrefix = (releaseId, digest) => assertObjectKey(`preview/${releaseId}/${digest}/`);
+const publishedPrefix = (appId, version) => assertObjectKey(`apps/${appId}/${version}/`);
+const objectMetadata = (name, bytes) => ({
+  httpMetadata: {contentType: ({
+    '.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
+    '.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8',
+    '.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg',
+    '.gif':'image/gif','.webp':'image/webp','.woff':'font/woff','.woff2':'font/woff2',
+  })[name.slice(name.lastIndexOf('.')).toLowerCase()] || 'application/octet-stream',
+  cacheControl:'private,no-store'},
+  customMetadata:{sha256:sha256(bytes)},
+});
+async function putImmutable(bucket, key, bytes, name) {
+  const stored = await bucket.put(key, bytes, {...objectMetadata(name, bytes),
+    onlyIf:{etagDoesNotMatch:'*'}});
+  if (stored) {
+    if (stored.size !== bytes.byteLength) throw reject(503, '文件写入校验失败', 'PACKAGE_WRITE');
+    return;
+  }
+  const existing = await bucket.get(key);
+  if (!existing || existing.size !== bytes.byteLength ||
+      !Buffer.from(await existing.arrayBuffer()).equals(bytes)) {
+    throw conflict('存储对象已存在且内容不同', 'PACKAGE_OBJECT_EXISTS');
+  }
+}
+async function stageExtracted(bucket, prefix, buffer) {
+  const {files} = readZipDirectory(buffer);
+  for (const entry of files) {
+    const bytes = readZipEntry(buffer, entry);
+    await putImmutable(bucket, assertObjectKey(`${prefix}${entry.name}`), bytes, entry.name);
+  }
+}
+
+
 
 function readVersion(value) {
   if (typeof value !== 'string' || !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(value)) {
@@ -77,7 +112,7 @@ function releaseView(row) {
 }
 
 const RELEASE_COLUMNS = `release_id, app_id, version, channel, status, artifact_hash,
-  manifest, manifest_hash, package_bytes, package_upload_id, report,
+  manifest, manifest_hash, package_bytes, package_upload_id, extracted_prefix, report,
   submitted_at, approved_at, published_at, nickname_auth`;
 
 async function loadRelease(client, releaseId, {forUpdate = false} = {}) {
@@ -109,8 +144,8 @@ async function assertOwner(client, {actorId, appId, allowAdmin = false}) {
   throw notFound();
 }
 
-function packageKey({appId, version, channel, releaseId}) {
-  return assertObjectKey(`packages/${appId}/${version}/${channel}/${releaseId}.zip`);
+function packageKey({appId, version, channel, releaseId, digest}) {
+  return assertObjectKey(`packages/${appId}/${version}/${channel}/${releaseId}/${digest}.zip`);
 }
 
 // Creates the release row a package will be attached to. Re-using a version that
@@ -251,49 +286,29 @@ export async function uploadPackage(env, {actorId, releaseId, buffer, requestId}
   const digest = sha256(buffer);
   const mHash = manifestHash(report.manifest);
   const key = packageKey({
-    appId: info.release.app_id,
-    version: info.release.version,
-    channel: info.release.channel,
-    releaseId,
+    appId: info.release.app_id, version: info.release.version,
+    channel: info.release.channel, releaseId, digest,
   });
-
-  // The object is written before the row references it. A crash between the two
-  // leaves an unreferenced object, which the upload sweep collects; the reverse
-  // order would leave a row pointing at nothing.
-  const signed = signRequest(env, {
-    method: 'PUT',
-    key,
-    headers: {'content-type': 'application/zip', 'x-amz-checksum-sha256': Buffer.from(digest, 'hex').toString('base64')},
-  });
-  const put = await fetch(signed.url, {method: 'PUT', headers: signed.headers, body: buffer})
-    .catch(() => null);
-  if (!put || (put.status !== 200 && put.status !== 204)) {
-    throw reject(503, '包写入失败', 'PACKAGE_WRITE');
-  }
-
-  return withClient(env, async (client) => {
-    return transaction(client, async (tx) => {
-      await setLocal(tx, 'actor', actorId);
-      const {rows} = await tx.query(
-        `UPDATE aitab_lite.catalog_releases
-            SET package_upload_id = $2,
-                package_bytes = $3,
-                artifact_hash = $4,
-                manifest = $5,
-                manifest_hash = $6,
-                report = $7,
-                status = 'candidate',
-                updated_at = now()
-          WHERE release_id = $1 AND package_upload_id IS NULL
-            AND status IN ('candidate','changes_requested')
-          RETURNING ${RELEASE_COLUMNS}`,
-        [releaseId, randomUUID(), buffer.length, digest, JSON.stringify(report.manifest),
-          mHash, JSON.stringify(report)],
-      );
-      if (!rows.length) throw conflict('版本状态已变化', 'RELEASE_STATE');
-      return {...releaseView(rows[0]), requestId};
-    });
-  }).then((result) => ({...result, packageKey: key, digest, report}));
+  const prefix = extractedPrefix(releaseId, digest);
+  const bucket = packageBucket(env);
+  await stageExtracted(bucket, prefix, buffer);
+  await putImmutable(bucket, key, buffer, `${releaseId}.zip`);
+  return withClient(env, async (client) => transaction(client, async (tx) => {
+    await setLocal(tx, 'actor', actorId);
+    const {rows} = await tx.query(
+      `UPDATE aitab_lite.catalog_releases
+          SET package_upload_id = $2, package_bytes = $3, artifact_hash = $4,
+              manifest = $5, manifest_hash = $6, report = $7,
+              extracted_prefix = $8, status = 'candidate', updated_at = now()
+        WHERE release_id = $1 AND package_upload_id IS NULL
+          AND status IN ('candidate','changes_requested')
+        RETURNING ${RELEASE_COLUMNS}`,
+      [releaseId, randomUUID(), buffer.length, digest, JSON.stringify(report.manifest),
+        mHash, JSON.stringify(report), prefix],
+    );
+    if (!rows.length) throw conflict('版本状态已变化', 'RELEASE_STATE');
+    return {...releaseView(rows[0]), requestId, packageKey:key, digest, report};
+  }));
 }
 
 export async function submitForReview(env, {actorId, releaseId}) {
@@ -506,19 +521,9 @@ export async function publishRelease(env, {actorId, releaseId, reason = ''}) {
   });
 
   const key = packageKey({
-    appId: pre.app_id, version: pre.version, channel: pre.channel, releaseId,
+    appId: pre.app_id, version: pre.version, channel: pre.channel,
+    releaseId, digest:pre.artifact_hash,
   });
-  const head = signRequest(env, {method: 'HEAD', key});
-  const headRes = await fetch(head.url, {method: 'HEAD', headers: head.headers}).catch(() => null);
-  if (!headRes || headRes.status !== 200) {
-    await recordFailure(env, {releaseId, appId: pre.app_id, actorId, reason: '包对象缺失'});
-    throw reject(409, '包对象缺失，无法发布', 'PACKAGE_MISSING');
-  }
-  const actualBytes = Number(headRes.headers.get('content-length'));
-  if (Number.isFinite(actualBytes) && actualBytes !== Number(pre.package_bytes)) {
-    await recordFailure(env, {releaseId, appId: pre.app_id, actorId, reason: '包大小不符'});
-    throw reject(409, '包大小与记录不符', 'PACKAGE_MISMATCH');
-  }
 
   // The approval must be about the bytes on disk now.
   const approval = await withClient(env, async (client) => {
@@ -535,9 +540,21 @@ export async function publishRelease(env, {actorId, releaseId, reason = ''}) {
     throw conflict('审批与当前包摘要不一致，需重新审核', 'APPROVAL_STALE');
   }
 
-  return withClient(env, async (client) => {
-    return transaction(client, async (tx) => {
-      await setLocal(tx, 'actor', actorId);
+  const bucket = packageBucket(env);
+  const archiveObject = await bucket.get(key);
+  if (!archiveObject) throw conflict('包对象缺失，无法发布', 'PACKAGE_MISSING');
+  const archive = Buffer.from(await archiveObject.arrayBuffer());
+  if (sha256(archive) !== pre.artifact_hash || archive.length !== Number(pre.package_bytes)) {
+    throw conflict('包内容摘要或大小与记录不符', 'PACKAGE_MISMATCH');
+  }
+  const directory = readZipDirectory(archive);
+  const targetPrefix = publishedPrefix(pre.app_id, pre.version);
+  for (const entry of directory.files) {
+    const bytes = readZipEntry(archive, entry);
+    await putImmutable(bucket, assertObjectKey(`${targetPrefix}${entry.name}`), bytes, entry.name);
+  }
+  return withClient(env, async (client) => transaction(client, async (tx) => {
+    await setLocal(tx, 'actor', actorId);
       const release = await loadRelease(tx, releaseId, {forUpdate: true});
       if (release.status !== 'approved') {
         throw conflict(`当前状态不可发布：${release.status}`, 'RELEASE_STATE');
@@ -624,8 +641,7 @@ export async function publishRelease(env, {actorId, releaseId, reason = ''}) {
         previous,
         status: 'published',
       };
-    });
-  });
+  }));
 }
 
 async function recordFailure(env, {releaseId, appId, actorId, reason}) {
