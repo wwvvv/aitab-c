@@ -622,7 +622,6 @@ function App() {
         button('预览并生成二维码', makePreview, busy.value || !current.packageBytes || !agreement.value?.signed),
         previewUrl.value ? link(previewUrl.value, '在本页打开预览票据') : null,
         qrUrl.value ? h('img', { src: qrUrl.value, alt: '预览二维码', width: 240, height: 240 }) : null,
-        previewUrl.value ? h('iframe', { src: previewUrl.value, title: '应用预览', referrerpolicy: 'no-referrer' }) : null,
       ]),
       button('提交审核', submit, busy.value || !current.packageBytes || current.status !== 'candidate' || !agreement.value?.signed),
     ]);
