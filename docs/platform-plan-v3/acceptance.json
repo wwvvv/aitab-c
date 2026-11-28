@@ -1076,7 +1076,7 @@
       "id": "P8-42",
       "stage": "P8",
       "title": "赞赏接口定义",
-      "expected": "本阶段只验文档与类型：`sdk.d.ts` 含 `rewardAuthor`、`setCloseRetentionEnabled` 的签名与错误码（10001、10002）；v3.0 无支付相关表、路由与渠道配置",
+      "expected": "`sdk.d.ts` 保留后续接口与错误码 10001、10002；创作者 SDK 和运行域无支付方法或路由，运行域来源的支付回调被拒；正式环境无真实支付密钥，测试渠道不能产生真实交易。保留既有测试订单、账本及历史记录",
       "status": "pending",
       "evidence": []
     },

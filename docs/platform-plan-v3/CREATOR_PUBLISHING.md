@@ -409,7 +409,7 @@ Access-Control-Allow-Origin: *        （仅静态文件响应；无凭证；不
 | rewardAuthor | `miniTool.rewardAuthor` | 无（可只传 `success`/`fail`/`complete`） | `{errMsg:"rewardAuthor:ok"}`；不含金额与是否支付 | 其余客户端错误按 `errCode`/`errMsg` 返回；赞赏对象由宿主按当前应用上下文确定 | 后续 |
 | setCloseRetentionEnabled | `miniTool.setCloseRetentionEnabled` | `enabled:boolean`（必须是布尔，不接受数字或字符串） | `{errMsg:"setCloseRetentionEnabled:ok"}`；开关默认 `false`，只属于当前容器，不跨容器或跨次打开保留；必须配合赞赏使用 | 10001 缺少 `enabled` 或类型不是布尔；10002 当前上下文没有可用的应用容器 | 后续 |
 
-支付渠道、赞赏对象、金额与频控、入口开关的查询方式全部待定 O19；v3.0 不创建支付相关表和路由。入口按 xhs 要求：低于对应宿主版本时隐藏赞赏入口，保证核心功能可用。
+支付渠道、赞赏对象、金额与频控、入口开关的查询方式全部待定 O19。v3.0 不启用真实支付；既有测试订单、账本和历史回调记录保留，测试渠道不能产生真实交易。创作者 SDK 与运行域不提供支付方法或路由，来自应用运行域的支付回调请求必须拒绝，正式环境不得配置真实支付密钥。低于对应宿主版本时隐藏赞赏入口，保证核心功能可用。
 
 #### 9.6.6 其余能力（后续，接口先定义）
 这些是 xhs 里依赖手机端原生能力的接口。aitab 的桌面窗口里对应能力怎么做、哪些根本没有对应产品面，v3.0 不展开；接口形态先沿用 xhs，实现时再定。
@@ -702,7 +702,7 @@ CORS：用户 API 白名单去掉 旧独立创作者域，仅 `https://web.aitab
 | P8-39 | AI 文本 | `createModel().generateText()` 返回 `choices` 与 `request_id`；`messages` 40 条/12000 字符边界；`max_output_tokens` 超 2048 收敛；`temperature` 越界本地 10001；第 101 次当日调用 `AI_QUOTA_EXCEEDED`；未加白 `AI_NOT_ALLOWED`；审核命中 `AI_CONTENT_BLOCKED`；`choices` 为空时示例包不报错；包内、日志、响应中无模型 key | 新增 |
 | P8-40 | 服务端不缓存 | 所有 `/api/v1/runtime/*` 响应 `Cache-Control: no-store`；代码检索无对用户数据、榜单、API 响应的 KV / Cache API / 内存缓存写入；同一榜单连续两次读取都发生数据库查询；榜单缓存只出现在示例包的应用端代码里 | 新增 |
 | P8-41 | 其余 API 的阶段与占位 | 9.6.6 与 9.6.5 里标“后续”的方法在 `window.aitab.miniTool` 上不存在（`typeof` 不是 `function`），示例包能降级；`getWindowInfo` 返回 9.6.1 的字段且 `menuButtons.back/me/share/capsule` 为 `null` | 新增 |
-| P8-42 | 赞赏接口定义 | 本阶段只验文档与类型：`sdk.d.ts` 含 `rewardAuthor`、`setCloseRetentionEnabled` 的签名与错误码（10001、10002）；v3.0 无支付相关表、路由与渠道配置 | 新增 |
+| P8-42 | 赞赏接口定义 | `sdk.d.ts` 保留后续接口与错误码 10001、10002；创作者 SDK 和运行域无支付方法或路由，运行域来源的支付回调被拒；正式环境无真实支付密钥，测试渠道不能产生真实交易。保留既有测试订单、账本及历史记录 | 新增 |
 | P8-43 | 数据库迁移 | 新迁移文件创建 `rt_cloud_records`、`rt_leaderboard_scores`、`rt_ai_usage`、`app_capability_grants` 及 `catalog_apps.type`、`catalog_releases.nickname_auth`、`release_reviews.checklist` 等；约束（id 格式、`content_bytes ≤ 65536`、`board 1–5`、分数范围）可用违规插入验证；不改已有迁移；可在测试库重复执行 | 新增 |
 
 总验收项数：144 − 11 + 43 = **176**。

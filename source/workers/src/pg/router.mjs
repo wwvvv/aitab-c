@@ -618,6 +618,10 @@ export function createPgApi({env, csrfSecret, withClientImpl}) {
 
         const hook = method === 'POST' ? WEBHOOK_PATH.exec(url.pathname) : null;
         if (hook) {
+          // Provider callbacks are server-to-server, never browser submissions.
+          if (request.headers.has('Origin')) {
+            throw Object.assign(new Error('支付回调不接受浏览器来源'), {status: 403, code: 'WEBHOOK_BROWSER_ORIGIN'});
+          }
           // `text()` on the untouched request: the signature covers exactly
           // these bytes, and parsing first would lose them.
           const rawBody = await request.text();

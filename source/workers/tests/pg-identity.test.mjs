@@ -13,6 +13,19 @@ const PASSWORD = 'Identity-test-password';
 const AVATAR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
+test('provider callbacks reject browser origins before reading or processing the event', async () => {
+  const handle = createPgApi({env: ENV, csrfSecret: CSRF});
+  for (const origin of ['https://app.aitab.de', 'null', ENV.APP_ORIGIN]) {
+    const request = new Request(`${ENV.APP_ORIGIN}/api/v1/payments/webhook/test`, {
+      method: 'POST', headers: {Origin: origin}, body: '{}',
+    });
+    const response = await handle(request);
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error.code, 'WEBHOOK_BROWSER_ORIGIN');
+    assert.equal(request.bodyUsed, false);
+  }
+});
+
 // In-memory stand-in for the direct PostgreSQL client. It answers only the
 // statements the identity module issues and rolls state back on ROLLBACK, so a
 // failed account deletion is tested as a real all-or-nothing transaction.

@@ -58,6 +58,14 @@ test('classic SDK handshakes only with the exact host and parent window', async 
   assert.equal(JSON.stringify(await runtime.aitab.miniTool.getLaunchOptions()), JSON.stringify({...initArgs.launchOptions, errMsg: 'getLaunchOptions:ok'}));
   assert.equal(JSON.stringify(await runtime.aitab.miniTool.getWindowInfo()), JSON.stringify({...initArgs.launchOptions.miniToolEnv.windowInfo, errMsg: 'getWindowInfo:ok'}));
 });
+test('a creator app cannot obtain a payment or checkout method from the SDK', async () => {
+  const runtime = createRuntime();
+  runtime.dispatch('message', {source:runtime.parent, origin:host, data:{aitab:1, method:'aitab.init', args:initArgs}});
+  await runtime.aitab.ready;
+  for (const api of [runtime.aitab, runtime.aitab.miniTool, runtime.aitab.AI]) {
+    assert.deepEqual(Object.getOwnPropertyNames(api ?? {}).filter(name => /pay|checkout|order|reward|tipAuthor|donate/i.test(name)), []);
+  }
+});
 test('methods fail not ready before handshake in Promise and callback forms', async () => {
   const runtime = createRuntime();
   await assert.rejects(runtime.aitab.miniTool.getStorage({key: 'x'}), error => error.errMsg === 'getStorage:fail not ready' && error.errCode === undefined);
