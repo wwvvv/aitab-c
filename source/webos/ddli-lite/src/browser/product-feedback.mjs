@@ -1,8 +1,7 @@
-import {W as h,y as createVNode,as render} from '/chunks/vendor-vue-Nq1w0RH7.js';
+import {W as h,y as createVNode,as as render} from '/chunks/vendor-vue-Nq1w0RH7.js';
 import {_ as Dialog} from '/chunks/d-dialog-BK8MwWUY.js';
 
 let mounted=null;
-import {W as h,y as createVNode,as render} from '/chunks/vendor-vue-Nq1w0RH7.js';
 const Feedback={
  name:'ProductFeedback',
  data(){return {visible:true};},

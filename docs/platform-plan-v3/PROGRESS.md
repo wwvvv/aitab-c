@@ -49,6 +49,12 @@ PG 没有单独的行锁授权；上述两个时间戳可以真实更新，不�
 
 全量口径包含 `source/workers/tests/*.test.mjs` 与 `source/webos/ddli-lite/tests/*.test.mjs`。来源、Cookie、授权三批分别 803/815、804/816、804/816 通过，均 0 跳过，失败为同一组。除了 S4 已记录的 9 项，扩大全量范围后还发现 `app-console.test.mjs` 三项失败：旧 `src/catalog.mjs` 引用未定义的 `applicationCapabilities`，不在来源、会话、授权三项中，本批不跳过、不修改。
 
+第 0 步复核：在 S4-d 完成、S4-e 开始前的隔离版本上运行整个 `app-console.test.mjs` 一次：8 通过、0 失败、0 跳过。上述三项均为 C 类，不追加到 B 类清单。S4-e 拆分公开目录时误删了 `applicationCapabilities` 的导入，仍在调用它的 `saveApp`（上传策略、跨能力编辑两项）和 `nativeRow`（预览媒体一项）因此抛错。本次仅恢复原导入，不改测试，不恢复任何旧路由或绑定。
+
+S4-e 导入审查：比较 S4-d 结束与 S4-e 结束两个版本，在该阶段变更的 51 个 JavaScript 模块（含测试与工具）中，11 个文件共移除 84 个本地导入名（按文件计数）。解析当前源码逐标识符核对：仅 `catalog.mjs` 仍使用已移除的 `applicationCapabilities`，现已恢复。另发现 `browser/product-feedback.mjs` 的 Vue 导入重复且 `render` 别名语法错误，会导致反馈模块无法加载；已恢复供应商导出 `as` 的正确别名并移除重复行，未启用反馈提交。已对照实际 Vue 与 Dialog 包验证四个导出；本次不以语法检查代替未定义引用检查。
+
+提交前运行 Worker 与桌面全量：816 项，807 通过、9 失败、0 跳过；失败用例逐项匹配下方 S4-e 已登记 B 类（缺少历史管理端产物 1 项、历史 VPS 装配缺依赖 8 项）。三个 `applicationCapabilities` 用例均通过。
+
 本机 Docker PostgreSQL 实测：新建事务内临时角色，应用完整授权 SQL，以该角色锁住实际目录行和幂等记录；修改发布状态、修改幂等摘要或结果、在业务 schema 建表四种操作均被数据库拒绝。事务已回滚，没有保留角色或夹具。本机 Worker 的评分、CSRF、禁缓存、并发保存、幂等及换号隔离回归通过。未验证 Cloudflare Access 或公网 HTTPS。
 
 ### 3. 需所有者提供或在后台完成
