@@ -38,7 +38,7 @@ export function createDesktopStore(withClient) {
         const owner=await db.query('SELECT id FROM aitab_lite.members WHERE id=$1 FOR UPDATE',[ownerId]);
         if(!owner.rowCount)throw rejected(401,'REQUEST_REJECTED','未登录');
         const receipt = (await db.query(
-          'SELECT request_hash,result FROM aitab_lite.sync_receipts WHERE owner_id=$1 AND request_id=$2 FOR UPDATE',
+          'SELECT request_hash,result FROM aitab_lite.sync_receipts AS receipt WHERE owner_id=$1 AND request_id=$2 FOR UPDATE OF receipt',
           [ownerId, input.operationId],
         )).rows[0];
         if (receipt) {

@@ -1,6 +1,6 @@
 # AiTab v3.0 实施进度
 
-## S5：workers.dev 私网测试版方案（待确认，未执行）
+## S5：本地来源、会话、最小权限；远端未执行
 
 S4 已确认通过。S5 只验证一个测试主站：浏览器 → 受保护的 workers.dev → Worker → 禁用缓存的 Hyperdrive → TCP VPC Service → 独立 Tunnel → HD-HL 测试库。沿用已选方案 B，不开放公网 5432，不碰生产域、DNS、WAF、Access 策略、旧库或旧 Tunnel。本方案只依据本地源码与既有记录；未登录 Cloudflare、未 SSH，账户能力、费用及服务器现状均未复核。
 
@@ -19,11 +19,7 @@ S4 已确认通过。S5 只验证一个测试主站：浏览器 → 受保护的
 
 `env.s5.vars` 单独声明：`APP_ORIGIN` 为唯一测试 HTTPS origin，`PUBLIC_ASSET_ORIGIN` 保持同源配置；不带本地隔离标志、旧回源密钥或 PG 诊断开关。Worker 业务 secret 仅 `CSRF_SECRET`，由操作者直接注入该环境，不写入 `vars`。`remote:false` 是本地开发选项，不是线上隔离措施。核对 `env.s5` 的最终有效配置，不依赖绑定继承。
 
-**部署前有三个阻断项：**
-
-1. `OMP_RULES.md` 禁止裸露 workers.dev，而 S5 不允许更改 Access 策略。须先确认已有准入保护**实际覆盖该精确主机名**，可允许测试人员、拒绝未获准访客；不能仅凭不公开地址或业务登录代替保护。若无覆盖，停在部署前，单独决定保护方案；不可先公开再补。
-2. `src/security/cors.mjs` 只含生产白名单与本地回环，设置 `APP_ORIGIN` 本身不会放行测试站。拟为 S5 单独使用这个精确 HTTPS origin，既不放行整个 workers.dev，也不把测试源加入生产或管理端白名单。测试入口仅开放本批需要的页面/API；不暴露管理、注册写入、支付、AI 或诊断能力。
-3. `src/pg/identity.mjs` 与路由当前读写 `aitab_session`；S5-03 要求 HTTPS 的 `__Host-aitab_session`。批准后统一调整签发、读取和登出清除，HTTPS 仅认这一个 Cookie：`Secure; HttpOnly; Path=/`、无 `Domain`、保留 SameSite；本地 HTTP 保持现有名。不并发签发两种 Cookie。先做本地契约、打包与负向验收，再申请部署。
+**部署前状态：** 来源已按 S5 独立配置；HTTPS 仅签发、读取和清除 `__Host-aitab_session`（Secure、HttpOnly、SameSite=Lax、Path=/、无 Domain），本地 HTTP 仍使用 `aitab_session`。非当前环境名称不能作为会话凭据。Access 策略由所有者手动配置，确认保护生效前不得公开 workers.dev；远端资源、禁用非验收功能及实际发布仍未执行。
 
 费用先核对后创建，不承诺免费：[Workers 计费](https://developers.cloudflare.com/workers/platform/pricing/)、[静态资源](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)、[Hyperdrive 计费](https://developers.cloudflare.com/hyperdrive/platform/pricing/)、[Workers VPC 产品及可用性](https://developers.cloudflare.com/workers-vpc/)、[Hyperdrive 经 VPC 接私库](https://developers.cloudflare.com/hyperdrive/configuration/connect-to-private-database-vpc/)、[Cloudflare One 套餐](https://www.cloudflare.com/plans/zero-trust-services/)。尤其要由账户持有人确认 **Workers VPC 的 TCP Service 是否开放、套餐要求、流量计量及额度**；后台无法确定则先问 Cloudflare，不能把 Tunnel 或 Hyperdrive 的价格当作 VPC 报价。未启用的 [R2](https://developers.cloudflare.com/r2/pricing/) / [KV](https://developers.cloudflare.com/kv/platform/pricing/) 不列入本批创建项。
 
@@ -34,14 +30,26 @@ S4 已确认通过。S5 只验证一个测试主站：浏览器 → 受保护的
 3. **独立连接器。** 新建专属 OS 服务用户、配置及凭据目录、独立的 `cloudflared` 服务单元或容器，不覆盖旧服务。宿主进程可经已有回环映射；若容器运行，使用限定的私有容器网络和 PG 地址，不能把容器的 `127.0.0.1` 当宿主。只允许连接器到测试 PG 目标以及 [Tunnel 所需出站](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/)；不新增公网入站，不公布数据库 hostname。验证服务独立在线、目标可达，原 Tunnel 与端口映射未改。
 4. **最小权限。** 运行角色仅 `LOGIN`，非 owner、非超级用户，无 `CREATEDB/CREATEROLE/BYPASSRLS`、无 DDL；仅新库 `CONNECT`、`aitab_lite` 的 `USAGE`。检查经 `PUBLIC`/角色继承得到的有效权限，保留 RLS。按本批代码路径授予下表，不用 `ALL TABLES`、全序列或默认未来表授权。
 
-| `aitab_lite` 对象 | 拟授权限与理由 |
-|---|---|
-| `platform_settings`、`admin_roles`、`catalog_releases`、`catalog_targets`、`access_grants` | 只读注册开关、成员角色及目录可见性/发布目标所需字段；不可修改角色、授权或注册开关。 |
-| `members`、`sessions`、`login_buckets` | `members` 仅读登录/会话所需列，`UPDATE(password_hash)` 仅供登录升级哈希（亦满足成员行锁权限）；`sessions` 查、插、仅更新 `revoked`；限流表查、插、更新计数/窗口及删除。运行角色不能新建或删除成员。 |
-| `catalog_apps`、`user_apps`、`app_favorites`、`app_ratings` | 目录读取；注意获取应用 SQL 对 `catalog_apps` 用 `FOR SHARE`，PG 除 SELECT 外要求至少一列 UPDATE 权限。执行前优先改为不需目录写权限的等价事务并验证并发语义，否则单列授权另审，不直接授目录表 UPDATE。个人应用查/插，收藏查/插/删，评分查/插/删及更新 `rating,updated_at`。 |
-| `documents`、`sync_receipts`、`audit_events` | 布局查/插、仅更新版本/文档/时间；幂等凭据查/插，其 `FOR UPDATE` 同样须解决行锁授权（先验证已有成员行锁是否已串行化，不为锁而授改写历史结果的权限）。审计表只插，给其 `bigserial` 对应序列 `USAGE`，不授审计查询/修改/删除。 |
+最终授权表（运行角色仅用于 S5 冒烟，不是注册、资料管理或生产通用角色）。每个读写列见 [`tools/s5-runtime-grants.sql`](../../tools/s5-runtime-grants.sql)。表名均属 `aitab_lite`。
 
-用运行角色而非库主验证每个正向 SQL 和负向越权：不得建表、改管理员、改目录、读旧库业务数据或改审计记录。两处锁权限未解决或缺依赖时先停，不用宽授权让冒烟变绿。回滚时先停测试流量、撤 Hyperdrive 连接，再停新连接器和禁用新角色；仅按事先保存的差异恢复 TLS/HBA，不回滚其他业务。删除新库、桶或测试数据均需另行确认。
+| 对象 | 允许的操作 |
+|---|---|
+| 测试数据库、业务 schema | `CONNECT`、`USAGE`；不授 `CREATE`、所有权或未来表默认权限。 |
+| `platform_settings`、`admin_roles` | 仅读注册开关及成员角色列。 |
+| `members` | 读取身份验证所需列，只能更新 `password_hash`；该列权限也支持成员行锁。不能增删成员。 |
+| `sessions`、`login_buckets` | 会话按需读、插，只能更新 `revoked`；限流桶读、插、删，仅更新 `window_start, attempts`。 |
+| `catalog_apps` | 只读目录业务列；`FOR SHARE OF a` 仅需一列 UPDATE，选 `updated_at`。不能改发布状态、可见性、名称或所有者。 |
+| `catalog_targets`、`catalog_releases`、`access_grants` | 仅读目录可见性及设备展示所需列。 |
+| `user_apps`、`app_favorites`、`app_ratings` | 个人应用读/插；收藏读/插/删；评分读/插/删，仅更新 `rating, updated_at`。 |
+| `documents` | 布局读/插，仅更新 `revision, document, updated_at`。 |
+| `sync_receipts` | 读/插幂等键、摘要和结果；`FOR UPDATE OF receipt` 仅授 `UPDATE(created_at)`。不得修改已有键、摘要、结果或删除记录。 |
+| `audit_events`、`audit_events_id_seq` | 仅插事件指定列、仅 `USAGE` 取序号；不能查询、修改、删除审计记录。 |
+
+PG 没有单独的行锁授权；上述两个时间戳可以真实更新，不是只锁不可写。保留行锁和原有并发语义，不授表级 UPDATE。授权脚本不建角色、不改已有授权范围以外的对象；远端只对已核对的全新无特权角色，在独立测试库的单个事务内使用。执行前须确认数据库、schema、所有者、成员关系及 PUBLIC 的有效权限，尤其是数据库 TEMP 和 schema CREATE。回滚先停 Worker、停用角色；不删除库或数据。
+
+全量口径包含 `source/workers/tests/*.test.mjs` 与 `source/webos/ddli-lite/tests/*.test.mjs`。来源、Cookie、授权三批分别 803/815、804/816、804/816 通过，均 0 跳过，失败为同一组。除了 S4 已记录的 9 项，扩大全量范围后还发现 `app-console.test.mjs` 三项失败：旧 `src/catalog.mjs` 引用未定义的 `applicationCapabilities`，不在来源、会话、授权三项中，本批不跳过、不修改。
+
+本机 Docker PostgreSQL 实测：新建事务内临时角色，应用完整授权 SQL，以该角色锁住实际目录行和幂等记录；修改发布状态、修改幂等摘要或结果、在业务 schema 建表四种操作均被数据库拒绝。事务已回滚，没有保留角色或夹具。本机 Worker 的评分、CSRF、禁缓存、并发保存、幂等及换号隔离回归通过。未验证 Cloudflare Access 或公网 HTTPS。
 
 ### 3. 需所有者提供或在后台完成
 

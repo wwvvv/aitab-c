@@ -176,7 +176,7 @@ export async function addToLibrary(env, {appId, ownerId, requestId}) {
                            AND (g.expires_at IS NULL OR g.expires_at > now())) AS granted
            FROM aitab_lite.catalog_apps a
           WHERE a.app_id = $1 AND a.status = 'published'
-          FOR SHARE`,
+          FOR SHARE OF a`,
         [appId, ownerId],
       );
       const row = app.rows[0];
