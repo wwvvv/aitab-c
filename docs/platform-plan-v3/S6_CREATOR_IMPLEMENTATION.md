@@ -1,19 +1,19 @@
-# S6 创作者中心实施方案（只读）
+# S6 创作者中心实施方案
 
-状态：实施前方案，不代表代码已改、环境已验证或任何 P8 项已通过。依据 `CREATOR-REWRITE-OMP.md`、`CREATOR_PUBLISHING.v3.1.md`、`OMP-EXECUTION-ORDER.md` 与当前仓库路由/PG 实现整理。执行仍须逐批确认：每批先对照当时源码列本批改动和检查，等 Aco 确认，再实施、验证、报告；不得把本方案视为改代码授权。
+状态：F1–F9 已批准自主执行；批准不代表任何 P8 项已通过。每批开工前对照当时源码列改动清单，直接实施，运行构建和全量测试，将实际结果、未覆盖项和回退点写入 `PROGRESS.md` 后独立提交，随即进入下一批。约每三批汇总一次。遇下列停止条件立即报告，不等三批。
 
 ## 目标与边界
 
 按 v3.1 将 zip 网页包上传、校验、预览、审核、发布并在桌面 iframe 运行；平台能力由宿主 `window.aitab` 提供。创作者后台是 `https://web.aitab.de/creator`，`source/admin` monorepo 独立构建、`base=/creator/`，复用主站用户会话；非 `open.aitab.de` 管理界面，无独立域名、Worker、OIDC client 或管理员会话。运行域为 `https://app.aitab.de`，只在桌面 iframe 中运行，sandbox 仅 `allow-scripts`，不授予同源、表单、弹窗或下载能力。应用无自有后端、不得自行联网；本地校验与服务端结论一致。开源应用由 Aco 改造成规范 zip 后走同一路径，不设托管应用路线。
 
-不做：修改 `D:\opt\ddlitab`；开 Cloudflare 资源、DNS、HD-HL 配置或付费服务；第三方 Agent 上传、引擎/Studio、赞赏支付、外链/下载应用、独立标签页运行。不得新增未经规范支持的数值或能力；O10/O12/O14/O15/O20/O21 等未决项按 v3.1 草案与 `CREATOR-REWRITE-OMP.md` 规定处理并在该批提案标明。任何真实模型提供方接入、DO、云端发布等需另行明确批准。
+仅允许测试库前向迁移，不删表、不删数据；可部署已有 `aitab-s5` 复测。需要新建 Worker 或 R2（包括运行域）、改 DNS 或路由、接真实 AI、操作生产库或 HD-HL 配置、发现安全边界检查失败，或必须决定规范未定义的数值时，停下请所有者决定。不改 `D:\opt\ddlitab`，不开通付费服务，不做第三方 Agent 上传、Studio、赞赏支付或独立标签页运行。
 
 ## 当前代码与接入基线（只读观察）
 
 - `source/workers/src/pg/router.mjs` 已有 `/api/v1/creator/invitations*`、`/creator/grants*`，运行时 resolve/tickets/sessions/bridge，以及发布相关 creator releases 的创建、包上传、提交审核、审核读取、preview tickets、公开 release 查询路由。`source/workers/src/pg/publication.mjs` 已实现包上传与校验入口、状态转换、审核记录、原子发布/回退、预览票据创建与兑换；F2 应先核对现状与测试，避免重复实现。
 - `source/workers/src/pg/runtime.mjs` 已有目录运行授权、ticket/session/bridge 基础；当前存在的 runtime API 不等同于 v3.1 的云存储、排行榜、AI 能力。
 - S6 顺序及前置：S1 文档标注 → F1；S3 数据库 → F2；S2-b 本地双源 → F3；S4 新 API 前端迁移 → F4；F2 → F5；F3+F4 → F6；S3+F2 → F7；F7 → F8；全部批次 → F9。未满足前置时只读盘点并记录阻塞，不越批实现。
-- `D:\opt\ddlitab` 是只读参考。桌面改动仅落本仓 `source/webos/ddli-lite` 的现有打开窗口路径；若 B 批迁移未就绪，F4 的代码工作延后，仅保留只读提案。
+- `D:\opt\ddlitab` 是只读参考。若 F4 前置不满足，先做 F5、F6、F7 的可独立部分，待桌面接入后补 F4 与依赖它的联调；不得提前标记通过。
 
 ## 分批实施契约
 
