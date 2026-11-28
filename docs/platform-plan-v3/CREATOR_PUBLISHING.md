@@ -306,7 +306,7 @@ Access-Control-Allow-Origin: *        （仅静态文件响应；无凭证；不
 ### 8.4 文件来源（落地）
 - 通过校验的包，解压后的文件按不可变前缀写入 R2：`apps/<appId>/<version>/<路径>`（预览同理写 `preview/<releaseId>/…`，由 previewSession 映射）；原 zip 继续保留作为审核/回退的依据。解压写入的时机（上传时 or 通过审核发布时）待定 O5，建议预览需要所以上传通过校验后就解压到预览前缀，发布时再复制到正式前缀。
 - 运行域 Worker 只做：校验路径 → 校验 `Sec-Fetch-Dest` → 从 R2 读 → 加响应头 → 入口 HTML 注入 SDK。
-- 目录里已发布版本才可由 `/<appId>/<version>/` 访问；暂停/回退即时生效（Worker 每次查指针，不依赖缓存）。
+- 固定地址 `/<appId>/<version>/` 只读取目录中当前发布的公开版本；私有、仅限邀请、暂停及已回退的版本均不从固定地址返回。每个文件请求均查可见性、发布指针和暂停状态。私有运行凭据须与预览票据分离，校验用户、应用和版本，过期或资格撤销返回 403；私有响应 `Cache-Control: private, no-store`。
 - 路径规范化：拒绝 `..`、反斜杠、编码绕过，未命中一律 404。
 - 参考：HTMLRewriter（developers.cloudflare.com/workers/runtime-apis/html-rewriter/）、R2 Workers API（developers.cloudflare.com/r2/api/workers/workers-api-reference/）、自定义域名与路由（developers.cloudflare.com/workers/configuration/routing/）。`app.aitab.de` 是 `aitab.de` 的一级子域，主域的 Universal SSL 证书覆盖（developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/ 说明二级以下子域不覆盖，所以不用 `<appId>.app.aitab.de`）。G07 的运行域就是 `app.aitab.de`，路径为 `/<appId>/<version>/`；门禁只验收 DNS、证书和 Worker 路由是否实际开通，不再另选域名。
 

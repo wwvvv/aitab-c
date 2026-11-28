@@ -3,6 +3,8 @@ import {randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {runtimeResponse} from '../source/workers/src/runtime/response.mjs';
+import {readPublicPackage} from '../source/workers/src/runtime/published.mjs';
 import {buildZip, manifest} from './p8-package.mjs';
 import {withClient} from '../source/workers/src/db/pg.mjs';
 import {createCandidate, uploadPackage, submitForReview, decideReview, publishRelease, activeRelease} from '../source/workers/src/pg/publication.mjs';
@@ -37,5 +39,12 @@ try {
   await publishRelease(env,{actorId:reviewerId,releaseId});
   assert.equal(await (await bucket.get(liveKey)).text(),html);
   assert.equal((await activeRelease(env,{appId})).release.releaseId,releaseId);
-  console.log('Local R2 and PostgreSQL: private preview readable, unpublished prefix absent, premature publication denied, approval promoted exact file and pointer.');
+  Object.assign(env,{APP_ORIGIN:'http://127.0.0.1:19287',APP_RUNTIME_DOMAIN:'http://127.0.0.1:19288'});
+  const fixed=() => runtimeResponse(new Request(`${env.APP_RUNTIME_DOMAIN}/${appId}/${version}/`,{headers:{'Sec-Fetch-Dest':'iframe'}}),env,path=>readPublicPackage(env,path));
+  assert.equal((await fixed()).status,404);
+  const visibility = value => withClient(env,c=>c.query('UPDATE aitab_lite.catalog_apps SET visibility=$2 WHERE app_id=$1',[appId,value]));
+  await visibility('public');
+  const publicPage=await fixed(); assert.equal(publicPage.status,200); assert.equal(await publicPage.text(),html);
+  await visibility('invitation'); assert.equal((await fixed()).status,404);
+  console.log('Published bytes: fixed address private 404, public 200 with approved HTML, invitation 404 after visibility change.');
 } finally { await mf.dispose(); }
