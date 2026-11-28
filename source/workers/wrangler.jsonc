@@ -2,6 +2,7 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "aitab",
   "main": "src/index.mjs",
+  "build": { "command": "node ../../tools/check-worker-access-config.mjs wrangler.jsonc" },
   "compatibility_date": "2026-11-13",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,

@@ -29,6 +29,7 @@ if(!existing){
  config.vars.CORS_ADMIN_ORIGINS=[`http://127.0.0.1:${port+2}`];
  if(values['p1-isolated'])config.vars.P1_ISOLATED='1';
  delete config.ai;
+ delete config.build; // The deploy-time check belongs to the tracked Worker config, not loopback dev.
  config.ratelimits=[localRateLimit];
  await writeFile(configFile,JSON.stringify(config,null,2)+'\n',{mode:0o600,flag:'wx'});
 }
