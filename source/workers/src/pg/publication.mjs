@@ -801,7 +801,7 @@ export async function createPreviewTicket(env, {actorId, releaseId, role}) {
       );
       if (rows[0]?.developer_id !== actorId) {
         const {rows: admin} = await client.query(
-          'SELECT 1 FROM aitab_lite.administrators WHERE member_id = $1', [actorId],
+          "SELECT 1 FROM aitab_lite.admin_roles WHERE member_id=$1 AND role IN ('platform_admin','app_reviewer')", [actorId],
         );
         if (!admin.length) throw notFound();
         audience = 'reviewer';
@@ -891,7 +891,7 @@ export async function consumePreviewTicket(env, {actorId, ticketId, secret}) {
     return {
       releaseId: row.release_id,
       audience: row.audience,
-      entryUrl: `${row.origin}${PREVIEW_PATH_PREFIX}${sessionId}/index.html`,
+      entryUrl: `${row.origin}${PREVIEW_PATH_PREFIX}${sessionId}/`,
       previewSession: sessionId,
       expiresAt: sessionExpiresAt.toISOString(),
       framePolicy: framePolicy(env),
@@ -905,9 +905,13 @@ export async function resolvePreviewSession(env, {sessionId}) {
   if (typeof sessionId !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(sessionId)) return null;
   return withClient(env, async (client) => {
     const {rows} = await client.query(
-      `SELECT r.release_id, r.extracted_prefix AS prefix
+      `SELECT r.release_id,r.extracted_prefix AS prefix,r.manifest->>'entry' AS entry
          FROM aitab_lite.preview_tickets t JOIN aitab_lite.catalog_releases r USING (release_id)
-        WHERE t.preview_session_hash = $1 AND t.preview_session_expires_at > now()
+         JOIN aitab_lite.catalog_apps a ON a.app_id=r.app_id
+         JOIN aitab_lite.members m ON m.id=t.owner_id AND NOT m.disabled
+        WHERE t.preview_session_hash=$1 AND t.preview_session_expires_at>now()
+          AND (a.developer_id=t.owner_id OR EXISTS(SELECT 1 FROM aitab_lite.admin_roles ar WHERE ar.member_id=t.owner_id AND ar.role IN ('platform_admin','app_reviewer')))
+          AND r.status IN ('candidate','submitted','in_review','changes_requested','approved')
           AND r.extracted_prefix IS NOT NULL`, [sha256(Buffer.from(sessionId))]);
     return rows[0] || null;
   });

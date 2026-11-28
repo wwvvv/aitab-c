@@ -9,7 +9,6 @@
 // A database outage always surfaces as 503 「服务暂不可用」, never as a driver stack.
 import {withCors, assertCsrf} from '../security/cors.mjs';
 import {createIdentity} from './identity.mjs';
-import {createPrivateLaunch} from './private-runtime.mjs';
 import {getRegistration} from './registration.mjs';
 import {
   listPublicApps, getApp, addToLibrary, listLibrary, toggleFavorite,
@@ -211,9 +210,8 @@ const ROUTES = [
     });
   }],
 
-  ['POST', '/api/v1/runtime/private-launch', async ctx => {
-    const input=await ctx.request.json().catch(()=>null);
-    return json(201,{data:await createPrivateLaunch(ctx.env,{actorId:ctx.actorId,sessionToken:ctx.identity.tokenFrom(ctx.request),appId:input?.appId,version:input?.version})});
+  ['POST', '/api/v1/runtime/private-launch', async () => {
+    throw Object.assign(Error('私有应用运行暂未开放'), {status:403,code:'PRIVATE_RUNTIME_CLOSED'});
   }],
   ['POST', '/api/v1/runtime/tickets', async (ctx) => {
     if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});

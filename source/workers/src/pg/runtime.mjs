@@ -53,7 +53,7 @@ function requireDevice(value) {
 // Facts for one (account, app, device). One statement, so the decision never sees
 // a row that was updated between two reads.
 const FACTS_SQL = `
-SELECT a.app_id,
+SELECT a.app_id,a.visibility,
        r.release_id,
        t.display,
        (t.verified IS TRUE) AS device_supported,
@@ -125,6 +125,10 @@ async function decide(client, {env, actorId, appId, device, issuing = false}) {
   if (!loaded) throw notFound();
   const {row, facts} = loaded;
   if (issuing && row.display === 'page') throw notFound();
+  if(issuing && row.visibility!=='public'){
+    if(!row.visible)throw notFound();
+    throw reject(403,'私有应用运行暂未开放','PRIVATE_RUNTIME_CLOSED');
+  }
   facts.releasedCompatibleClient = hasReleasedClient(device);
   const internal = resolveAccess(facts);
   const status = publicStatus(internal);

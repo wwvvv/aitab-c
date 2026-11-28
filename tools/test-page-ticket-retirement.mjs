@@ -12,7 +12,7 @@ const tickets = [true,false].map(valid => ({valid,id:randomUUID(),secret:randomB
 const actorId = await withClient(env, client => transaction(client, async tx => {
   const {rows:[member]} = await tx.query('SELECT id FROM aitab_lite.members LIMIT 1');
   if (!member) throw Error('Test database requires one fixture member');
-  await tx.query("INSERT INTO aitab_lite.catalog_apps(app_id,kind,name,visibility,developer_id,status) VALUES ($1,'game','Ticket fixture','private',$2,'published')",[appId,member.id]);
+  await tx.query("INSERT INTO aitab_lite.catalog_apps(app_id,kind,name,visibility,developer_id,status) VALUES ($1,'game','Ticket fixture','public',$2,'published')",[appId,member.id]);
   await tx.query("INSERT INTO aitab_lite.catalog_releases(release_id,app_id,version,channel,status) VALUES ($1,$2,'1.0.0','stable','published')",[releaseId,appId]);
   await tx.query("INSERT INTO aitab_lite.catalog_targets(release_id,device,display,verified) VALUES($1,'tablet','page',true),($1,'desktop','window',true)",[releaseId]);
   await tx.query("INSERT INTO aitab_lite.user_apps(owner_id,app_id,source) VALUES($1,$2,'free')",[member.id,appId]);

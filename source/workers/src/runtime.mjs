@@ -126,6 +126,17 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  if(path==='/creator')return Response.redirect(origin+'/creator/',308);
  if(path==='/creator/')url.pathname='/creator/index.html';
  if(path==='/')url.pathname='/newtab.html';
- const served=await env.ASSETS.fetch(new Request(url,request));
+ const assetRequest=new Request(url,request);
+ const desktopDocument=['/newtab.html','/index.html','/app.html'].includes(url.pathname);
+ if(desktopDocument){
+  assetRequest.headers.delete('If-None-Match');
+  assetRequest.headers.delete('If-Modified-Since');
+ }
+ let served=await env.ASSETS.fetch(assetRequest);
+ if(desktopDocument&&served.ok){
+  const headers=new Headers(served.headers);
+  headers.delete('ETag');headers.delete('Last-Modified');headers.set('Cache-Control','no-store');
+  served=new Response(served.body,{status:served.status,headers});
+ }
  return clearsLegacyCredential?expireLegacySession(served,base.protocol==='https:'):served;
 }

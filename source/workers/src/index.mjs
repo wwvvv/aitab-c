@@ -1,9 +1,8 @@
 import {verifyAccessJwt} from './security/access.mjs';
 import {handleRequest} from './runtime.mjs';
 import {applyOriginGateway,entryErrorResponse} from './origin-gateway.mjs';
-import {runtimeResponse} from './runtime/response.mjs';
+import {injectPackageSdk,runtimeResponse} from './runtime/response.mjs';
 import {readPublicPackage} from './runtime/published.mjs';
-import {privateDelivery} from './runtime/private-delivery.mjs';
 import {runtimeOrigin} from './runtime/domain.mjs';
 
 
@@ -22,17 +21,21 @@ export default {
    }
    if (incoming.hostname === 'app.aitab.de' || (env.APP_RUNTIME_DOMAIN && incoming.origin === new URL(env.APP_RUNTIME_DOMAIN).origin)) {
     if (incoming.origin !== runtimeOrigin(env)) throw Error('Runtime host misconfigured');
-    if(incoming.pathname.startsWith('/run/')) return await privateDelivery(request,env);
-    return await runtimeResponse(request, env, pathname => readPublicPackage(env, pathname));
+    if(incoming.pathname.startsWith('/run/')) return new Response(null,{status:403,headers:{'Cache-Control':'private, no-store'}});
+    return await runtimeResponse(request,env,async pathname=>{
+     const asset=await readPublicPackage(env,pathname);
+     return request.method==='HEAD' ? asset : injectPackageSdk(asset);
+    });
    }
    const gateway=applyOriginGateway(request,env);
    const requestEnv=gateway.site?{...env,APP_ORIGIN:gateway.site.publicOrigin}:env;
    const path=new URL(gateway.request.url).pathname;
    const raw=await handleRequest(gateway.request,requestEnv,ctx,gateway);
    const {site}=gateway;
+   const desktop=raw.ok&&raw.headers.get('content-type')?.includes('text/html')&&['/','/newtab.html','/index.html','/app.html'].includes(path);
    // The root entry document may expire the retired desktop cookie.
    const expiredLegacyCookie=raw.headers.get('Set-Cookie');
-   const response=site&&raw.ok&&raw.headers.get('content-type')?.includes('text/html')&&['/','/newtab.html','/index.html','/app.html'].includes(path)
+   const response=site&&desktop
     ? new HTMLRewriter()
       .on('title',{element(e){e.setInnerContent(site.title);}})
       .on('meta[name="description"]',{element(e){e.setAttribute('content',site.description);}})
@@ -40,7 +43,15 @@ export default {
       .on('head',{element(e){e.prepend(`<meta name="aitab-brand" content="${site.id}">`,{html:true});}})
       .transform(new Response(raw.body,{status:raw.status,headers:{'Content-Type':raw.headers.get('content-type'),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin',...(expiredLegacyCookie?{'Set-Cookie':expiredLegacyCookie}:{})}}))
     : raw;
-   return response;
+   if(!desktop||!env.APP_RUNTIME_DOMAIN)return response;
+   const target=new URL(runtimeOrigin(requestEnv)),host=new URL(requestEnv.APP_ORIGIN);
+   const local=u=>u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname);
+   if(!(target.origin==='https://app.aitab.de'||(local(host)&&local(target))))return response;
+   return new HTMLRewriter().on('meta[http-equiv]',{element(el){
+    if(el.getAttribute('http-equiv')?.toLowerCase()!=='content-security-policy')return;
+    const policy=el.getAttribute('content')||'';
+    el.setAttribute('content',policy.replace(/(^|;)(\s*frame-src\s+'self')(?=\s|;|$)/i,(_m,start,src)=>start+src+' '+target.origin));
+   }}).transform(response);
   }
   catch(error){return entryErrorResponse(error);}
  }

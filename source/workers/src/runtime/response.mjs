@@ -13,3 +13,18 @@ export async function runtimeResponse(request, env, readAsset) {
   if (asset) headers.set('Content-Type', asset.type);
   return new Response(request.method === 'HEAD' ? null : asset?.body, {status: allowed ? (asset ? 200 : 404) : 405, headers});
 }
+
+// Insert before the first author element, even when the author omitted <head>.
+// Streaming keeps the size of the package HTML out of Worker heap usage.
+export function injectPackageSdk(asset) {
+  if(!asset?.entry)return asset;
+  let inserted=false;
+  const script='<script src="/__aitab/sdk.v1.js"></script>';
+  const html=new HTMLRewriter().on('*',{element(e){
+    if(inserted || e.tagName==='html')return;
+    inserted=true;
+    if(e.tagName==='head')e.prepend(script,{html:true});
+    else e.before(script,{html:true});
+  }}).onDocument({end(e){if(!inserted)e.append(script,{html:true});}});
+  return {...asset,body:html.transform(new Response(asset.body)).body};
+}

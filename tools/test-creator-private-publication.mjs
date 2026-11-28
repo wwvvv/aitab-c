@@ -7,9 +7,10 @@ import {runtimeResponse} from '../source/workers/src/runtime/response.mjs';
 import {readPublicPackage} from '../source/workers/src/runtime/published.mjs';
 import {privateDelivery} from '../source/workers/src/runtime/private-delivery.mjs';
 import {createPgApi} from '../source/workers/src/pg/router.mjs';
+import {createPrivateLaunch} from '../source/workers/src/pg/private-runtime.mjs';
 import {buildZip, manifest} from './p8-package.mjs';
 import {withClient} from '../source/workers/src/db/pg.mjs';
-import {createCandidate, uploadPackage, submitForReview, decideReview, publishRelease, activeRelease} from '../source/workers/src/pg/publication.mjs';
+import {createCandidate, uploadPackage, submitForReview, decideReview, publishRelease, activeRelease, createPreviewTicket, consumePreviewTicket} from '../source/workers/src/pg/publication.mjs';
 
 const url=new URL(process.env.AITAB_DRAFT_TEST_DATABASE_URL);
 if(url.hostname!=='127.0.0.1'||url.pathname!=='/aitab_s6_draftcheck') throw Error('Dedicated local S6 database required');
@@ -21,7 +22,7 @@ process.chdir(workingDir);
 const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'fixture',modules:true,script:'export default {}',compatibilityDate:'2026-11-13',r2Buckets:['PRIVATE_FILES']}],host:'127.0.0.1',port:0}));
 try {
   const bucket=await mf.getR2Bucket('PRIVATE_FILES');
-  const env={HYPERDRIVE_DIRECT:{connectionString:url.href},PRIVATE_FILES:bucket};
+  const env={HYPERDRIVE_DIRECT:{connectionString:url.href},PRIVATE_FILES:bucket,APP_ORIGIN:'http://127.0.0.1:19287',APP_RUNTIME_DOMAIN:'http://127.0.0.1:19288'};
   const actorId=randomUUID(), reviewerId=randomUUID(), appId=`fixture.${randomUUID()}`,version='1.0.0';
   await withClient(env,async c=>{
     await c.query('INSERT INTO aitab_lite.members(id) VALUES ($1),($2)',[actorId,reviewerId]);
@@ -33,15 +34,22 @@ try {
   await uploadPackage(env,{actorId,releaseId,buffer,requestId:randomUUID()});
   const {rows:[{extracted_prefix}]}=await withClient(env,c=>c.query('SELECT extracted_prefix FROM aitab_lite.catalog_releases WHERE release_id=$1',[releaseId]));
   assert.equal(await (await bucket.get(`${extracted_prefix}index.html`)).text(),html);
+  await assert.rejects(createPreviewTicket(env,{actorId:reviewerId,releaseId}),{status:404});
+  const ticket=await createPreviewTicket(env,{actorId,releaseId});
+  await assert.rejects(consumePreviewTicket(env,{actorId:reviewerId,ticketId:ticket.ticketId,secret:ticket.secret}),{status:403});
+  const preview=await consumePreviewTicket(env,{actorId,ticketId:ticket.ticketId,secret:ticket.secret});
+  const previewPath=new URL(preview.entryUrl).pathname;
+  assert.equal(await new Response((await readPublicPackage(env,previewPath)).body).text(),html);
+  await assert.rejects(consumePreviewTicket(env,{actorId,ticketId:ticket.ticketId,secret:ticket.secret}),{status:403});
   const liveKey=`apps/${appId}/${version}/index.html`;
   assert.equal(await bucket.get(liveKey),null);
   await assert.rejects(publishRelease(env,{actorId:reviewerId,releaseId}),{status:409});
   await submitForReview(env,{actorId,releaseId});
   await decideReview(env,{reviewerId,releaseId,input:{decision:'approve',deviceEvidence:[{device:'desktop',passed:true}],checklist:{1:true,2:true,3:true,4:true,6:true,7:true,8:true}}});
   await publishRelease(env,{actorId:reviewerId,releaseId});
+  assert.equal(await readPublicPackage(env,previewPath),null);
   assert.equal(await (await bucket.get(liveKey)).text(),html);
   assert.equal((await activeRelease(env,{appId})).release.releaseId,releaseId);
-  Object.assign(env,{APP_ORIGIN:'http://127.0.0.1:19287',APP_RUNTIME_DOMAIN:'http://127.0.0.1:19288'});
   const fixed=() => runtimeResponse(new Request(`${env.APP_RUNTIME_DOMAIN}/${appId}/${version}/`,{headers:{'Sec-Fetch-Dest':'iframe'}}),env,path=>readPublicPackage(env,path));
   assert.equal((await fixed()).status,404);
   const visibility = value => withClient(env,c=>c.query('UPDATE aitab_lite.catalog_apps SET visibility=$2 WHERE app_id=$1',[appId,value]));
@@ -66,8 +74,9 @@ try {
     assert.equal(session.status,200);
     const {data:{csrfToken}}=await session.json();
     const launch=await api(new Request(env.APP_ORIGIN+'/api/v1/runtime/private-launch',{method:'POST',headers:{...headers,'X-CSRF-Token':csrfToken,'Content-Type':'application/json'},body:JSON.stringify({appId,version})}));
-    assert.ok(launch.ok,`launch status ${launch.status}`);
-    const {data}=await launch.json();
+    assert.equal(launch.status,403);assert.equal((await launch.json()).error.code,'PRIVATE_RUNTIME_CLOSED');
+    // Keep exercising the isolated authority contract, not a public HTTP switch.
+    const data=await createPrivateLaunch(env,{actorId:id,sessionToken:token,appId,version});
     const exchanged=await privateDelivery(new Request(data.bootstrapUrl,{method:'POST',headers:{Origin:env.APP_ORIGIN,'Sec-Fetch-Dest':'iframe'},body:new URLSearchParams({launchId:data.launchId,bootstrapSecret:data.bootstrapSecret})}),env);
     assert.equal(exchanged.status,303);
     const cookie=exchanged.headers.get('Set-Cookie');
