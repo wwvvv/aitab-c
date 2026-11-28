@@ -67,7 +67,7 @@ const SECRET = VARS.PAYMENT_TEST_SECRET || '';
 const HOST_ENV = {
   APP_ORIGIN: base,
   ...VARS,
-  DATABASE_URL_DIRECT: (VARS.DATABASE_URL_DIRECT || '').replace('@aitab-v3-pg:5432', '@127.0.0.1:15439'),
+  HYPERDRIVE_DIRECT: {connectionString: (VARS.DATABASE_URL_DIRECT || '').replace('@aitab-v3-pg:5432', '@127.0.0.1:15439')},
 };
 
 async function api(path, {method = 'GET', body, cookie, csrf, headers = {}} = {}) {

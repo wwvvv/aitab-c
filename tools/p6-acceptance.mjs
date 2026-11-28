@@ -70,7 +70,7 @@ function hostEnv() {
     ...LOCAL_ENV,
     ...vars,
     ...LOCAL_ENV,
-    DATABASE_URL_DIRECT: (vars.DATABASE_URL_DIRECT || '').replace('@aitab-v3-pg:5432', '@127.0.0.1:15439'),
+    HYPERDRIVE_DIRECT: {connectionString: (vars.DATABASE_URL_DIRECT || '').replace('@aitab-v3-pg:5432', '@127.0.0.1:15439')},
   };
 }
 

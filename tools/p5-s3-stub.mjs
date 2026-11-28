@@ -13,7 +13,7 @@
 // produce the one situation the upload path cannot produce for itself: an object
 // whose bytes disagree with the record that points at it.
 //
-// Usage: node tools/p5-s3-stub.mjs --port 19000 --vars runtime/workers/.dev.vars
+// Usage: node tools/p5-s3-stub.mjs --port 19000 --vars runtime/workers/.dev.vars [--cors-origin http://localhost:5173]
 import {createServer} from 'node:http';
 import {createHash, createHmac, randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -26,6 +26,8 @@ const arg = (name, fallback) => {
 
 const port = Number(arg('port', '19000'));
 const varsPath = arg('vars', 'runtime/workers/.dev.vars');
+const corsOrigin = arg('cors-origin', '');
+
 
 function loadVars(path) {
   const out = {};
@@ -186,6 +188,23 @@ function consume(req, tap) {
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${port}`);
+  const origin = req.headers.origin;
+  if (corsOrigin && origin === corsOrigin && req.method === 'OPTIONS' &&
+      !url.pathname.startsWith('/__test/')) {
+    if (req.headers['access-control-request-method'] !== 'PUT') return send(res, 403);
+    return send(res, 204, '', {
+      'Access-Control-Allow-Origin': corsOrigin,
+      'Access-Control-Allow-Methods': 'PUT',
+      'Access-Control-Allow-Headers': req.headers['access-control-request-headers'] || '',
+      'Access-Control-Max-Age': '600',
+      'Vary': 'Origin',
+    });
+  }
+  const corsHeaders = corsOrigin && origin === corsOrigin && !url.pathname.startsWith('/__test/')
+    ? {'Access-Control-Allow-Origin': corsOrigin, 'Vary': 'Origin'}
+    : {};
+  const reply = (status, body = '', headers = {}) =>
+    send(res, status, body, {...corsHeaders, ...headers});
 
   // Test-only injection: writes an object with no signature so a test can build
   // a record/object disagreement that the upload path itself refuses to create.
@@ -210,11 +229,11 @@ const server = createServer(async (req, res) => {
   }
 
   const failure = verify(req, url);
-  if (failure) return send(res, 403, `<Error><Code>SignatureDoesNotMatch</Code><Message>${failure}</Message></Error>`);
+  if (failure) return reply(403, `<Error><Code>SignatureDoesNotMatch</Code><Message>${failure}</Message></Error>`);
 
   const {bucketName, key} = splitPath(url);
-  if (bucketName !== bucket) return send(res, 404, '<Error><Code>NoSuchBucket</Code></Error>');
-  if (!key) return send(res, 400, '<Error><Code>InvalidRequest</Code></Error>');
+  if (bucketName !== bucket) return reply(404, '<Error><Code>NoSuchBucket</Code></Error>');
+  if (!key) return reply(400, '<Error><Code>InvalidRequest</Code></Error>');
 
   // CreateMultipartUpload
   if (req.method === 'POST' && url.searchParams.has('uploads')) {
@@ -227,7 +246,7 @@ const server = createServer(async (req, res) => {
       hasher: createHash('sha256'),
       next: 1,
     });
-    return send(res, 200,
+    return reply(200,
       `<InitiateMultipartUploadResult><Bucket>${bucket}</Bucket><Key>${key}</Key>` +
       `<UploadId>${id}</UploadId></InitiateMultipartUploadResult>`);
   }
@@ -235,29 +254,29 @@ const server = createServer(async (req, res) => {
   // UploadPart
   if (req.method === 'PUT' && url.searchParams.has('uploadId')) {
     const upload = uploads.get(url.searchParams.get('uploadId'));
-    if (!upload) return send(res, 404, '<Error><Code>NoSuchUpload</Code></Error>');
+    if (!upload) return reply(404, '<Error><Code>NoSuchUpload</Code></Error>');
     const number = Number(url.searchParams.get('partNumber'));
     if (!Number.isInteger(number) || number < 1 || number > 10000) {
-      return send(res, 400, '<Error><Code>InvalidPart</Code></Error>');
+      return reply(400, '<Error><Code>InvalidPart</Code></Error>');
     }
     // Parts are expected in order: the running hash is only correct that way.
     const body = await consume(req, number === upload.next ? (chunk) => upload.hasher.update(chunk) : undefined);
     if (number !== upload.next) {
-      return send(res, 400, `<Error><Code>InvalidPartOrder</Code><Message>expected ${upload.next}</Message></Error>`);
+      return reply(400, `<Error><Code>InvalidPartOrder</Code><Message>expected ${upload.next}</Message></Error>`);
     }
     upload.parts.set(number, {etag: body.etag, size: body.size, sha256: body.sha256, buffer: body.buffer});
     upload.next += 1;
-    return send(res, 200, '', {ETag: `"${body.etag}"`});
+    return reply(200, '', {ETag: `"${body.etag}"`});
   }
 
   // ListParts
   if (req.method === 'GET' && url.searchParams.has('uploadId')) {
     const upload = uploads.get(url.searchParams.get('uploadId'));
-    if (!upload) return send(res, 404, '<Error><Code>NoSuchUpload</Code></Error>');
+    if (!upload) return reply(404, '<Error><Code>NoSuchUpload</Code></Error>');
     const parts = [...upload.parts.entries()].sort((a, b) => a[0] - b[0]).map(([number, part]) =>
       `<Part><PartNumber>${number}</PartNumber><ETag>&quot;${part.etag}&quot;</ETag>` +
       `<Size>${part.size}</Size></Part>`).join('');
-    return send(res, 200,
+    return reply(200,
       `<ListPartsResult><Key>${upload.key}</Key><UploadId>${url.searchParams.get('uploadId')}</UploadId>` +
       `${parts}</ListPartsResult>`);
   }
@@ -268,17 +287,17 @@ const server = createServer(async (req, res) => {
   if (req.method === 'POST' && url.searchParams.has('uploadId')) {
     const id = url.searchParams.get('uploadId');
     const upload = uploads.get(id);
-    if (!upload) return send(res, 404, '<Error><Code>NoSuchUpload</Code></Error>');
+    if (!upload) return reply(404, '<Error><Code>NoSuchUpload</Code></Error>');
     await consume(req);
     const declared = String(req.headers['x-amz-checksum-sha256'] || '');
     const ordered = [...upload.parts.entries()].sort((a, b) => a[0] - b[0]);
     if (!ordered.length || ordered.length !== upload.parts.size) {
-      return send(res, 400, '<Error><Code>InvalidPart</Code></Error>');
+      return reply(400, '<Error><Code>InvalidPart</Code></Error>');
     }
     const total = ordered.reduce((sum, [, part]) => sum + part.size, 0);
     const whole = upload.hasher.digest('hex');
     if (declared && b64hex(declared) !== whole) {
-      return send(res, 400,
+      return reply(400,
         `<Error><Code>BadDigest</Code><Message>declared ${b64hex(declared)} != ${whole}</Message></Error>`);
     }
     const etag = `${md5(ordered.map(([n, p]) => `${n}:${p.etag}`).join(','))}-${ordered.length}`;
@@ -290,15 +309,15 @@ const server = createServer(async (req, res) => {
       body: Buffer.concat(ordered.map(([, part]) => part.buffer), total),
     });
     uploads.delete(id);
-    return send(res, 200,
+    return reply(200,
       `<CompleteMultipartUploadResult><Key>${upload.key}</Key><ETag>"${etag}"</ETag>` +
       `<Size>${total}</Size></CompleteMultipartUploadResult>`);
   }
 
   if (req.method === 'DELETE' && url.searchParams.has('uploadId')) {
     const id = url.searchParams.get('uploadId');
-    if (!uploads.delete(id)) return send(res, 404, '<Error><Code>NoSuchUpload</Code></Error>');
-    return send(res, 204);
+    if (!uploads.delete(id)) return reply(404, '<Error><Code>NoSuchUpload</Code></Error>');
+    return reply(204);
   }
 
   // Single PUT. The checksum header is verified against the bytes read, so an
@@ -309,7 +328,7 @@ const server = createServer(async (req, res) => {
     if (declared) {
       const expected = b64hex(declared);
       if (expected !== body.sha256) {
-        return send(res, 400,
+        return reply(400,
           `<Error><Code>BadDigest</Code><Message>declared ${expected} != ${body.sha256}</Message></Error>`);
       }
     }
@@ -320,13 +339,13 @@ const server = createServer(async (req, res) => {
       etag: body.etag,
       body: body.buffer,
     });
-    return send(res, 200, '', {ETag: `"${body.etag}"`});
+    return reply(200, '', {ETag: `"${body.etag}"`});
   }
 
   if (req.method === 'HEAD') {
     const object = objects.get(key);
-    if (!object) return send(res, 404);
-    return send(res, 200, '', {
+    if (!object) return reply(404);
+    return reply(200, '', {
       'Content-Length': String(object.size),
       'Content-Type': object.contentType,
       'Accept-Ranges': 'bytes',
@@ -340,7 +359,7 @@ const server = createServer(async (req, res) => {
   // rather than the whole object or an empty body.
   if (req.method === 'GET') {
     const object = objects.get(key);
-    if (!object) return send(res, 404, '<Error><Code>NoSuchKey</Code></Error>');
+    if (!object) return reply(404, '<Error><Code>NoSuchKey</Code></Error>');
     const total = object.size;
     const base = {
       'Accept-Ranges': 'bytes',
@@ -349,7 +368,7 @@ const server = createServer(async (req, res) => {
     };
     const range = req.headers.range;
     if (!range) {
-      res.writeHead(200, {...base, 'Content-Length': String(total)});
+      res.writeHead(200, {...base, ...corsHeaders, 'Content-Length': String(total)});
       return res.end(object.body);
     }
 
@@ -357,7 +376,7 @@ const server = createServer(async (req, res) => {
     let start;
     let end;
     if (!match || (match[1] === '' && match[2] === '')) {
-      res.writeHead(416, {...base, 'Content-Range': `bytes */${total}`});
+      res.writeHead(416, {...base, ...corsHeaders, 'Content-Range': `bytes */${total}`});
       return res.end();
     }
     if (match[1] === '') {
@@ -369,12 +388,13 @@ const server = createServer(async (req, res) => {
       end = match[2] === '' ? total - 1 : Math.min(Number(match[2]), total - 1);
     }
     if (!Number.isInteger(start) || !Number.isInteger(end) || start > end || start >= total) {
-      res.writeHead(416, {...base, 'Content-Range': `bytes */${total}`});
+      res.writeHead(416, {...base, ...corsHeaders, 'Content-Range': `bytes */${total}`});
       return res.end();
     }
     const slice = object.body.subarray(start, end + 1);
     res.writeHead(206, {
       ...base,
+      ...corsHeaders,
       'Content-Length': String(slice.length),
       'Content-Range': `bytes ${start}-${end}/${total}`,
     });
@@ -383,15 +403,16 @@ const server = createServer(async (req, res) => {
 
   if (req.method === 'DELETE') {
     const existed = objects.delete(key);
-    return send(res, existed ? 204 : 404);
+    return reply(existed ? 204 : 404);
   }
 
-  return send(res, 405, '<Error><Code>MethodNotAllowed</Code></Error>');
+  return reply(405, '<Error><Code>MethodNotAllowed</Code></Error>');
 });
 
-server.listen(port, '0.0.0.0', () => {
+const host = corsOrigin ? '127.0.0.1' : '0.0.0.0';
+server.listen(port, host, () => {
   console.log(JSON.stringify({
-    listening: `http://0.0.0.0:${port}`,
+    listening: `http://${host}:${port}`,
     bucket,
     signed: Boolean(accessKeyId && secretKey),
   }));

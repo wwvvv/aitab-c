@@ -24,7 +24,7 @@ export async function stageCreatorMedia(env,{actorId,appId,fileId,slot}){
  if(Number(file.size)>PART_SIZE)throw reject(413,'图片不能超过 8 MiB','CREATOR_MEDIA_SIZE');
  if(!env.PRIVATE_FILES)throw reject(503,'私有文件存储不可用','PRIVATE_MEDIA_STORAGE');
  const signed=signRequest(env,{method:'GET',key:file.object_key});
- const original=await fetch(signed.url,{method:'GET',headers:signed.headers,redirect:'error'});
+ const original=await fetch(signed.url,{method:'GET',headers:signed.headers,redirect:'manual'});
  if(original.status!==200)throw reject(503,'原图片无法读取','CREATOR_MEDIA_STORAGE');
  if(Number(original.headers.get('content-length'))!==Number(file.size))throw reject(409,'私有文件大小与记录不符','CREATOR_MEDIA_SIZE');
  const bytes=Buffer.from(await original.arrayBuffer());

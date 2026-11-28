@@ -47,7 +47,7 @@ const env = {
   ...vars,
   ...process.env,
   APP_ORIGIN: arg('origin', 'http://127.0.0.1:18287'),
-  DATABASE_URL_DIRECT: arg('db', process.env.DATABASE_URL_DIRECT || published),
+  HYPERDRIVE_DIRECT: {connectionString: arg('db', process.env.DATABASE_URL_DIRECT || published)},
 };
 
 const {gcSweep} = await import('../source/workers/src/pg/uploads.mjs');

@@ -1,25 +1,6 @@
-// Hyperdrive 配置样例：同一起源两个配置，分别启用与关闭查询缓存。
-// 连接串通过 secret 注入，本文件只描述结构与上限参数。
+// S3：只使用一个关闭查询缓存的配置。数据库口令不进配置样例。
 {
   "hyperdrive_configs": [
-    {
-      "name": "aitab-<env>-cached",
-      "origin": {
-        "scheme": "postgresql",
-        "host": "<DB_HOST>",
-        "port": 5432,
-        "database": "<DB_NAME>",
-        "user": "<DB_USER>"
-        // password 由 secret 注入，不写入配置文件
-      },
-      "caching": {
-        "disabled": false,
-        "max_age": 60,
-        "stale_while_revalidate": 30
-      },
-      // 软上限：与 DIRECT 之和 + 5 个运维连接必须低于 max_connections
-      "origin_connection_limit": 5
-    },
     {
       "name": "aitab-<env>-direct",
       "origin": {
@@ -46,6 +27,6 @@
       "lock_timeout": "5s",
       "idle_in_transaction_session_timeout": "30s"
     },
-    "connection_budget": "CACHED + DIRECT + 运维预留(>=5) <= max_connections"
+    "connection_budget": "DIRECT + 运维预留(>=5) <= max_connections"
   }
 }

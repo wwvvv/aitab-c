@@ -76,7 +76,7 @@ const LOCAL_ENV = {
   R2_ACCESS_KEY_ID: VARS.R2_ACCESS_KEY_ID,
   R2_SECRET_ACCESS_KEY: VARS.R2_SECRET_ACCESS_KEY,
   R2_UPLOAD_BUCKET: VARS.R2_UPLOAD_BUCKET,
-  DATABASE_URL_DIRECT: (VARS.DATABASE_URL_DIRECT || '').replace('@aitab-v3-pg:5432', '@127.0.0.1:15439'),
+  HYPERDRIVE_DIRECT: {connectionString: (VARS.DATABASE_URL_DIRECT || '').replace('@aitab-v3-pg:5432', '@127.0.0.1:15439')},
 };
 
 async function api(path, {method = 'GET', body, raw, contentType, cookie, csrf, headers = {}} = {}) {
@@ -350,9 +350,9 @@ try {
       && strangerConsume.status === 403
       && previewGrant.status === 200
       && previewGrantData?.grant === 'preview'
-      && previewGrantData?.entryUrl?.includes(`/preview/${candidate.releaseId}/`)
+      && /^[A-Za-z0-9_-]{43}$/.test(previewGrantData?.previewSession || '')
       && previewGrantData?.permissions?.length === 0
-      && previewGrantData?.entryUrl?.startsWith(`${runtimeBase}/preview/`)
+      && previewGrantData?.entryUrl===`${runtimeBase}/preview/${previewGrantData.previewSession}/`
       && previewGrantData?.framePolicy?.sandbox === 'allow-scripts'
       && JSON.stringify(previewGrantData?.framePolicy?.frameAncestors) === JSON.stringify([base]),
     `提交 ${submit.json?.data?.status}；票据 audience=${ticket?.audience}；他人建票 ${strangerTicket.status}、他人兑换 ${strangerConsume.status}；` +

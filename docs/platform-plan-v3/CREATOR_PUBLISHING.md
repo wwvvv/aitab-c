@@ -317,6 +317,8 @@ Access-Control-Allow-Origin: *        （仅静态文件响应；无凭证；不
 - 从 `app.aitab.de` 发出的任何请求（页面、子资源、XHR）携带的主站会话 Cookie 数为 0，管理后台会话 Cookie 数也为 0。
 - 运行域不写主站或管理会话 Cookie。仅私有运行可写独立短时 `__Secure-aitab_run`：host-only（无 Domain）、Path 限定该次启动的应用与版本，`Secure; HttpOnly; SameSite=None; Partitioned`。主站认证后的单次表单交接换取运行凭据；每个私有文件请求须同时出示独立路径凭据与匹配 Cookie，重新核对原登录会话及使用资格。预览不使用此 Cookie；不放宽 sandbox。
 
+桌面当前只开放公开发布。Chrome、Edge 中上述私有 Cookie 能随 iframe 文档导航发送，却未随其子资源请求发送；私有和受邀启动保持 403，固定资源仍为 404。不提供可转发的 URL 单凭据后备。主站桌面 `frame-src` 只在原有来源之外增加经校验的确切运行源，不用通配；运行域仍为 `frame-src 'none'`。
+
 ## 9. `window.aitab` SDK（与小红书 `window.xhs` 一一对应）
 
 命名规则：`window.xhs.miniTool.<方法>` ↔ `window.aitab.miniTool.<方法>`；`window.xhs.AI` ↔ `window.aitab.AI`。方法名、参数名、返回字段、错误码、配额全部沿用 xhs；有差异的地方在表里单列。小红书的“客户端最低版本”（如 9460、9510）在 aitab 里换成宿主版本号，数值待定 O9；MVP 阶段所有已开放接口同一个起始版本。
@@ -380,7 +382,7 @@ Access-Control-Allow-Origin: *        （仅静态文件响应；无凭证；不
 | queryCloudStorage | `miniTool.queryCloudStorage` | `collection?`、`ids?`、`limit?`、`cursor?` | `{items:[{id,collection,content}], nextCursor?, hasMore?}`；传 `ids`（非空、不重复）为点查，此时 `collection` 必填，只返回命中记录、不返回分页字段；只传 `collection` 为分类分页；都不传为跨全部分类分页；末页不返回 `nextCursor` | `limit` 为正整数，默认 20；读取失败整次 reject，`items:[]` 才代表确实没有；游标版本变更后旧游标失效；`limit` 上限待定 O12 | MVP |
 | removeCloudStorage | `miniTool.removeCloudStorage` | `collection`、`ids:string[]`（非空、不重复） | 逐项 `{id,status}`；按 id 硬删，幂等（目标不存在也成功） | 重复 id 在 SDK 本地直接拒绝（10001，不发请求）；批量 ≤ 100（1002） | MVP |
 
-规则（xhs §3.15）：`collection` 是业务分类（相当于表名）；`content` 是完整业务 JSON 对象；逐项 `status` 三态 `SUCCESS` / `FAILED` / `UNKNOWN`；批量写**非事务**，顶层成功不等于每条成功，必须逐项判；`FAILED` 可重放，`UNKNOWN` 走 `queryCloudStorage` 对账，不重发；翻页不保证跨页快照一致；删除不可恢复，删除后如有在途延迟写请求，可能重建同 id 记录；存档类数据只存必要字段，超大存档自行分条拆分。
+规则（xhs §3.15）：`collection` 是业务分类；`content` 是完整业务 JSON 对象。批量写非事务，应用须逐项判 `SUCCESS` / `FAILED` / `UNKNOWN`；`FAILED` 可重试，`UNKNOWN` 用 `queryCloudStorage` 对账，不重发。翻页不保证跨页快照一致。删除不可恢复，迟到的更新不得复活已删除的 ID；只存必要字段，大存档分条拆分。
 
 数据按 **用户 × 应用** 隔离，同账号换设备可恢复；创作者、管理后台的任何创作者接口都读不到用户的云存储内容（P8-33）。
 
@@ -514,7 +516,7 @@ Access-Control-Allow-Origin: *        （仅静态文件响应；无凭证；不
 - 隔离：所有 SQL 都带 `app_id = <宿主给的 appId> AND user_id = <会话用户>`；没有任何创作者接口、管理后台页面读这张表（P8-33 用代码检索 + 越权用例验证）。
 - `add`：对每一项独立执行 `INSERT … ON CONFLICT DO NOTHING`，id 由服务端生成（24 位十六进制 = 4 字节秒级时间戳 + 8 字节随机，使按 id 排序约等于创建顺序）；主键冲突 → 该项 `FAILED`，响应码 2005。
 - 批量非事务：一个批次内逐条自动提交，不包事务；单条失败不影响其它条。数据库连接中断或超时、无法判断某条是否已落库 → 该条 `UNKNOWN`（不返回 id 则为 `""`），响应码 2004；整批都有结果但部分 `FAILED` → 响应码 2003；两者同时出现按 2004。线格式草案：HTTP 200，`{ok:true, code, data:[{id,status}]}`，SDK 把 2003/2004 当成功 resolve，由应用逐项判 `status`；宿主到服务端整体没有响应（超时）时 SDK reject `errCode 2004`。
-- `update`：整行覆盖 `content`，不做版本校验（后写覆盖）；按 xhs“删除后在途延迟写可能重建同 id 记录”的说明，草案实现为 upsert；`collection` 与已有记录不一致、id 不存在时的状态待定 O12。
+- `update`：按当前用户、应用、分类及 ID 整行覆盖 `content`，不做版本校验。ID 不存在或分类不一致，该项 `FAILED`，不插入、不迁移；其他项继续。迟到的更新不能复活用户已经删除的记录，只有 `add` 可以创建。
 - `query`：`ids` 点查（要求 `collection`，最多 100 个，不返回分页字段）；`collection` 分页；都不传跨 collection 分页。游标是不透明字符串，内含游标版本号（版本变更后旧游标失效，需从首页重查）与上一条的 `(collection,id)`；排序草案按 `(collection, id)` 升序（文档未写排序，待定 O12）。读取失败整次返回错误（2001），不返回空数组冒充无数据。
 - `remove`：`DELETE … WHERE id = ANY($ids)`，不存在也成功。
 - 大小：Worker 用 `JSON.stringify(content)` 的 UTF-8 字节数判断 ≤ 65536（超 → 该请求 1003）；`items`/`ids` > 100 → 1002，两者都在写库前判断。
@@ -722,7 +724,7 @@ CORS：用户 API 白名单去掉 旧独立创作者域，仅 `https://web.aitab
 | O9 | 宿主版本号体系；各 API 的最低版本数值（xhs 为 9460、9510 等客户端版本） | 实现时定一个整数版本；MVP 所有已开放接口同一起点 |
 | O10 | AI 文本：模型提供方与可用模型名；内容审核实现；每日 100 次按“用户”还是“用户×应用”、重置时点、失败是否计数；是否保留“内测加白” | xhs 文档未写这些细节；先按 10.7 草案实现，模型与审核服务开通前列清单给 Aco 确认 |
 | O11 | AI 错误标识（`AI_NOT_ALLOWED` 等）放在失败对象哪个字段 | 草案：放 `errCode`（字符串） |
-| O12 | 云存储细节：是否保留“内测加白”（1006）；`collection` 命名与长度；单用户/单应用总量；`query` 的 `limit` 上限与默认排序；`update` 不存在 id、`collection` 不一致时的状态；批量响应线格式 | xhs 未写，按 10.4 草案实现，写成常量 |
+| O12 | 云存储：加白、命名/长度、总量、分页与批量格式 | 按 10.4 草案。已定：update 不存在的 ID 或分类不匹配逐项 FAILED，不新建、不迁移；只允许 add 创建。 |
 | O13 | 限频实现：近似（Workers Rate Limiting 绑定）还是严格（Durable Objects） | 先用绑定；要严格再评估 Durable Objects 计费，Aco 确认后才开通 |
 | O14 | 排行榜旧周期数据的清理时机 | v3.0 不清理 |
 | O15 | 预览会话对云存储、排行榜、AI 次数的处理 | 草案：预览不写排行榜，不扣 AI 次数；云存储写独立预览命名空间并随预览过期清理 |

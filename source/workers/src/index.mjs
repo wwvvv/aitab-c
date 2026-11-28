@@ -4,6 +4,7 @@ import {applyOriginGateway,entryErrorResponse} from './origin-gateway.mjs';
 import {injectPackageSdk,runtimeResponse} from './runtime/response.mjs';
 import {readPublicPackage} from './runtime/published.mjs';
 import {runtimeOrigin} from './runtime/domain.mjs';
+import {PG_SMOKE_PATH,pgSmokeResponse} from './pg/smoke.mjs';
 
 
 export default {
@@ -30,6 +31,7 @@ export default {
    const gateway=applyOriginGateway(request,env);
    const requestEnv=gateway.site?{...env,APP_ORIGIN:gateway.site.publicOrigin}:env;
    const path=new URL(gateway.request.url).pathname;
+   if(path===PG_SMOKE_PATH)return await pgSmokeResponse(gateway.request,env);
    const raw=await handleRequest(gateway.request,requestEnv,ctx,gateway);
    const {site}=gateway;
    const desktop=raw.ok&&raw.headers.get('content-type')?.includes('text/html')&&['/','/newtab.html','/index.html','/app.html'].includes(path);
