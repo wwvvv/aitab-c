@@ -13,7 +13,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const local=path.join(root,'runtime/s6-desktop-verify');
 const tlsDir=path.join(local,'open-tls');
 const dist=path.join(root,'artifacts/open-review');
-const origin='http://[::1]:19444',team='127.0.0.1:19445';
+const origin='http://open.localhost:19444',team='127.0.0.1:19445';
 const email=process.env.AITAB_LOCAL_REVIEWER_EMAIL,password=process.env.AITAB_LOCAL_REVIEWER_PASSWORD;
 const pg=new URL(process.env.AITAB_DRAFT_TEST_DATABASE_URL);
 if(pg.protocol!=='postgresql:'||pg.hostname!=='127.0.0.1'||pg.pathname!=='/aitab_s6_draftcheck'||!/^qa-review-[a-f0-9]+@example\.invalid$/.test(email)||!password||password.length<32)throw Error('Dedicated local reviewer and database required');
@@ -58,4 +58,4 @@ const server=http.createServer(async(req,res)=>{
     res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));
   }catch{res.writeHead(500).end();}
 });
-server.listen(19444,'::1',()=>console.log('Local review login ready'));
+server.listen(19444,'127.0.0.1',()=>console.log('Local review login ready'));

@@ -42,7 +42,8 @@ function readOrigin(value, {missing, invalid, label}) {
   }
   // Production is HTTPS. HTTP is accepted only for loopback so the two-port
   // local check can run without a certificate.
-  const loopback = url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
+  const loopback = (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname)) ||
+    (label === '主站源' && value === 'http://open.localhost:19444');
   if (url.protocol !== 'https:' && !loopback) {
     throw configError(invalid, `${label}必须使用 https`);
   }

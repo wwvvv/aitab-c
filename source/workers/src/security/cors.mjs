@@ -12,7 +12,8 @@ export function allowedOrigins(env, scope = 'user') {
   for (const value of configured) {
     if (typeof value !== 'string' || value.includes('*') || !URL.canParse(value)) continue;
     const url = new URL(value);
-    const loopback = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    const loopback = (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) ||
+      (scope === 'admin' && value === 'http://open.localhost:19444');
     if (value === url.origin && (url.protocol === 'https:' || loopback)) result.add(value);
   }
   return result;

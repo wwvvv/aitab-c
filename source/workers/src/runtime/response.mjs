@@ -12,7 +12,7 @@ export async function runtimeResponse(request, env, readAsset) {
   // Ordinary releases and creator previews keep the original single host ancestor.
   const policyEnv=asset?.reviewPreview ? {...env,APP_ORIGIN:env.OPEN_REVIEW_ORIGIN} : env;
   if(asset?.reviewPreview && !(policyEnv.APP_ORIGIN==='https://open.aitab.de' ||
-    (env.APP_ORIGIN.startsWith('http://') && policyEnv.APP_ORIGIN==='http://[::1]:19444'))) {
+    (env.APP_ORIGIN.startsWith('http://') && url.protocol==='http:' && policyEnv.APP_ORIGIN==='http://open.localhost:19444'))) {
     return new Response(null,{status:403,headers:{'Cache-Control':'no-store'}});
   }
   const headers = new Headers(runtimeHeaders(policyEnv, {staticFile: Boolean(asset)}));
