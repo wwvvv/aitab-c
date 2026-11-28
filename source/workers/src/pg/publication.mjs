@@ -363,9 +363,11 @@ export async function getAdminRelease(env, {releaseId}) {
 // Release operators need identifiers and state, not candidate bytes or reviewer notes.
 export async function listPublishableReleases(env) {
   return withClient(env, async client => {
-    const {rows} = await client.query(`SELECT release_id AS "releaseId", app_id AS "appId",
-      version,channel,status FROM aitab_lite.catalog_releases WHERE status IN ('approved','published','superseded')
-      ORDER BY updated_at DESC,release_id LIMIT 200`);
+    const {rows} = await client.query(`SELECT r.release_id AS "releaseId", r.app_id AS "appId",
+      r.version,r.channel,r.status,COALESCE(s.suspended,false) AS suspended
+      FROM aitab_lite.catalog_releases r LEFT JOIN aitab_lite.app_publication_state s ON s.app_id=r.app_id
+      WHERE r.status IN ('approved','published','superseded')
+      ORDER BY r.updated_at DESC,r.release_id LIMIT 200`);
     return {items:rows};
   });
 }

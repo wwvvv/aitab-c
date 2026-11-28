@@ -5,7 +5,7 @@ import {signRuntimeServiceProof} from '../src/pg/runtime-service-proof.mjs';
 
 const ENV={CSRF_SECRET:'test-runtime-proof-secret-long-enough-32'};
 const existingRecords=new Map([['aabbccddeeff001122334455','other']]);
-const signed=()=>signRuntimeServiceProof(ENV,{appId:'owned-app',sessionId:'signed-session',releaseId:'release-1'});
+const signed=at=>signRuntimeServiceProof(ENV,{appId:'owned-app',sessionId:'signed-session',releaseId:'release-1'},at);
 const makeServices=(queries,limiter={limit:async()=>({success:true})})=>createRuntimeServices({
   withClientImpl:async(_env,fn)=>fn({query:async(sql,args=[])=>{
     queries.push({sql,args});
@@ -23,6 +23,37 @@ const invoke=(handler,body)=>handler({env:ENV,request:request({...body,runtimeSe
 test('Beijing periods switch at midnight and Monday boundaries',()=>{
   assert.deepEqual(beijingPeriods(Date.UTC(2026,0,4,15,59,59)),{day:'2026-01-04',week:'2025-12-29',month:'2026-01-01',all:'1970-01-01'});
   assert.deepEqual(beijingPeriods(Date.UTC(2026,0,4,16,0,0)),{day:'2026-01-05',week:'2026-01-05',month:'2026-01-01',all:'1970-01-01'});
+});
+
+test('rank consumer selects current Beijing periods and protects score boundaries',async()=>{
+  const calls=[];
+  const at=Date.UTC(2026,0,31,16,0,0);
+  const service=createRuntimeServices({withClientImpl:async(_env,fn)=>fn({query:async(sql,args=[])=>{
+    calls.push({sql,args});
+    if(sql.includes('FROM aitab_lite.app_sessions'))return {rows:[{app_id:'owned-app',release_id:'release-1',status:'published',nickname_auth:true,suspended:false,is_active:true}]};
+    if(sql.includes('app_capability_grants'))return {rows:[{ok:1}]};
+    if(sql.includes('SELECT score,reached_at,user_id'))return {rows:[{score:0,reached_at:'2026-02-01T00:00:00Z',user_id:'owner'}]};
+    if(sql.includes('SELECT count(*)'))return {rows:[{n:0}]};
+    return {rows:[]};
+  }}),now:()=>at,limiter:{limit:async()=>({success:true})}});
+  const handler=routeFor(service,'/rank/me');
+  const response=await handler({env:ENV,request:request({mode:'published',board:5,period:'month',runtimeServiceProof:signed(at)}),actorId:'owner'});
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).data.data,{status:'EXACT',rank:1,score:0});
+  const ownScore=calls.find(x=>x.sql.includes('SELECT score,reached_at,user_id'));
+  assert.deepEqual(ownScore.args,['owned-app',5,'month','2026-02-01','owner']);
+  const ahead=calls.find(x=>x.sql.includes('SELECT count(*)'));
+  assert.deepEqual(ahead.args,['owned-app',5,'month','2026-02-01',0,'2026-02-01T00:00:00Z','owner']);
+});
+
+test('rank submit rejects non-finite and out-of-range scores before transaction',async()=>{
+  for(const score of [NaN,Infinity,-Infinity,1000001,-1000001]){
+    const calls=[];
+    const response=await invoke(routeFor(makeServices(calls),'/rank/submit'),{mode:'published',board:1,score});
+    assert.equal(response.status,400);
+    assert.equal((await response.json()).error.code,1004);
+    assert.equal(calls.some(x=>x.sql==='BEGIN'||x.sql.startsWith('INSERT INTO aitab_lite.rt_leaderboard_scores')),false);
+  }
 });
 
 test('update with absent id or wrong collection is FAILED and never inserts',async()=>{

@@ -1,0 +1,12 @@
+{
+  "name": "@aitab/creator",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "dependencies": {
+    "ant-design-vue": "catalog:",
+    "qrcode": "catalog:",
+    "vue": "catalog:"
+  },
+  "devDependencies": { "vite": "8.3.0" }
+}

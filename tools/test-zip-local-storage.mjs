@@ -12,6 +12,12 @@ try {
  denied=false;try{await op('setStorage',{key:'q9',data:full});}catch{denied=true;}check(denied,'total quota');
  const i=await op('getStorageInfo');check(i.usedBytes===9*1048576+8&&i.keys.length===10,'accounting');
  await op('setStorage',{key:'x',data:'"keep"'},v);await op('clearStorage');check((await op('getStorageInfo')).usedBytes===0&&(await op('getStorage',{key:'x'},v)).data==='"keep"','clear isolation');
+ await op('setStorage',{key:'max',data:full});
+ denied=false;try{await op('setStorage',{key:'max',data:JSON.stringify('a'.repeat(1048575))});}catch{denied=true;}check(denied,'per-key quota');
+ for(let n=1;n<10;n++)await op('setStorage',{key:'max'+n,data:full});
+ check((await op('getStorageInfo')).usedBytes===10*1048576,'total quota boundary');
+ await op('removeStorage',{key:'max'});check((await op('getStorage',{key:'max'})).data==='','removed key');
+ await op('clearStorage');await op('clearStorage',{},v);
  document.querySelector('output').textContent='PASS: encryption, isolation, quota, byte count and scoped clear';
 } catch(e){document.querySelector('output').textContent='FAIL: '+e.message;}
 </script>`;

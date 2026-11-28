@@ -120,3 +120,38 @@ test('online APIs require the host offer; rejected batches never reach the host'
  assert.equal(req.method,'submitScore');assert.equal(req.args.score,2.5);assert.equal(req.args.runtimeServiceProof,undefined);
  reply(r,req,{score:8});assert.equal((await result).score,8);
 });
+test('cloud update/remove validate duplicate ids locally and send supported calls', async () => {
+  const r=createRuntime();
+  r.dispatch('message',{source:r.parent,origin:host,data:{aitab:1,method:'aitab.init',args:{...initArgs,services:true}}});
+  await r.aitab.ready;
+  const m=r.aitab.miniTool;
+  await assert.rejects(m.updateCloudStorage({collection:'save',items:[{id:'a'.repeat(24),content:{v:1}},{id:'a'.repeat(24),content:{v:2}}]}),e=>e.errCode===10001);
+  await assert.rejects(m.removeCloudStorage({collection:'save',ids:['a'.repeat(24),'a'.repeat(24)]}),e=>e.errCode===10001);
+  assert.equal(r.sent.length,1);
+  const result=m.removeCloudStorage({collection:'save',ids:['a'.repeat(24)]});await Promise.resolve();
+  const req=r.sent.at(-1).message;assert.equal(req.method,'removeCloudStorage');
+  reply(r,req,{removed:1});assert.equal((await result).removed,1);
+});
+
+test('callback APIs resolve success and complete; errors invoke fail and complete and return undefined', async () => {
+  const r=createRuntime();let failed,success;
+  const notReady=await new Promise(resolve=>{
+    assert.equal(r.aitab.miniTool.getStorage({key:'score',fail:e=>{failed=e;},complete:resolve}),undefined);
+  });
+  assert.equal(notReady,failed);assert.equal(failed.errMsg,'getStorage:fail not ready');assert.equal(failed.errCode,undefined);
+  r.dispatch('message',{source:r.parent,origin:host,data:{aitab:1,method:'aitab.init',args:initArgs}});
+  await r.aitab.ready;
+  const ready=await new Promise(resolve=>{
+    assert.equal(r.aitab.miniTool.getWindowInfo({success:v=>{success=v;},complete:resolve}),undefined);
+  });
+  assert.equal(ready,success);assert.equal(success.errMsg,'getWindowInfo:ok');
+});
+
+test('window info exposes the documented fields and null menu buttons; future APIs stay absent', async () => {
+  const r=createRuntime();
+  const windowInfo={windowWidth:800,windowHeight:600,screenWidth:800,screenHeight:600,pixelRatio:2,statusBarHeight:24,safeArea:{left:0,right:800,top:24,bottom:580,width:800,height:556},menuButtons:{back:null,me:null,share:null,capsule:null}};
+  r.dispatch('message',{source:r.parent,origin:host,data:{aitab:1,method:'aitab.init',args:{...initArgs,launchOptions:{miniToolEnv:{windowInfo}}}}});
+  await r.aitab.ready;
+  assert.deepEqual(JSON.parse(JSON.stringify(await r.aitab.miniTool.getWindowInfo())),{...windowInfo,errMsg:'getWindowInfo:ok'});
+  for(const name of ['getSystemInfo','getSystemInfoSync','getDeviceInfo','getAppAuthorizeSetting'])assert.notEqual(typeof r.aitab.miniTool[name],'function');
+});

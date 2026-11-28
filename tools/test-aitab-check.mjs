@@ -51,6 +51,12 @@ test('upload and downloadable checker agree on rejected packages and warning-onl
       ['display', {devices:{tablet:'page'}}, [], 'MANIFEST_DISPLAY'],
       ['type', {}, [{name:'notes.txt',data:'Notes'}], 'FILE_TYPE_NOT_ALLOWED'],
       ['second-entry', {}, [{name:'about.html',data:'<title>About</title>'}], 'HTML_COUNT'],
+      ['missing-entry', {entry:'missing.html'}, [], 'ENTRY_MISSING'],
+      ['reserved-directory', {}, [{name:'__aitab/example.json',data:'{}'}], 'ZIP_RESERVED_PATH'],
+      ['external-stylesheet', {}, [{name:'app.css',data:'@import "https://example.invalid/theme.css";'}], 'PACKAGE_EXTERNAL_LINKS'],
+      ['inline-script', {}, [{name:'art.svg',data:'<svg><script>/* empty */</script></svg>'}], 'INLINE_SCRIPT'],
+      ['inline-event', {}, [{name:'art.svg',data:'<svg onload=""/> '}], 'INLINE_EVENT'],
+      ['javascript-url', {}, [{name:'art.svg',data:'<svg><a href="javascript:"/></svg>'}], 'JAVASCRIPT_URL'],
       ['warning', {}, [{name:'guide.js',data:'// localStorage is unavailable here'}], null],
     ]) {
       const bytes = buildZip([{name:'aitab.manifest.json',data:manifest(overrides)}, {name:'index.html',data:'<title>Example</title>'}, ...extra]);
