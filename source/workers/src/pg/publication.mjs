@@ -356,6 +356,19 @@ export async function listReviewQueue(env, {limit = 50} = {}) {
     return {items: rows.map(releaseView)};
   });
 }
+export async function getAdminRelease(env, {releaseId}) {
+  return withClient(env, async (client) => releaseView(await loadRelease(client, releaseId)));
+}
+
+// Release operators need identifiers and state, not candidate bytes or reviewer notes.
+export async function listPublishableReleases(env) {
+  return withClient(env, async client => {
+    const {rows} = await client.query(`SELECT release_id AS "releaseId", app_id AS "appId",
+      version,channel,status FROM aitab_lite.catalog_releases WHERE status IN ('approved','published','superseded')
+      ORDER BY updated_at DESC,release_id LIMIT 200`);
+    return {items:rows};
+  });
+}
 
 export async function claimReview(env, {reviewerId, releaseId}) {
   if (!reviewerId) throw reject(401, '未登录');
@@ -800,18 +813,14 @@ export async function createPreviewTicket(env, {actorId, releaseId, role}) {
 
   const context = await withClient(env, async (client) => {
     const release = await loadRelease(client, releaseId);
-    let audience = 'creator';
-    if (release.app_id) {
-      const {rows} = await client.query(
-        'SELECT developer_id FROM aitab_lite.catalog_apps WHERE app_id = $1', [release.app_id],
-      );
-      if (rows[0]?.developer_id !== actorId) {
-        const {rows: admin} = await client.query(
-          "SELECT 1 FROM aitab_lite.admin_roles WHERE member_id=$1 AND role IN ('platform_admin','app_reviewer')", [actorId],
-        );
-        if (!admin.length) throw notFound();
-        audience = 'reviewer';
-      }
+    const audience = role === 'reviewer' ? 'reviewer' : 'creator';
+    if (audience === 'creator') {
+      await assertOwner(client, {actorId, appId:release.app_id});
+    } else {
+      const {rows} = await client.query(`SELECT 1 FROM aitab_lite.admin_roles ar
+        JOIN aitab_lite.members m ON m.id=ar.member_id AND NOT m.disabled
+        WHERE ar.member_id=$1 AND ar.role IN ('platform_admin','app_reviewer')`,[actorId]);
+      if (!rows.length) throw notFound();
     }
     // A published build previews through the launch path, not this one: the
     // point of a preview is unreleased bytes.
@@ -864,7 +873,7 @@ export async function createPreviewTicket(env, {actorId, releaseId, role}) {
 // platform permission: `permissions` is the manifest's list and every bridge
 // call still goes through the same authorisation as an approved build, but the
 // session is bound to `preview` and the launch path refuses it.
-export async function consumePreviewTicket(env, {actorId, ticketId, secret}) {
+export async function consumePreviewTicket(env, {actorId, ticketId, secret, audience='creator'}) {
   if (!actorId) throw reject(401, '未登录');
   if (typeof secret !== 'string' || secret.length < 32) throw badInput('缺少预览凭据');
 
@@ -877,6 +886,7 @@ export async function consumePreviewTicket(env, {actorId, ticketId, secret}) {
     );
     if (!rows.length) throw reject(404, '预览票据不存在', 'PREVIEW_NOT_FOUND');
     const ticket = rows[0];
+    if (ticket.audience !== audience) throw reject(403,'预览凭据不适用于该入口','PREVIEW_AUDIENCE');
     if (ticket.origin !== runtimeOrigin(env)) throw reject(403, '预览票据与运行域不匹配', 'PREVIEW_ORIGIN');
     if (ticket.owner_id !== actorId) throw reject(403, '预览票据不属于该账号', 'PREVIEW_OWNER');
     if (ticket.consumed_at) throw reject(403, '预览票据已使用', 'PREVIEW_CONSUMED');
@@ -914,12 +924,12 @@ export async function resolvePreviewSession(env, {sessionId}) {
   if (typeof sessionId !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(sessionId)) return null;
   return withClient(env, async (client) => {
     const {rows} = await client.query(
-      `SELECT r.release_id,r.extracted_prefix AS prefix,r.manifest->>'entry' AS entry
+      `SELECT t.audience,r.release_id,r.extracted_prefix AS prefix,r.manifest->>'entry' AS entry
          FROM aitab_lite.preview_tickets t JOIN aitab_lite.catalog_releases r USING (release_id)
          JOIN aitab_lite.catalog_apps a ON a.app_id=r.app_id
          JOIN aitab_lite.members m ON m.id=t.owner_id AND NOT m.disabled
         WHERE t.preview_session_hash=$1 AND t.preview_session_expires_at>now()
-          AND (a.developer_id=t.owner_id OR EXISTS(SELECT 1 FROM aitab_lite.admin_roles ar WHERE ar.member_id=t.owner_id AND ar.role IN ('platform_admin','app_reviewer')))
+          AND ((t.audience='creator' AND a.developer_id=t.owner_id) OR (t.audience='reviewer' AND EXISTS(SELECT 1 FROM aitab_lite.admin_roles ar WHERE ar.member_id=t.owner_id AND ar.role IN ('platform_admin','app_reviewer'))))
           AND r.status IN ('candidate','submitted','in_review','changes_requested','approved')
           AND r.extracted_prefix IS NOT NULL`, [sha256(Buffer.from(sessionId))]);
     return rows[0] || null;

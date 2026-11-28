@@ -540,10 +540,9 @@ const ROUTES = [
 
   ['POST', '/api/v1/creator/releases/:id/preview-tickets', async (ctx) => {
     if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
-    const body = await ctx.request.json().catch(() => null);
     return json(201, {
       data: await createPreviewTicket(ctx.env, {
-        actorId: ctx.actorId, releaseId: ctx.params.id, role: body?.role,
+        actorId: ctx.actorId, releaseId: ctx.params.id,
       }),
     });
   }],

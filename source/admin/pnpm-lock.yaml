@@ -565,6 +565,10 @@ importers:
         version: 3.3.11(typescript@6.0.3)
 
   apps/web-antd:
+    devDependencies:
+      '@tailwindcss/vite':
+        specifier: 'catalog:'
+        version: 4.3.3(vite@8.3.0(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.103.1)(sass@1.103.1)(terser@5.50.0)(yaml@2.9.1))
     dependencies:
       '@vben/access':
         specifier: workspace:*

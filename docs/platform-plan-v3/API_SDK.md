@@ -78,6 +78,9 @@
 | `DELETE /me/account` | `{currentPassword}`，当前会话和 CSRF | `{ok:true}`，原子注销并撤销所有会话；口令错误 401，有受保护资源 409，不部分删除 |
 | 管理 `GET/PUT /open/api/v1/settings/registration` | Access、管理角色；写入 `{registrationOpen:boolean}`，需管理 CSRF | `{registrationOpen:boolean}`；注册入口在数据库写入时强制执行，不依赖按钮或缓存 |
 
+- 管理 `GET /open/api/v1/releases/{releaseId}` 与 `POST /open/api/v1/releases/{releaseId}/preview` 均须 Access 管理身份及 `admin.app.review` 权限。详情返回审核候选版本及上传检查报告；受控预览签发仅一次使用的 reviewer 票据，兑换返回专用运行 entryUrl，不携带主站凭据、不复用创作者会话；预览不产生审批或发布效果。
+- open 页面、脚本和 API 位于独立管理来源；页面要求验证 Access 及数据库内启用的审核或发布角色。`aitab_session` 不是管理凭据。详情返回 `data.release`；预览由后端完成一次性兑换，返回 `data.{appId,version,entryUrl,expiresAt}`，不向浏览器返回签署用的票据秘密。仅审核会话对应的包允许精确 `OPEN_REVIEW_ORIGIN` 作为 iframe 祖先；未配置时关闭，不扩大主站普通运行的祖先名单。审核与发布分别检查 `admin.app.review`、`admin.publish.control`，所有管理写入检查 CSRF。
+- `GET /open/api/v1/publications` 仅供有发布权限的人员，返回最近 200 个已批准、已发布或已被替代版本的 `releaseId,appId,version,channel,status`。运营可从此选择发布或同应用、同渠道的历史版本回退目标，不授予候选预览、审核或读取审核意见权限。
 后续批次单独验收，接前端前先补齐各自契约：
 
 - S4-c：公开发现读取 `GET /catalog/apps`，详情 `GET /catalog/apps/{appId}`；以平台 `appId` 为唯一业务键。账号操作均使用同源会话，写请求携带 `X-CSRF-Token`。匿名用户可浏览，不写个人数据。

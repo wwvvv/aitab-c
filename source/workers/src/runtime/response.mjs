@@ -8,7 +8,14 @@ export async function runtimeResponse(request, env, readAsset) {
   if (needsIframeOnlyRedirect(request)) return topLevelRedirect(env);
   const allowed = request.method === 'GET' || request.method === 'HEAD';
   const asset = allowed ? await readAsset(url.pathname) : null;
-  const headers = new Headers(runtimeHeaders(env, {staticFile: Boolean(asset)}));
+  // The reader sets reviewPreview only after checking a live reviewer ticket and role.
+  // Ordinary releases and creator previews keep the original single host ancestor.
+  const policyEnv=asset?.reviewPreview ? {...env,APP_ORIGIN:env.OPEN_REVIEW_ORIGIN} : env;
+  if(asset?.reviewPreview && !(policyEnv.APP_ORIGIN==='https://open.aitab.de' ||
+    (env.APP_ORIGIN.startsWith('http://') && policyEnv.APP_ORIGIN==='http://[::1]:19444'))) {
+    return new Response(null,{status:403,headers:{'Cache-Control':'no-store'}});
+  }
+  const headers = new Headers(runtimeHeaders(policyEnv, {staticFile: Boolean(asset)}));
   headers.set('Cache-Control', 'no-store');
   if (asset) headers.set('Content-Type', asset.type);
   return new Response(request.method === 'HEAD' ? null : asset?.body, {status: allowed ? (asset ? 200 : 404) : 405, headers});

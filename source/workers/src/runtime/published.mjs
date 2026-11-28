@@ -26,5 +26,5 @@ export async function readPublicPackage(env, pathname) {
   const entry=row.entry || 'index.html', objectPath=path || entry;
   const prefix=preview ? row.prefix : `apps/${appId}/${version}/`;
   const object = await env.PRIVATE_FILES.get(prefix+objectPath);
-  return object && {body:object.body,type:object.httpMetadata?.contentType || 'application/octet-stream',entry:objectPath===entry};
+  return object && {body:object.body,type:object.httpMetadata?.contentType || 'application/octet-stream',entry:objectPath===entry,reviewPreview:preview!==null && row.audience==='reviewer'};
 }

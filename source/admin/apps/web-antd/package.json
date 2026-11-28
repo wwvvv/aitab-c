@@ -17,6 +17,7 @@
   "type": "module",
   "scripts": {
     "build": "pnpm vite build --mode production",
+    "build:open": "pnpm vite build --config vite.open.config.ts --mode production",
     "build:analyze": "pnpm vite build --mode analyze",
     "dev": "pnpm vite --mode development",
     "preview": "vite preview",
@@ -24,6 +25,9 @@
   },
   "imports": {
     "#/*": "./src/*"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "catalog:"
   },
   "dependencies": {
     "@vben/access": "workspace:*",

@@ -23,6 +23,7 @@ const PERMISSIONS = Object.freeze({
   'admin.role.grant': ['platform_admin'],
   'admin.role.revoke': ['platform_admin'],
   'admin.app.capabilities': ['platform_admin'],
+  'admin.app.review': ['platform_admin', 'app_reviewer'],
   'admin.publish.control': ['platform_admin', 'operations'],
   'admin.refund.issue': ['platform_admin', 'finance'],
   'admin.creator.restrict': ['platform_admin'],

@@ -17,7 +17,8 @@ import {resolveActor, authorize, grantRole, revokeRole, readAudit, ROLES} from '
 import {getRegistration, setRegistration} from './registration.mjs';
 import {csrfFor} from '../../../webos/ddli-api/src/lib/contracts.mjs';
 import {
-  listReviewQueue, claimReview, decideReview, listReviews, publishRelease,
+  listReviewQueue, claimReview, decideReview, listReviews, publishRelease, createPreviewTicket,
+  getAdminRelease, consumePreviewTicket, listPublishableReleases,
   suspendApp, resumeApp, rollbackApp, listPublicationEvents,
 } from './publication.mjs';
 import {restrictCreator} from './creator-agreement.mjs';
@@ -141,15 +142,22 @@ const ROUTES = [
     ...(await listReviewQueue(ctx.env, {limit: ctx.url.searchParams.get('limit')})),
     requestId: ctx.requestId,
   })],
-
+  ['GET', '/open/api/v1/releases/:releaseId', 'admin.app.review',
+    async (ctx) => ({release: await getAdminRelease(ctx.env, {releaseId: ctx.params.releaseId}), requestId: ctx.requestId})],
+  ['POST', '/open/api/v1/releases/:releaseId/preview', 'admin.app.review', async ctx => {
+    const actorId=ctx.actor.id;
+    const ticket=await createPreviewTicket(ctx.env,{actorId,releaseId:ctx.params.releaseId,role:'reviewer'});
+    const {appId,version,entryUrl,expiresAt}=await consumePreviewTicket(ctx.env,{actorId,ticketId:ticket.ticketId,secret:ticket.secret,audience:'reviewer'});
+    return {appId,version,entryUrl,expiresAt,requestId:ctx.requestId};
+  }],
   ['POST', '/open/api/v1/reviews/:releaseId/claim', 'admin.app.review', async (ctx) => ({
-    ...(await claimReview(ctx.env, {reviewerId: ctx.actor.memberId, releaseId: ctx.params.releaseId})),
+    ...(await claimReview(ctx.env, {reviewerId: ctx.actor.id, releaseId: ctx.params.releaseId})),
     requestId: ctx.requestId,
   })],
 
   ['POST', '/open/api/v1/releases/:releaseId/decision', 'admin.app.review', async (ctx) => ({
     ...(await decideReview(ctx.env, {
-      reviewerId: ctx.actor.memberId,
+      reviewerId: ctx.actor.id,
       releaseId: ctx.params.releaseId,
       input: ctx.body || {},
     })),
@@ -163,9 +171,12 @@ const ROUTES = [
 
   // Publishing is a separate permission from reviewing: the person who approves
   // a build is not required to be the person who pushes it live.
+  ['GET', '/open/api/v1/publications', 'admin.publish.control', async ctx => ({
+    ...(await listPublishableReleases(ctx.env)),requestId:ctx.requestId,
+  })],
   ['POST', '/open/api/v1/releases/:releaseId/publish', 'admin.publish.control', async (ctx) => ({
     ...(await publishRelease(ctx.env, {
-      actorId: ctx.actor.memberId,
+      actorId: ctx.actor.id,
       releaseId: ctx.params.releaseId,
       reason: ctx.body?.reason || '',
     })),
@@ -174,21 +185,20 @@ const ROUTES = [
 
   ['POST', '/open/api/v1/apps/:appId/suspend', 'admin.publish.control', async (ctx) => ({
     ...(await suspendApp(ctx.env, {
-      actorId: ctx.actor.memberId, appId: ctx.params.appId, reason: ctx.body?.reason,
+      actorId: ctx.actor.id, appId: ctx.params.appId, reason: ctx.body?.reason,
     })),
     requestId: ctx.requestId,
   })],
-
   ['POST', '/open/api/v1/apps/:appId/resume', 'admin.publish.control', async (ctx) => ({
     ...(await resumeApp(ctx.env, {
-      actorId: ctx.actor.memberId, appId: ctx.params.appId, reason: ctx.body?.reason || '',
+      actorId: ctx.actor.id, appId: ctx.params.appId, reason: ctx.body?.reason || '',
     })),
     requestId: ctx.requestId,
   })],
 
   ['POST', '/open/api/v1/apps/:appId/rollback', 'admin.publish.control', async (ctx) => ({
     ...(await rollbackApp(ctx.env, {
-      actorId: ctx.actor.memberId,
+      actorId: ctx.actor.id,
       appId: ctx.params.appId,
       channel: ctx.body?.channel || 'stable',
       version: ctx.body?.version,
