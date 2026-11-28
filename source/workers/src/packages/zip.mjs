@@ -62,6 +62,9 @@ function checkEntryName(name) {
   if (/%2e%2e|%2f|%5c/i.test(bare)) {
     throw fail('ZIP_NAME_ENCODED_TRAVERSAL', `包内路径含编码后的分隔符：${bare}`);
   }
+  if (bare === '__aitab' || bare.startsWith('__aitab/')) {
+    throw fail('ZIP_RESERVED_PATH', `包内路径使用平台保留目录：${bare}`);
+  }
   return {name: bare, directory: name.endsWith('/')};
 }
 
@@ -199,17 +202,20 @@ export function readZipEntry(buffer, entry, {maxBytes = MAX_FILE_BYTES} = {}) {
   }
   const raw = buffer.subarray(dataStart, dataStart + entry.compressedSize);
   const localName = buffer.subarray(at + 30, at + 30 + nameLen);
-  if (localName.length !== Buffer.byteLength(entry.name)) {
+  if (localName.toString('utf8') !== entry.name) {
     throw fail('ZIP_NAME_MISMATCH', `条目名在本地头与中央目录不一致：${entry.name}`);
   }
 
-  if (entry.method === 0) return raw;
+  if (entry.method === 0) {
+    if (raw.length !== entry.size) throw fail('ZIP_SIZE_MISMATCH', `条目大小与声明不符：${entry.name}`);
+    return raw;
+  }
 
   let inflated;
   try {
     // `maxOutputLength` bounds the allocator, so a declared-64MB entry that
     // inflates to gigabytes fails instead of filling memory.
-    inflated = inflateRawSync(raw, {maxOutputLength: MAX_FILE_BYTES});
+    inflated = inflateRawSync(raw, {maxOutputLength: Math.max(1, entry.size)});
   } catch {
     throw fail('ZIP_INFLATE_FAILED', `条目解压失败：${entry.name}`);
   }
@@ -218,5 +224,5 @@ export function readZipEntry(buffer, entry, {maxBytes = MAX_FILE_BYTES} = {}) {
   if (inflated.length !== entry.size) {
     throw fail('ZIP_SIZE_MISMATCH', `条目解压后大小与声明不符：${entry.name}`);
   }
-  return Buffer.from(inflated);
+  return inflated;
 }

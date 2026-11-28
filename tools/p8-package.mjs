@@ -9,7 +9,7 @@
 //
 // The fixtures exist to be rejected. Each one breaks exactly one rule, so a
 // failure names the rule that is missing rather than "invalid package".
-import {createHash, randomBytes} from 'node:crypto';
+import {createHash} from 'node:crypto';
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -107,7 +107,8 @@ export function manifest(overrides = {}) {
     name: 'Fixture Puzzle',
     version: '1.0.0',
     entry: 'index.html',
-    permissions: ['clipboard.write', 'fullscreen.request'],
+    kind: 'game',
+    permissions: [],
     devices: {desktop: 'fullscreen', mobile: 'viewport-fullscreen'},
     ...overrides,
   });
@@ -141,7 +142,7 @@ export function goodPackage({appId = 'fixture.puzzle', version = '1.0.0', extra 
     {name: 'index.html', data: INDEX},
     {name: 'game.js', data: GAME_JS},
     {name: 'game.css', data: GAME_CSS},
-    {name: 'assets/tile.bin', data: randomBytes(64)},
+    {name: 'assets/tile.svg', data: '<svg xmlns="http://www.w3.org/2000/svg"><rect width="8" height="8"/></svg>'},
     ...extra,
   ]);
 }
