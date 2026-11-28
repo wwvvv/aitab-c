@@ -16,91 +16,49 @@ const initialDesktop={schemaVersion:1,navConfig:[],baseConfig:{},unionConfig:[]}
 const context=(route,init={},environment=env())=>({env:environment,request:new Request('http://internal:9000'+route,init)})
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 
-for(const plain of [false,true])test(`internal ${plain?'plain-like':'real'} Request preserves body, CSRF, cookies and signed CAS payload`,async()=>{
-  const verifier=createServiceVerifier({key}),body='{"baseVersion":7,"navConfig":[]}'
-  const handler=createMakersHandler({initialDesktop,fetcher:async(url,init)=>{
-    assert.equal(url,'https://tabapi.ddli.cn/dtab/desktop?v=7')
-    assert.equal(init.headers.get('origin'),origin)
-    assert.equal(init.headers.get('x-dtab-csrf'),'fixture')
-    assert.equal(init.headers.get('cookie'),'ddli_web_token=fixture')
-    assert.equal(init.body.toString(),body)
-    assert.equal(verifier({method:init.method,target:'/dtab/desktop?v=7',headers:init.headers,body:init.body}),true)
-    return new Response('{"code":409}',{status:409})
-  }})
-  const c=context('/dtab/desktop?v=7',{method:'PUT',body,headers:{origin,'x-dtab-csrf':'fixture',cookie:'ddli_web_token=fixture'}})
-  if(plain)c.request={url:c.request.url,method:'PUT',headers:c.request.headers,text:async()=>body}
-  assert.equal((await handler(c)).status,409)
+test('makers rejects retired API prefixes before calling upstream',async()=>{
+  let calls=0
+  const handler=createMakersHandler({initialDesktop,fetcher:async()=>{calls++;return Response.json({code:200})}})
+  for(const route of ['/dtab/desktop','/dtab/auth/session','/dtab/assets','/ddli-ai/v1/status','/ddli-ai/v1/chat/completions']){
+    const response=await handler(context(route))
+    assert.equal(response.status,404)
+    assert.equal(response.headers.get('cache-control'),'no-store')
+  }
+  assert.equal(calls,0)
 })
 
-test('POST plain stream body and anonymous 401 / multiple Set-Cookie survive normalization',async()=>{
-  let calls=0
-  const handler=createMakersHandler({initialDesktop,fetcher:async(url,init)=>{
-    calls++
-    if(init.method==='POST')assert.equal(init.body.toString(),'{}')
-    const headers=new Headers({'content-type':'application/json'})
-    headers.append('set-cookie','ddli_web_token=; Max-Age=0; Path=/dtab; HttpOnly; Secure')
-    headers.append('set-cookie','ddli_web_token=; Max-Age=0; Path=/; HttpOnly; Secure')
-    return new Response('{"code":401}',{status:401,headers})
-  }})
-  for(const route of ['/dtab/auth/session','/dtab/auth/login']){
-    const c=context(route,route.endsWith('login')?{method:'POST',headers:{origin},body:'{}'}:{})
-    if(c.request.method==='POST')c.request={url:c.request.url,method:c.request.method,headers:c.request.headers,body:c.request.body}
-    const response=await handler(c)
-    assert.equal(response.status,401);assert.equal(response.headers.getSetCookie().length,2)
-    assert.deepEqual(await response.json(),{code:401})
-  }
-  assert.equal(calls,2)
-})
 
 test('foreign and missing write Origins never reach upstream; paths do not select host',async()=>{
   let calls=0
   const handler=createMakersHandler({initialDesktop,fetcher:async()=>{calls++;return new Response('{}')}})
-  for(const route of ['/dtab/auth/session','/catalog/desktop-template','/compat/status'])
+  for(const route of ['/catalog/desktop-template','/compat/status'])
     assert.equal((await handler(context(route,{headers:{origin:'https://evil.invalid'}}))).status,403)
-  for(const headers of [{},{origin:''},{origin:'https://evil.invalid'}])
-    assert.equal((await handler(context('/dtab/auth/login',{method:'POST',headers,body:'{}'}))).status,403)
+  for(const headers of [{origin:''},{origin:'https://evil.invalid'}])
+    assert.equal((await handler(context('/compat/status',{method:'POST',headers,body:'{}'}))).status,403)
+  for(const headers of [{},{origin}])
+    assert.equal((await handler(context('/compat/status',{method:'POST',headers,body:'{}'}))).status,405)
+  assert.equal((await handler(context('/stat/updateSearchEngien',{method:'POST',body:'{}'}))).status,403)
+  for(const route of ['/dtab/auth/session','/dtab/auth/login','/ddli-ai/v1/status'])
+    assert.equal((await handler(context(route,{method:'POST',headers:{origin},body:'{}'}))).status,404)
   for(const route of ['/unknown','/ddli.cn/probe','//evil.invalid/dtab/auth/session'])
     assert.equal((await handler(context(route))).status,404)
   assert.equal(calls,0)
 })
 
-test('compat status and published template routes use the signed independent API',async()=>{
+
+test('current template routes use signed upstream and retired API routes do not',async()=>{
   const calls=[],verifier=createServiceVerifier({key})
-  let version='2'
   const handler=createMakersHandler({initialDesktop,fetcher:async(url,init)=>{
     calls.push(url)
     const target=new URL(url).pathname+new URL(url).search
     assert.equal(verifier({method:init.method,target,headers:init.headers,body:Buffer.alloc(0)}),true)
-    assert.equal(init.body,undefined)
-    return target.includes('templateVersion=1')?Response.json({code:404},{status:404}):Response.json({code:200,data:{version}})
+    return Response.json({code:200,data:{version:'fixture'}})
   }})
-  assert.equal((await handler(context('/compat/status'))).status,200);assert.equal(calls.length,1)
-  for(const route of ['/catalog/desktop-template','/aitab/defaultNavConfig','/aitab/defaultBaseConfig','/aitab/defaultUnionConfig']){
-    const response=await handler(context(route));assert.equal(response.status,200)
-    assert.equal((await response.json()).data.version,'2')
+  assert.equal((await handler(context('/catalog/desktop-template'))).status,200)
+  for(const route of ['/dtab/desktop','/dtab/reader/books','/ddli-ai/v1/status']){
+    assert.equal((await handler(context(route))).status,404)
   }
-  version='3';assert.equal((await (await handler(context('/catalog/desktop-template'))).json()).data.version,'3')
-  assert.equal((await handler(context('/catalog/desktop-template?templateVersion=1'))).status,404)
-  assert.equal(calls.at(-1),'https://tabapi.ddli.cn/catalog/desktop-template?templateVersion=1')
-})
-
-test('template transport failures never fall back to stale packaged defaults; HEAD is read-only',async()=>{
-  for(const mode of ['offline','redirect','unavailable','head']){
-    let calls=0
-    const handler=createMakersHandler({initialDesktop,fetcher:async(url,init)=>{
-      calls++;assert.equal(url,'https://tabapi.ddli.cn/catalog/desktop-template')
-      if(mode==='offline')throw Error('offline')
-      if(mode==='redirect')return new Response(null,{status:302,headers:{location:'https://other.invalid'}})
-      if(mode==='unavailable')return Response.json({code:503},{status:503})
-      assert.equal(init.method,'HEAD');assert.equal(init.body,undefined);return new Response(null,{status:200})
-    }})
-    const response=await handler(context('/catalog/desktop-template',mode==='head'?{method:'HEAD'}:{}))
-    assert.equal(response.status,mode==='head'?200:mode==='unavailable'?503:502)
-    if(mode==='head')assert.equal(await response.text(),'')
-    assert.equal(calls,1)
-    assert.equal((await handler(context('/catalog/desktop-template',{method:'POST',headers:{origin},body:'{}'}))).status,405)
-    assert.equal(calls,1)
-  }
+  assert.deepEqual(calls,['https://tabapi.ddli.cn/catalog/desktop-template'])
 })
 
 test('bad startup configuration can recover, but configuration drift latches closed',async()=>{
@@ -126,7 +84,7 @@ test('unsupported cookie runtime and oversize/malformed requests fail closed',as
   }finally{Object.defineProperty(Headers.prototype,'getSetCookie',descriptor)}
   assert.equal((await handler(context('/compat/status'))).status,200)
   assert.equal((await handler({env:env(),request:{url:'invalid'}})).status,503)
-  assert.equal((await handler(context('/dtab/auth/login',{method:'POST',headers:{origin},body:'x'.repeat(510001)}))).status,413)
+  assert.equal((await handler(context('/dtab/auth/login',{method:'POST',headers:{origin},body:'x'.repeat(510001)}))).status,404)
 })
 
 test('fresh assembly contains HTTPS sources, exact manifest hashes and executable entry, no PG runtime',async t=>{

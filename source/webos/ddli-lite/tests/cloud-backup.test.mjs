@@ -4,7 +4,7 @@ import {mkdtemp,writeFile,readFile,readdir,access} from 'node:fs/promises'
 import path from 'node:path'
 import {backupDatabase,validateBackupConfig} from '../../../../tools/cloud-backup.mjs'
 async function fixture(){
- const root=await mkdtemp(path.resolve('../../../artifacts/cloud-backup-test-'))
+ const root=await mkdtemp(new URL('../../../../artifacts/cloud-backup-test-',import.meta.url))
  const config={host:'127.0.0.1',port:15439,database:'ddli_lite_preview',user:'ddli_runtime_preview',passfile:path.join(root,'fixture.pgpass'),caFile:path.join(root,'fixture.crt'),directory:path.join(root,'scheduled'),copyDirectory:path.join(root,'replica')}
  await writeFile(config.passfile,'fixture-only-not-an-account',{mode:0o600});await writeFile(config.caFile,'fixture-ca')
  return {root,config}

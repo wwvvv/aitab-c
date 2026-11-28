@@ -132,14 +132,15 @@ test('desktop launcher keyboard activation uses the original click without inter
     assert.equal(context.props.role,'button');assert.equal(context.props.tabindex,0);
     assert.equal(context.props['aria-label'],tail?'添加图标':'天气');
     let prevented=0;
-    const target={click(){context.props.onClick({});}};
+    const target={querySelector:()=>null,click(){context.props.onClick({});}};
     for(const key of ['Enter',' ']){
       context.props.onKeydown({key,target,currentTarget:target,repeat:false,preventDefault(){prevented++;}});
+      assert.equal(clicks,1);assert.equal(prevented,1);
+      clicks=0;prevented=0;
     }
-    assert.equal(clicks,2);assert.equal(prevented,2);
     context.props.onKeydown({key:'Enter',target,currentTarget:target,repeat:true,preventDefault(){prevented++;}});
     context.props.onKeydown({key:' ',target:{},currentTarget:target,repeat:false,preventDefault(){prevented++;}});
-    assert.equal(clicks,2);assert.equal(prevented,2);
+    assert.equal(clicks,0);assert.equal(prevented,0);
   }
   const context={};
   vm.runInNewContext(helper+'globalThis.props=DDLI_desktopLauncher({type:"component",component:"weather",size:"2x2"},true);',context);

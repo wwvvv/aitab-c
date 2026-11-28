@@ -115,7 +115,7 @@ test('runtime privilege contract permits managed deletion while preventing DDL a
   const members=RUNTIME_PRIVILEGES.find(x=>x.table==='members')
   const sessions=RUNTIME_PRIVILEGES.find(x=>x.table==='sessions')
   assert.deepEqual(members.privileges,['SELECT','INSERT','DELETE'])
-  assert.deepEqual(members.columnPrivileges,{UPDATE:['disabled','password_hash','nickname']})
+  assert.deepEqual(members.columnPrivileges,{UPDATE:['disabled','password_hash','nickname','avatar']})
   assert.deepEqual(sessions.columnPrivileges,{UPDATE:['revoked']})
   assert.deepEqual(RUNTIME_PRIVILEGES.find(x=>x.table==='administrators').privileges,['SELECT'])
   for(const table of ['ai_accounts','ai_conversations','ai_runs']) assert.ok(RUNTIME_PRIVILEGES.find(x=>x.table===table).privileges.includes('DELETE'))

@@ -27,6 +27,7 @@ const sources = [
   'webos/ddli-lite/src/app-center-games-cutover.mjs','webos/ddli-lite/src/app-center-catalog.mjs',
   'webos/ddli-lite/src/retired-components.mjs',
   'webos/ddli-makers/ai-agent.mjs',
+  'webos/ddli-lite/src/desktop-entries.mjs',
   ...['native.mjs','handler.mjs','provenance.json',...Object.keys(publicSourcePins).filter(x=>x!=='bridge.mjs')].map(x=>'webos/ddli-lite/src/public-native/'+x),
   ...['makers-handler.mjs','https-proxy.mjs','component-transport.mjs','service-auth.mjs','cloud-routes.mjs','template.mjs'].map(x=>'webos/ddli-lite/src/'+x),
   'webos/ddli-api/src/lib/contracts.mjs','webos/itab-probe/native-apps-contract.mjs',

@@ -56,10 +56,19 @@ test('an acknowledgement cannot authorize a different cloud snapshot',async()=>{
  assert.equal(f.applied[0].desktop.baseConfig.theme,'remote');assert.deepEqual(f.choices,[]);assert.deepEqual(f.writes,[]);assert.equal(f.backups.length,1);
 });
 
-test('native normalization does not mutate the confirmed wire snapshot or its hash',async()=>{
- const remote=wire(),user={userId:'member'},local=normalized(remote);let confirmed;
- const bridge=createNativeBridge({client:{user,login:async()=>user,refresh:async()=>user,sync:async operation=>{assert.equal(operation,'read');return structuredClone(remote);}},loginChoice:{owner:()=>null,capture:async()=>local,choose:async()=>assert.fail('login must not prompt'),backup:async(snapshot,owner,account)=>{assert.deepEqual(snapshot,local);assert.equal(owner,null);assert.equal(account,user.userId);},transition:async run=>run(),markDestructive:()=>{},confirm:async value=>{confirmed=structuredClone(value);}},hydrate:async data=>{data.navConfig[0].children[0].size='1x1';data.navConfig[0].children[0].pos='14:1,1';}});
- await bridge.request('/user/login',{});
- assert.deepEqual(confirmed,remote);
- assert.equal((await bridge.previewDesktop()).desktop.navConfig[0].children[0].size,'mini');
+// Use the same cache cleaner as the browser bridge, with account and recovery
+// records sharing the database so an over-broad clear destroys the fixture.
+test('platform login clears active caches without changing a retained recovery snapshot or hash',async()=>{
+ const {clearPersonalCache}=await import('../src/browser/personal-cache.mjs');
+ const key='ddli2331-login-recovery-v1',snapshot=wire(),before=structuredClone(snapshot);
+ const db=new Map([[key,[{owner:'previous',snapshot}]],['notes',['previous note']]]);
+ const storage=new Map([['navConfig','previous layout']]);
+ const bridge=createNativeBridge({client:{login:async()=>({userId:'new-member'})},
+  clearCache:()=>clearPersonalCache({database:{removeItem:k=>db.delete(k)},storage:{removeItem:k=>storage.delete(k)},notesTable:{clear:async()=>{}}}),
+  rememberUser:u=>storage.set('ddli2331-cache-owner',u.userId)});
+ const result=await bridge.request('/user/login',{});
+ assert.equal(result.data._id,'new-member');assert.equal(storage.get('ddli2331-cache-owner'),'new-member');
+ assert.equal(storage.has('navConfig'),false);assert.equal(db.has('notes'),false);
+ const saved=db.get(key)[0].snapshot;
+ assert.deepEqual(saved,before);assert.equal(saved.dataHash,before.dataHash);
 });

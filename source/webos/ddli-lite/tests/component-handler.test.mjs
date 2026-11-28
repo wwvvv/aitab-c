@@ -44,7 +44,7 @@ test('billing is explicitly disabled; unsupported conversions never succeed', as
   assert.equal(status.data.limits.retentionSeconds,900)
   for(const path of ['/subscriptions','/orders']) {
     const body=await (await request(path)).json(); assert.deepEqual(body.data,[])
-    assert.equal(body.billingEnabled,false); assert.equal(body.msg,'DDLI 未开通付费订阅')
+    assert.equal(body.billingEnabled,false); assert.equal(body.msg,'AiTab 未开通付费订阅')
   }
   for(const path of ['/subscribe','/pay','/pdf/wordToPdf','/pdf/ocr']) assert.equal((await request(path,'POST',{})).status,501)
   assert.equal((await request('/pdf/pdfConversion','POST',form('excel'))).status,501)

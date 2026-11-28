@@ -49,10 +49,15 @@ test('bounded candidate includes generated defaults and isolated runtime, not en
   assert.equal(decoded.desktopBoot,"import { installNativeStorage } from '/__dtab_native_storage.mjs'\n// desktop fixture")
   // '.env.example' is the placeholder-only AI gateway template; real env files stay banned.
   assert.equal(manifest.files.some(item=>/(?:^|\/)\.env(?!\.example)(?:$|\.)|node_modules|artifacts|schema\.sql/.test(item.path)),false)
-  assert.equal(manifest.files.some(item=>item.path==='cloud-functions/dtab/[[default]].js'),true)
+  assert.equal(manifest.files.some(item=>item.path==='cloud-functions/dtab/[[default]].js'),false)
   assert.equal(manifest.files.some(item=>item.path==='cloud-functions/catalog/desktop-template.js'),true)
   assert.equal(manifest.files.some(item=>item.path==='cloud-functions/aitab/[[default]].js'),true)
   assert.equal(manifest.files.some(item=>item.path==='webos/ddli-lite/src/template.mjs'),true)
+  const defaults=JSON.parse(await readFile(f.defaultsFile,'utf8'))
+  const defaultHandler=await readFile(path.join(output,'cloud-functions/aitab/[[default]].js'),'utf8')
+  assert.match(defaultHandler,/generated\/entry\.mjs/)
+  const generated=(await import(pathToFileURL(path.join(output,'webos/ddli-lite/generated/defaults.mjs')).href)).default
+  for(const [key,value] of Object.entries(defaults))assert.deepEqual(generated[key],value,key)
   const names=new Set(manifest.files.map(item=>item.path))
   for(const item of manifest.files){
     const bytes=await readFile(path.join(output,item.path));assert.equal(sha(bytes),item.sha256)

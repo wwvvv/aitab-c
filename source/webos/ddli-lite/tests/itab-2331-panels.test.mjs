@@ -82,13 +82,22 @@ test('compiled Element Plus slider forwards its label to the number input', asyn
  assert.equal(render().props['aria-label'], '新的名称');
 });
 
-test('sidebar navigation aligns guest account item and supplies header subtitle', async () => {
+test('sidebar settings renders guest and signed-in account states', async () => {
  const path = '/chunks/index-fgyT6577.js';
  const bytes = await readFile(new URL('.' + path, vendorRoot));
- const adapted = adaptItabSidebarModule(path, bytes).toString();
- assert.ok(adapted.includes('ddli-settings-account-icon'));
- assert.ok(adapted.includes('r.userInfo._id&&r.userInfo.avatar'));
- assert.ok(adapted.includes('shape:"square"'));
- assert.ok(!adapted.includes('ddli-settings-login-btn'));
+ const source = adaptItabSidebarModule(path, bytes).toString();
+ const render = new vm.Script(source.slice(source.indexOf('C("div",{class:"ddli-settings-account"}'),source.indexOf(',e[5]||(e[5]=C("p",{class:"bb w-full"}')));
+ const node=(type,props,children)=>({type,props,children});
+ for(const signedIn of [false,true]){
+  const userInfo=signedIn?{_id:'member',username:'小林',avatar:'/member.png'}:{};
+  const actions=[];
+  const row=render.runInNewContext({C:node,x:node,u:'avatar',j:x=>x,w:String,t:{activeComp:{id:'account'}},
+   r:{userInfo,tabClick:tab=>actions.push(tab.id),loginHandle:()=>actions.push('login')}});
+  const [button]=row.children,[icon,name]=button.children;
+  assert.equal(button.type,'button');assert.equal(name.children,signedIn?'小林':'个人信息');
+  if(signedIn){assert.equal(icon.type,'avatar');assert.equal(icon.props.src,userInfo.avatar);}
+  else assert.equal(icon.props['aria-hidden'],'true');
+  button.props.onClick();assert.deepEqual(actions,[signedIn?'account':'login']);
+ }
 });
 
