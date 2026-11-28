@@ -31,8 +31,10 @@ import {
 } from './commerce.mjs';
 import {
   createCandidate, uploadPackage, submitForReview, listReviews, createPreviewTicket,
-  consumePreviewTicket, activeRelease,
+  consumePreviewTicket, activeRelease, listCreatorApps, listCreatorReleases, creatorRelease,
+  creatorApp, updateCreatorApp, updateCandidate,
 } from './publication.mjs';
+import {readCreatorAgreement, signCreatorAgreement, assertCreatorQualified, createCreatorApp} from './creator-agreement.mjs';
 import {listModels, getBudgets, getCharge} from './ai-budget.mjs';
 import {getJob, listJobs} from './jobs.mjs';
 import {csrfFor} from '../../../webos/ddli-api/src/lib/contracts.mjs';
@@ -441,8 +443,52 @@ const ROUTES = [
   // Creator surface. Publishing is not here: an approval and a push live
   // behind the admin API, and a creator route that could publish would make the
   // review queue optional.
+  ['GET', '/api/v1/creator/agreement', async (ctx) => {
+    if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
+    return json(200, {data: await readCreatorAgreement(ctx.env, {actorId: ctx.actorId})});
+  }],
+  ['POST', '/api/v1/creator/agreement', async (ctx) => {
+    if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
+    const body = await ctx.request.json().catch(() => null);
+    return json(200, {data: await signCreatorAgreement(ctx.env, {actorId: ctx.actorId, version: body?.version, sha256: body?.sha256})});
+  }],
+  ['GET', '/api/v1/creator/apps/:appId', async ctx => json(200, {data: await creatorApp(ctx.env, {actorId:ctx.actorId,appId:ctx.params.appId})})],
+  ['PUT', '/api/v1/creator/apps/:appId', async ctx => {
+    await assertCreatorQualified(ctx.env, {actorId:ctx.actorId});
+    return json(200, {data:await updateCreatorApp(ctx.env,{actorId:ctx.actorId,appId:ctx.params.appId,input:await ctx.request.json().catch(()=>null)})});
+  }],
+  ['PUT', '/api/v1/creator/releases/:id', async ctx => {
+    await assertCreatorQualified(ctx.env, {actorId:ctx.actorId});
+    return json(200, {data:await updateCandidate(ctx.env,{actorId:ctx.actorId,releaseId:ctx.params.id,input:await ctx.request.json().catch(()=>null)})});
+  }],
+  ['GET', '/api/v1/creator/apps', async (ctx) => {
+    if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
+    return json(200, {data: await listCreatorApps(ctx.env, {actorId: ctx.actorId})});
+  }],
+  ['POST', '/api/v1/creator/apps', async (ctx) => {
+    if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
+    await assertCreatorQualified(ctx.env, {actorId: ctx.actorId});
+    const body = await ctx.request.json().catch(() => null);
+    return json(201, {data: await createCreatorApp(ctx.env, {actorId: ctx.actorId, input: body || {}})});
+  }],
+
+  ['GET', '/api/v1/creator/apps/:appId/releases', async (ctx) => {
+    if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
+    return json(200, {data: await listCreatorReleases(ctx.env, {
+      actorId: ctx.actorId, appId: ctx.params.appId,
+    })});
+  }],
+
+  ['GET', '/api/v1/creator/releases/:id', async (ctx) => {
+    if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
+    return json(200, {data: await creatorRelease(ctx.env, {
+      actorId: ctx.actorId, releaseId: ctx.params.id,
+    })});
+  }],
+
   ['POST', '/api/v1/creator/releases', async (ctx) => {
     if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
+    await assertCreatorQualified(ctx.env, {actorId: ctx.actorId});
     const body = await ctx.request.json().catch(() => null);
     return json(201, {
       data: await createCandidate(ctx.env, {
@@ -455,6 +501,7 @@ const ROUTES = [
   // that has been re-encoded is 33% larger and has to be held twice.
   ['PUT', '/api/v1/creator/releases/:id/package', async (ctx) => {
     if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
+    await assertCreatorQualified(ctx.env, {actorId: ctx.actorId});
     const declared = Number(ctx.request.headers.get('Content-Length') || 0);
     if (declared > MAX_PACKAGE_BYTES) {
       throw Object.assign(new Error('包体积超出上限'), {status: 413, code: 'PACKAGE_TOO_LARGE'});
@@ -471,15 +518,16 @@ const ROUTES = [
   }],
 
   ['POST', '/api/v1/creator/releases/:id/submit', async (ctx) => {
-    if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
+    await assertCreatorQualified(ctx.env, {actorId: ctx.actorId});
     return json(200, {
       data: await submitForReview(ctx.env, {actorId: ctx.actorId, releaseId: ctx.params.id}),
     });
   }],
 
   ['GET', '/api/v1/creator/releases/:id/reviews', async (ctx) => {
+    await assertCreatorQualified(ctx.env, {actorId: ctx.actorId});
     if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
-    return json(200, {data: await listReviews(ctx.env, {releaseId: ctx.params.id})});
+    return json(200, {data: await listReviews(ctx.env, {releaseId: ctx.params.id, creatorId: ctx.actorId})});
   }],
 
   ['POST', '/api/v1/creator/releases/:id/preview-tickets', async (ctx) => {

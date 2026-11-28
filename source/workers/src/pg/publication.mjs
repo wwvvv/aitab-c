@@ -28,7 +28,7 @@ import {randomBytes, randomUUID, createHash} from 'node:crypto';
 import {withClient, transaction, setLocal} from '../db/pg.mjs';
 import {signRequest, assertObjectKey} from '../storage/sigv4.mjs';
 import {inspectPackage, assertInspectable} from '../packages/inspect.mjs';
-import {runtimeOrigin, framePolicy} from '../runtime/domain.mjs';
+import {hostOrigin, runtimeOrigin, framePolicy} from '../runtime/domain.mjs';
 
 const PREVIEW_TTL_MS = 30 * 60 * 1000;
 const PREVIEW_PATH_PREFIX = '/preview/';
@@ -69,6 +69,7 @@ function releaseView(row) {
     packageBytes: row.package_bytes === null ? null : Number(row.package_bytes),
     manifest: row.manifest || null,
     report: row.report || null,
+    nicknameAuth: row.nickname_auth === true,
     submittedAt: row.submitted_at ? new Date(row.submitted_at).toISOString() : null,
     approvedAt: row.approved_at ? new Date(row.approved_at).toISOString() : null,
     publishedAt: row.published_at ? new Date(row.published_at).toISOString() : null,
@@ -77,7 +78,7 @@ function releaseView(row) {
 
 const RELEASE_COLUMNS = `release_id, app_id, version, channel, status, artifact_hash,
   manifest, manifest_hash, package_bytes, package_upload_id, report,
-  submitted_at, approved_at, published_at`;
+  submitted_at, approved_at, published_at, nickname_auth`;
 
 async function loadRelease(client, releaseId, {forUpdate = false} = {}) {
   const {rows} = await client.query(
@@ -118,45 +119,107 @@ function packageKey({appId, version, channel, releaseId}) {
 export async function createCandidate(env, {actorId, input = {}, requestId}) {
   if (!actorId) throw reject(401, '未登录');
   const appId = String(input.appId || '');
-  if (!/^[a-z][a-z0-9.-]{2,95}$/.test(appId)) throw badInput('应用标识不正确');
+  if (!/^[a-z][a-z0-9.-]{2,95}$/.test(appId) || appId === 'preview') throw badInput('应用标识不正确');
+  if (input.channel && input.channel !== 'stable') throw badInput('仅支持 stable');
+  const nicknameAuth = input.nicknameAuth === true;
   const version = readVersion(input.version);
   const channel = readChannel(input.channel);
 
   return withClient(env, async (client) => {
     await assertOwner(client, {actorId, appId});
     const releaseId = `rel-${appId}-${version}-${channel}-${randomBytes(4).toString('hex')}`;
-
     const {rows} = await client.query(
       `INSERT INTO aitab_lite.catalog_releases
-         (release_id, app_id, version, channel, status)
-       VALUES ($1,$2,$3,$4,'candidate')
+         (release_id, app_id, version, channel, status, nickname_auth)
+       VALUES ($1,$2,$3,$4,'candidate',$5)
        ON CONFLICT (app_id, version, channel) DO NOTHING
        RETURNING ${RELEASE_COLUMNS}`,
-      [releaseId, appId, version, channel],
+      [releaseId, appId, version, channel, nicknameAuth],
     );
-
     if (!rows.length) {
       const {rows: existing} = await client.query(
         `SELECT ${RELEASE_COLUMNS} FROM aitab_lite.catalog_releases
           WHERE app_id = $1 AND version = $2 AND channel = $3`,
         [appId, version, channel],
       );
-      throw conflict(
-        `该版本已存在（状态 ${existing[0]?.status}）：修改内容请递增版本号`,
-        'RELEASE_VERSION_EXISTS',
-      );
+      throw conflict(`该版本已存在（状态 ${existing[0]?.status}）：修改内容请递增版本号`, 'RELEASE_VERSION_EXISTS');
     }
-
-    if (input.projectName) {
-      await client.query(
-        `INSERT INTO aitab_lite.creator_projects (id, owner_id, app_id, engine, name)
-         VALUES ($1,$2,$3,'manual',$4)
-         ON CONFLICT (owner_id, app_id) DO NOTHING`,
-        [randomUUID(), actorId, appId, String(input.projectName).slice(0, 120)],
-      );
-    }
-
     return {...releaseView(rows[0]), requestId};
+  });
+}
+
+export async function listCreatorReleases(env, {actorId, appId = ''}) {
+  if (!actorId) throw reject(401, '未登录');
+  return withClient(env, async (client) => {
+    const {rows} = await client.query(
+      `SELECT ${RELEASE_COLUMNS} FROM aitab_lite.catalog_releases r
+        WHERE EXISTS (SELECT 1 FROM aitab_lite.catalog_apps a WHERE a.app_id=r.app_id AND a.developer_id=$1) AND r.app_id=$2
+       ORDER BY r.release_id DESC`,
+      [actorId, appId],
+    );
+    return {items: rows.map(releaseView)};
+  });
+}
+
+export async function creatorRelease(env, {actorId, releaseId}) {
+  if (!actorId) throw reject(401, '未登录');
+  return withClient(env, async (client) => {
+    const release = await loadRelease(client, releaseId);
+    await assertOwner(client, {actorId, appId: release.app_id});
+    return releaseView(release);
+  });
+}
+
+const APP_FIELDS = {name:'name',kind:'kind',summary:'summary',description:'description',iconUrl:'icon_url',coverUrl:'cover_url',tags:'tags',visibility:'visibility'};
+const APP_VIEW = 'app_id AS "appId",name,kind,summary,description,icon_url AS "iconUrl",cover_url AS "coverUrl",tags,visibility,status';
+
+export async function creatorApp(env, {actorId, appId}) {
+  return withClient(env, async client => {
+    const {rows} = await client.query(`SELECT ${APP_VIEW} FROM aitab_lite.catalog_apps WHERE developer_id=$1 AND app_id=$2`, [actorId,appId]);
+    if (!rows.length) throw notFound();
+    return rows[0];
+  });
+}
+
+export async function updateCreatorApp(env, {actorId, appId, input}) {
+  const fields = Object.entries(input || {});
+  if (!fields.length || fields.some(([key]) => !Object.hasOwn(APP_FIELDS,key))) throw badInput('应用资料字段不正确');
+  for (const [key,v] of fields) {
+    if (key === 'tags' ? !Array.isArray(v) || v.some(t=>typeof t!=='string') : typeof v!=='string') throw badInput('应用资料类型不正确');
+    if ((key==='name' && (!v.trim() || v.length>120)) || (key==='summary' && v.length>400) || (key==='description' && v.length>20000)
+      || (key==='kind' && !['app','game'].includes(v)) || (key==='visibility' && !['private','public','invitation'].includes(v))) throw badInput('应用资料不符合要求');
+    if ((key==='iconUrl' || key==='coverUrl') && v && (!v.startsWith('/') || v.startsWith('//') || v.includes('\\'))) throw badInput('图片必须使用平台文件路径');
+  }
+  return withClient(env, async client => {
+    await assertOwner(client,{actorId,appId});
+    const assignments=fields.map(([key],i)=>`${APP_FIELDS[key]}=$${i+3}`);
+    const {rows}=await client.query(`UPDATE aitab_lite.catalog_apps SET ${assignments.join(',')}, updated_at=now() WHERE developer_id=$1 AND app_id=$2 AND status='draft' RETURNING ${APP_VIEW}`, [actorId,appId,...fields.map(([,v])=>v)]);
+    if (!rows.length) throw conflict('仅可修改草稿资料','APP_STATE');
+    return rows[0];
+  });
+}
+
+export async function updateCandidate(env, {actorId, releaseId, input}) {
+  if (typeof input?.nicknameAuth!=='boolean' || Object.keys(input).length!==1) throw badInput('候选版本资料不正确');
+  return withClient(env, client=>transaction(client,async tx=>{
+    const release=await loadRelease(tx,releaseId,{forUpdate:true});
+    await assertOwner(tx,{actorId,appId:release.app_id});
+    if (!['candidate','changes_requested'].includes(release.status)) throw conflict('不可修改非候选版本','RELEASE_STATE');
+    const {rows}=await tx.query(`UPDATE aitab_lite.catalog_releases SET nickname_auth=$2,updated_at=now() WHERE release_id=$1 RETURNING ${RELEASE_COLUMNS}`, [releaseId,input.nicknameAuth]);
+    return releaseView(rows[0]);
+  }));
+}
+
+export async function listCreatorApps(env, {actorId}) {
+  if (!actorId) throw reject(401, '未登录');
+  return withClient(env, async (client) => {
+    const {rows} = await client.query(
+      `SELECT app_id, kind, name, summary, description, icon_url, cover_url,
+              tags, visibility, status
+         FROM aitab_lite.catalog_apps WHERE developer_id = $1 ORDER BY created_at DESC`,
+      [actorId],
+    );
+    return {items: rows};
   });
 }
 
@@ -299,6 +362,12 @@ export async function claimReview(env, {reviewerId, releaseId}) {
 // the decision; the review is about those bytes, whatever the row says later.
 export async function decideReview(env, {reviewerId, releaseId, input = {}}) {
   if (!reviewerId) throw reject(401, '未登录');
+  const checklist = input.checklist ?? {};
+  if (!checklist || typeof checklist !== 'object' || Array.isArray(checklist)
+      || Object.entries(checklist).some(([k,v]) => !/^[1-8]$/.test(k) || typeof v !== 'boolean')) {
+    throw badInput('审核清单格式不正确');
+  }
+
   const decision = String(input.decision || '');
   if (!['approve', 'request_changes', 'reject'].includes(decision)) {
     throw badInput('审核结论只能是 approve / request_changes / reject');
@@ -317,6 +386,10 @@ export async function decideReview(env, {reviewerId, releaseId, input = {}}) {
       if (!release.artifact_hash || !release.manifest_hash) {
         throw conflict('版本缺少摘要，无法绑定审核', 'RELEASE_INCOMPLETE');
       }
+      if (decision === 'approve') {
+        const required = release.manifest?.kind === 'app' ? [1,2,3,4,6,7,8] : [1,2,3,4,5,6,7,8];
+        if (required.some(key => checklist[key] !== true)) throw badInput('审核清单尚未完成');
+      }
       // Devices can only be claimed for a release whose targets the operator
       // actually ran. The evidence list is stored as given, so a later audit can
       // see what was checked rather than only that something was.
@@ -333,18 +406,21 @@ export async function decideReview(env, {reviewerId, releaseId, input = {}}) {
         }
       }
 
+      if (decision === 'approve' && release.report?.hasSubmitScore && !release.nickname_auth) {
+        throw conflict('排行榜包须启用用户头像昵称授权', 'NICKNAME_AUTH_REQUIRED');
+      }
       const {rows: inserted} = await tx.query(
         `INSERT INTO aitab_lite.release_reviews
            (id, release_id, reviewer_id, decision, comment, artifact_hash,
-            manifest_hash, permissions, devices, device_evidence)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+            manifest_hash, permissions, devices, device_evidence, checklist)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
          ON CONFLICT (release_id, artifact_hash, manifest_hash, decision) DO NOTHING
          RETURNING id`,
         [randomUUID(), releaseId, reviewerId, decision, comment,
           release.artifact_hash, release.manifest_hash,
           JSON.stringify(release.report?.permissions || []),
           JSON.stringify(release.report?.devices || {}),
-          JSON.stringify(evidence)],
+          JSON.stringify(evidence), JSON.stringify(checklist)],
       );
 
       const nextStatus = decision === 'approve' ? 'approved'
@@ -380,11 +456,15 @@ export async function decideReview(env, {reviewerId, releaseId, input = {}}) {
   });
 }
 
-export async function listReviews(env, {releaseId}) {
+export async function listReviews(env, {releaseId, creatorId}) {
   return withClient(env, async (client) => {
+    if (creatorId !== undefined) {
+      const release = await loadRelease(client, releaseId);
+      await assertOwner(client, {actorId: creatorId, appId: release.app_id});
+    }
     const {rows} = await client.query(
       `SELECT id, reviewer_id, decision, comment, artifact_hash, manifest_hash,
-              permissions, devices, device_evidence, created_at
+              permissions, devices, device_evidence, checklist, created_at
          FROM aitab_lite.release_reviews WHERE release_id = $1
         ORDER BY created_at`,
       [releaseId],
@@ -400,6 +480,7 @@ export async function listReviews(env, {releaseId}) {
         permissions: row.permissions,
         devices: row.devices,
         deviceEvidence: row.device_evidence,
+        checklist: row.checklist,
         createdAt: new Date(row.created_at).toISOString(),
       })),
     };
@@ -752,7 +833,7 @@ export async function createPreviewTicket(env, {actorId, releaseId, role}) {
     audience: context.audience,
     role: role || context.audience,
     status: context.release.status,
-    previewUrl: `${origin}${PREVIEW_PATH_PREFIX}${releaseId}/`,
+    previewUrl: `${hostOrigin(env)}/creator/preview/${id}#${secret}`,
     expiresAt: expiresAt.toISOString(),
   };
 }
@@ -780,29 +861,39 @@ export async function consumePreviewTicket(env, {actorId, ticketId, secret}) {
       throw reject(403, '预览票据已过期', 'PREVIEW_EXPIRED');
     }
 
+    const sessionId = randomBytes(32).toString('base64url');
+    const sessionExpiresAt = new Date(Date.now() + PREVIEW_TTL_MS);
     const consumed = await client.query(
-      `UPDATE aitab_lite.preview_tickets SET consumed_at = now()
+      `UPDATE aitab_lite.preview_tickets SET consumed_at = now(), preview_session_hash = $4, preview_session_expires_at = $5
         WHERE id = $1 AND ticket_hash = $2 AND owner_id = $3 AND consumed_at IS NULL
           AND expires_at > now()
         RETURNING release_id, origin, audience`,
-      [ticketId, sha256(Buffer.from(secret)), actorId],
+      [ticketId, sha256(Buffer.from(secret)), actorId, sha256(Buffer.from(sessionId)), sessionExpiresAt],
     );
     if (!consumed.rows.length) throw reject(403, '预览票据无法兑换', 'PREVIEW_REJECTED');
-
     const row = consumed.rows[0];
     return {
       releaseId: row.release_id,
       audience: row.audience,
-      entryUrl: `${row.origin}${PREVIEW_PATH_PREFIX}${row.release_id}/index.html`,
-      // The same policy as a published launch: `allow-scripts` only and the
-      // platform origin as the sole ancestor. No `allow-same-origin`, so a
-      // preview frame is an opaque origin and cannot read platform cookies or
-      // storage.
+      entryUrl: `${row.origin}${PREVIEW_PATH_PREFIX}${sessionId}/index.html`,
+      previewSession: sessionId,
+      expiresAt: sessionExpiresAt.toISOString(),
       framePolicy: framePolicy(env),
-      // Named so a caller cannot mistake it for a launch grant.
       grant: 'preview',
       permissions: [],
     };
+  });
+}
+
+export async function resolvePreviewSession(env, {sessionId}) {
+  if (typeof sessionId !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(sessionId)) return null;
+  return withClient(env, async (client) => {
+    const {rows} = await client.query(
+      `SELECT r.release_id, r.extracted_prefix AS prefix
+         FROM aitab_lite.preview_tickets t JOIN aitab_lite.catalog_releases r USING (release_id)
+        WHERE t.preview_session_hash = $1 AND t.preview_session_expires_at > now()
+          AND r.extracted_prefix IS NOT NULL`, [sha256(Buffer.from(sessionId))]);
+    return rows[0] || null;
   });
 }
 

@@ -4,7 +4,7 @@
 
 ## 1. 统一用户与独立会话
 
-一个 `user_id` 关联 WebOS、Creator 与各应用身份。创作者后台是 `web.aitab.de/creator` 的权限位，复用主站用户会话，不是管理员会话或独立 Origin/client。平台采用维护中的身份实现，选型与版本在 P0 记录；OAuth/OIDC 协议与加密算法使用经过维护的库。标准授权码流程使用 PKCE、state、nonce、精确回调白名单和服务端代码兑换。[AUTH01](SOURCES.md#auth01)
+一个 `user_id` 关联 WebOS、Creator 与各应用身份。`web.aitab.de/creator` 复用普通主站会话；登录用户本人签署创作者协议即可上传，未签约、被封禁或资格被撤销时拒绝上传。open 管理员不授予创作者资格。Creator 不是管理员会话或独立 Origin/client。OAuth/OIDC 使用维护中的库、PKCE、state、nonce、精确回调白名单和服务端代码兑换。[AUTH01](SOURCES.md#auth01)
 
 各可信 Origin 分别建立 host-only、Secure、HttpOnly 会话 Cookie；使用 `__Host-` 前缀时 Path 为 `/`。`web.aitab.de` 的 Creator 路径共享主站会话，但不使用管理员会话。SameSite 按登录流程验证设置，业务写入同时验证 Origin/CSRF。同一注册域的子域可能是 same-site，但仍是不同 origin；SameSite 本身不能替代 CSRF 和资源授权。
 

@@ -20,8 +20,32 @@ import {
   listReviewQueue, claimReview, decideReview, listReviews, publishRelease,
   suspendApp, resumeApp, rollbackApp, listPublicationEvents,
 } from './publication.mjs';
+import {restrictCreator} from './creator-agreement.mjs';
 
+const creatorRestriction = async (ctx, action) => {
+  const memberId = ctx.body?.memberId;
+  const reason = ctx.body?.reason;
+  if (!ctx.body || typeof ctx.body !== 'object' || Array.isArray(ctx.body)
+      || Object.keys(ctx.body).some((key) => !['memberId', 'reason'].includes(key))
+      || typeof memberId !== 'string' || !memberId.trim()
+      || typeof reason !== 'string' || !reason.trim() || reason.length > 1000) {
+    throw badInput();
+  }
+  return {
+    ...(await ctx.creatorRestrictions.restrictCreator(ctx.env, {
+      memberId: memberId.trim(),
+      action,
+      actorId: ctx.actor.memberId,
+      requestId: ctx.requestId,
+      reason: reason.trim(),
+    })),
+    requestId: ctx.requestId,
+  };
+};
+
+const DEFAULT_CREATOR_RESTRICTIONS = Object.freeze({restrictCreator});
 const DEFAULT_REGISTRATION = Object.freeze({getRegistration, setRegistration});
+
 
 const json = (status, body) => Response.json(body, {
   status,
@@ -85,6 +109,15 @@ const ROUTES = [
     })),
     requestId: ctx.requestId,
   })],
+
+  // Creator qualification is opt-in via the signed agreement. Admins may only
+  // restrict it; these routes intentionally expose no activation operation.
+  ['POST', '/open/api/v1/creators/ban', 'admin.creator.restrict',
+    async (ctx) => creatorRestriction(ctx, 'ban')],
+
+  ['POST', '/open/api/v1/creators/revoke', 'admin.creator.restrict',
+    async (ctx) => creatorRestriction(ctx, 'revoke')],
+
 
   // Review queue. A reviewer reads the report produced at upload, not a
   // description written by the uploader.
@@ -181,6 +214,7 @@ export function createAdminApi({
   resolveAccessActor = resolveActor,
   authorizeOperation = authorize,
   registration = DEFAULT_REGISTRATION,
+  creatorRestrictions = DEFAULT_CREATOR_RESTRICTIONS,
 }) {
   if (typeof csrfSecret !== 'string' || csrfSecret.length < 32) {
     throw new Error('WORKER_CONFIGURATION_INVALID');
@@ -249,7 +283,7 @@ export function createAdminApi({
 
         const data = await route.handler({
           env, actor, request, url, params: route.params, requestId, body,
-          csrfToken, csrfSecret, registration,
+          csrfToken, csrfSecret, registration, creatorRestrictions,
         });
         return json(200, {data});
       } catch (error) {

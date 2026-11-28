@@ -120,10 +120,11 @@ async function loadFacts(client, {actorId, appId, device}) {
 
 // Resolution answer shared by the resolve and ticket endpoints, so a ticket can
 // never be minted for a state the resolve endpoint would not allow.
-async function decide(client, {env, actorId, appId, device}) {
+async function decide(client, {env, actorId, appId, device, issuing = false}) {
   const loaded = await loadFacts(client, {actorId, appId, device});
   if (!loaded) throw notFound();
   const {row, facts} = loaded;
+  if (issuing && row.display === 'page') throw notFound();
   facts.releasedCompatibleClient = hasReleasedClient(device);
   const internal = resolveAccess(facts);
   const status = publicStatus(internal);
@@ -173,7 +174,7 @@ export async function issueTicket(env, {actorId, appId, device}) {
   const origin = runtimeOrigin(env);
 
   return withClient(env, async (client) => {
-    const {internal, body} = await decide(client, {env, actorId, appId, device: wanted});
+    const {internal, body} = await decide(client, {env, actorId, appId, device: wanted, issuing: true});
     if (!canLaunch(internal)) {
       throw Object.assign(new Error(body.message || '当前不可启动'), {
         status: 409, code: 'NOT_LAUNCHABLE', resolveStatus: body.status,
@@ -190,7 +191,7 @@ export async function issueTicket(env, {actorId, appId, device}) {
       // tabs could each hold a usable ticket for the same frame.
       await tx.query(
         `UPDATE aitab_lite.launch_tickets SET consumed_at = now()
-          WHERE owner_id = $1 AND app_id = $2 AND consumed_at IS NULL`,
+          WHERE owner_id = $1 AND app_id = $2 AND display <> 'page' AND consumed_at IS NULL`,
         [actorId, appId],
       );
       await tx.query(

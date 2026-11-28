@@ -55,6 +55,7 @@ function scanText(files, readEntry) {
   const warnings = [];
   let scanned = 0;
   let bounded = false;
+  let hasSubmitScore = false;
   for (const entry of files) {
     if (!SCANNED_EXTENSIONS.has(extension(entry.name))) continue;
     if (scanned >= SCAN_MAX_FILES) { bounded = true; break; }
@@ -63,6 +64,7 @@ function scanText(files, readEntry) {
     try { text = readEntry(entry).toString('utf8'); }
     catch { errors.push({code: 'SCAN_UNAVAILABLE', path: entry.name, message: '无法读取文件以完成安全扫描'}); continue; }
     scanned++;
+    if (!hasSubmitScore && /\bsubmitScore\b/.test(text)) hasSubmitScore = true;
     // Ignore the standard SVG namespace only when it is declared as xmlns.
     const scrubbed = extension(entry.name) === '.svg'
       ? text.replace(/(<[a-z][\w:.-]*(?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s+xmlns(?::[\w.-]+)?\s*=\s*(["'])http:\/\/www\.w3\.org\/(?:2000\/svg|1999\/xlink)\2/gi, '$1')
@@ -77,7 +79,7 @@ function scanText(files, readEntry) {
     if (/\bjavascript\s*:/i.test(text)) errors.push({code: 'JAVASCRIPT_URL', path: entry.name, message: '不允许 javascript: URL'});
     for (const [code, pattern] of WARN_PATTERNS) if (pattern.test(text)) warnings.push({code, path: entry.name, message: `检测到可能受限制的 API：${code}`});
   }
-  return {errors, warnings, scanned, bounded};
+  return {errors, warnings, scanned, bounded, hasSubmitScore};
 }
 
 export function inspectPackage(buffer, {expected = {}} = {}) {
@@ -107,6 +109,7 @@ export function inspectPackage(buffer, {expected = {}} = {}) {
     entry: {name: manifest.entry, size: entryFile.size},
     entries: directory.files.map(({name, size, method}) => ({name, size, method})),
     counts: {entries: directory.entries.length, files: directory.files.length, totalBytes: directory.totalBytes, scanned: scan.scanned, hasWasm: false},
+    hasSubmitScore: scan.hasSubmitScore,
     limits: {maxEntries: MAX_ENTRIES, maxFileBytes: MAX_FILE_BYTES, maxTotalBytes: MAX_TOTAL_BYTES},
     external: errors.filter((item) => item.code === 'PACKAGE_EXTERNAL_LINKS').map((item) => ({file: item.path, host: '', url: item.message})),
     devices: manifest.devices, permissions: manifest.permissions, errors, warnings,

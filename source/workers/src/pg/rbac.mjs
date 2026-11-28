@@ -25,7 +25,7 @@ const PERMISSIONS = Object.freeze({
   'admin.app.review': ['platform_admin', 'app_reviewer'],
   'admin.publish.control': ['platform_admin', 'operations'],
   'admin.refund.issue': ['platform_admin', 'finance'],
-  'admin.support.lookup': ['platform_admin', 'support'],
+  'admin.creator.restrict': ['platform_admin'],
   // The registration switch decides who may create an account, so it is an
   // operational control rather than support tooling.
   'admin.settings.registration': ['platform_admin', 'operations'],
