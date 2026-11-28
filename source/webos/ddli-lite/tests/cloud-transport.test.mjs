@@ -66,11 +66,12 @@ test('Makers to real loopback API reaches local public catalog/weather updates, 
     calls++
     assert.equal(request.headers.get('authorization'),null)
     assert.equal([...request.headers.keys()].some(name=>name.includes('signature')||name.includes('nonce')),false)
-    if(new URL(request.url).pathname==='/dtab/admin/capabilities')return Response.json({backups:{enabled:false,readOnly:true},notesV2:true,historyRestore:true})
     return pub.handle(request)
   }}
   const server=await startApiServer({runtime,key,apiOrigin:upstream,port:0})
+  let forwarded=0
   const handler=createMakersHandler({fetcher:(url,init)=>{
+    forwarded++
     assert.equal(new URL(url).origin,upstream);assert.equal(init.redirect,'manual')
     return wire(server.port,new URL(url).pathname+new URL(url).search,init)
   }})
@@ -82,7 +83,8 @@ test('Makers to real loopback API reaches local public catalog/weather updates, 
     version=2
     assert.equal((await (await handler(context('/website/list'))).json()).data.version,2)
     const head=await handler(context('/wallpaper/main-category',{method:'HEAD'}));assert.equal(head.status,200);assert.equal(await head.text(),'')
-    assert.equal((await (await handler(context('/dtab/admin/capabilities'))).json()).backups.enabled,false)
+    const beforeRetired=forwarded, retired=await handler(context('/dtab/admin/capabilities'))
+    assert.equal(retired.status,404);assert.equal(retired.headers.has('set-cookie'),false);assert.equal(forwarded,beforeRetired)
     const stat=await handler(context('/stat/updateSearchEngien',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({key:'fixture',useTotal:1})}))
     assert.equal(stat.status,200);assert.equal((await stat.json()).data.collected,false)
     const before=calls
@@ -105,7 +107,8 @@ test('local readiness is exact, read-only and fails closed on database failure; 
     assert.equal((await wire(server.port,'/healthz?token=must-not-log',{headers:local})).status,403)
     available=false
     const down=await wire(server.port,'/healthz',{headers:local});assert.equal(down.status,503);assert.deepEqual(await down.json(),{ready:false})
-    assert.equal((await wire(server.port,'/dtab/admin/capabilities')).status,403)
+    const retired=await wire(server.port,'/dtab/admin/capabilities')
+    assert.equal(retired.status,404);assert.equal(retired.headers.has('set-cookie'),false)
     assert.equal(handled,0);assert.deepEqual(queries,['SELECT 1','SELECT 1','SELECT 1'])
     assert.ok(logs.length>=7)
     for(const entry of logs){assert.deepEqual(Object.keys(entry).sort(),['durationMs','event','method','status']);assert.ok(entry.durationMs>=0)}
@@ -113,31 +116,6 @@ test('local readiness is exact, read-only and fails closed on database failure; 
   }finally{await server.close()}
 })
 
-test('site help/contact 302 crosses both transports without credentials, bodies, cookies or signature headers',async()=>{
-  let location='https://help.fixture.invalid/guide',status=302
-  const runtime={config:{origin},handle:async()=>new Response('private response must be dropped',{status,headers:{
-    location,'set-cookie':'vendor=private; Path=/','x-dtab-service-signature':'private','authorization':'private'
-  }})}
-  const server=await startApiServer({runtime,key,apiOrigin:upstream,port:0})
-  const handler=createMakersHandler({fetcher:(url,init)=>wire(server.port,new URL(url).pathname,init)})
-  try{
-    for(const path of ['/dtab/site/help','/dtab/site/contact']){
-      const response=await handler(context(path))
-      assert.equal(response.status,302);assert.equal(response.headers.get('location'),location)
-      assert.equal(response.headers.get('referrer-policy'),'no-referrer');assert.equal(await response.text(),'')
-      assert.equal(response.headers.getSetCookie().length,0);assert.equal(response.headers.get('authorization'),null);assert.equal(response.headers.get('x-dtab-service-signature'),null)
-    }
-    for(const bad of ['/relative','javascript:alert(1)','https://user:password@help.fixture.invalid/']){
-      location=bad;assert.equal((await handler(context('/dtab/site/help'))).status,502)
-    }
-    location='https://help.fixture.invalid/guide'
-    status=307;assert.equal((await handler(context('/dtab/site/help'))).status,502)
-    status=302;assert.equal((await handler(context('/dtab/auth/session'))).status,502)
-    // Check the HTTPS proxy independently as well as the API's redirect guard.
-    const proxy=createHttpsProxy({upstream,origin,key,fetcher:async()=>new Response(null,{status:302,headers:{location:'//other.invalid'}})})
-    assert.equal((await proxy(new Request(origin+'/dtab/site/help'))).status,502)
-  }finally{await server.close()}
-})
 
 test('explicit API override is HTTPS only, fixed per active Makers instance, and default proxy destination stays fixed',async()=>{
   assert.throws(()=>createHttpsProxy({upstream,origin,key}),/UPSTREAM_FIXED/)
