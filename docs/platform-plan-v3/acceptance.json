@@ -821,7 +821,7 @@
       "stage": "P8",
       "title": "审核清单",
       "expected": "清单 8 项可勾选并落库；`kind=game` 缺“首关可玩”不能通过；包内有 `submitScore` 而未勾选昵称授权，自动项 3 不通过",
-      "status": "pending",
+      "status": "passed",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
