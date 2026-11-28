@@ -315,7 +315,7 @@ Access-Control-Allow-Origin: *        （仅静态文件响应；无凭证；不
 - 建议使用 `__Host-` 前缀（同时要求 `Secure`、`Path=/`、不写 Domain）。
 - `open.aitab.de` 的管理员会话与 `web.aitab.de` 的用户/创作者会话互相独立，不能共用。
 - 从 `app.aitab.de` 发出的任何请求（页面、子资源、XHR）携带的主站会话 Cookie 数为 0，管理后台会话 Cookie 数也为 0。
-- 运行域自己不写会话 Cookie。
+- 运行域不写主站或管理会话 Cookie。仅私有运行可写独立短时 `__Secure-aitab_run`：host-only（无 Domain）、Path 限定该次启动的应用与版本，`Secure; HttpOnly; SameSite=None; Partitioned`。主站认证后的单次表单交接换取运行凭据；每个私有文件请求须同时出示独立路径凭据与匹配 Cookie，重新核对原登录会话及使用资格。预览不使用此 Cookie；不放宽 sandbox。
 
 ## 9. `window.aitab` SDK（与小红书 `window.xhs` 一一对应）
 
@@ -687,7 +687,7 @@ CORS：用户 API 白名单去掉 旧独立创作者域，仅 `https://web.aitab
 | P8-26 | zip 走原窗口路径 | `resolveAppFrame` 对合法运行域地址返回 `{kind:'zip',src}`，非法地址返回 `null`；宿主按目录指针或预览会话拼地址，不采用桌面记录里未经校验的 `iframeSrc`；`restored-tool-frame.mjs` 对 `zip` 使用运行域地址、`sandbox` 恰为 `allow-scripts`、`referrerpolicy=no-referrer`；`external` 分支行为不变 | 新增（连续原项目） |
 | P8-27 | 登录门沿用 | 需要登录的 zip 应用未登录时被 `app-login-gate` 拦住；登录后可打开；`resolveAppFrame` 能识别 zip 地址，不会被门误判为“应用失效” | 新增（连续原项目） |
 | P8-28 | 无打开外链入口 | zip 应用内 `window.open` 无效（无 `allow-popups`）；SDK 没有打开外链的方法；宿主不得把 zip 消息转到 `web-compat.js` 的 `window.open`；`web-compat.js` 的 `openUrl` 行为不变 | 新增（连续原项目） |
-| P8-29 | 会话 Cookie 只绑自己的主机 | `web.aitab.de` 与 `open.aitab.de` 下发的会话 Cookie 均为 host-only，响应头 Set-Cookie 不出现 `Domain=.aitab.de` 或 `Domain=aitab.de`；建议带 `__Host-` 前缀。从 `app.aitab.de` 发出的请求携带的主站会话数为 0、管理后台会话数为 0；运行域响应不设置会话 Cookie | 新增 |
+| P8-29 | 主站、管理和私有运行凭证隔离 | 主站及管理会话 Cookie 均为 host-only，运行域不得收到二者。公开与预览响应不设会话 Cookie。仅私有运行交换可按 §8.5 写独立短期运行 Cookie；缺少或错配时无文件响应。 | 新增 |
 | P8-30 | 云存储：新增与查询 | `addCloudStorage` 返回按位置对应的 `{id,status}`，id 为 24 位十六进制；`queryCloudStorage` 三种模式（`ids` 点查要求 `collection` 且无分页字段 / 单 collection 分页 / 跨 collection 分页）；`limit` 默认 20；末页无 `nextCursor`；游标版本变更后旧游标失效；读取失败整次 reject | 新增 |
 | P8-31 | 云存储：更新与删除 | `updateCloudStorage` 整行覆盖（未提交字段不保留）、无版本校验后写覆盖；同批重复 id 被拒；`removeCloudStorage` 幂等（不存在也成功）；重复 id 在 SDK 本地 10001 且未发请求 | 新增 |
 | P8-32 | 云存储：批量、配额与逐项状态 | 100 条通过、101 条 1002；`content` 65536 字节通过、65537 字节 1003；`content` 传字符串本地报错；批量不包事务，注入一条失败后其余条目仍写入且响应码 2003；注入连接中断得到 `UNKNOWN` 与 2004 | 新增 |

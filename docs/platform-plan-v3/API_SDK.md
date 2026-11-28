@@ -102,6 +102,8 @@
 
 `POST /api/v1/runtime/tickets` 对实际目录中 `display=page` 的目标返回 404，不新签票、不吊销已有票据；同应用改为请求其他可用目标，也不得使历史 `page` 票据提前失效。旧票保留原到期时间和一次兑换限制。
 
+主站 `POST /api/v1/runtime/private-launch`：登录会话及 CSRF 必须有效，输入 `{appId,version}`；响应 `data` 含 `launchId,bootstrapSecret,bootstrapUrl,expiresAt`。父页面把两项凭据以表单 POST 交接到独立运行域 `/run/bootstrap`，目标为沙箱 iframe。交换只能使用一次，返回 303；后续文件必须同时匹配该次启动的路径和运行 Cookie。授权不匹配、注销、过期或撤销后文件读取均拒绝；私有文件响应 `Cache-Control: private, no-store`。禁止把交换密钥放进链接、日志或浏览器存储。
+
 第三方 zip 应用使用 `window.aitab`，不使用通用平台 SDK 的其他能力。其方法、参数、返回字段、错误码和配额与 CREATOR_PUBLISHING.md 第 9 节逐项对应 `window.xhs`；桌面宿主页桥接调用平台 API，应用自身无网络请求能力。
 
 | SDK 能力 | 平台路径 | 说明 |

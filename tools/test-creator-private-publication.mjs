@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {runtimeResponse} from '../source/workers/src/runtime/response.mjs';
 import {readPublicPackage} from '../source/workers/src/runtime/published.mjs';
+import {privateDelivery} from '../source/workers/src/runtime/private-delivery.mjs';
+import {createPgApi} from '../source/workers/src/pg/router.mjs';
 import {buildZip, manifest} from './p8-package.mjs';
 import {withClient} from '../source/workers/src/db/pg.mjs';
 import {createCandidate, uploadPackage, submitForReview, decideReview, publishRelease, activeRelease} from '../source/workers/src/pg/publication.mjs';
@@ -47,4 +49,41 @@ try {
   const publicPage=await fixed(); assert.equal(publicPage.status,200); assert.equal(await publicPage.text(),html);
   await visibility('invitation'); assert.equal((await fixed()).status,404);
   console.log('Published bytes: fixed address private 404, public 200 with approved HTML, invitation 404 after visibility change.');
+  // Exercise real HTTP handlers, not a caller-supplied owner ID. Two members
+  // have independently issued grants; one member's URL alone is not authority.
+  Object.assign(env,{APP_ORIGIN:'https://web.aitab.test',APP_RUNTIME_DOMAIN:'https://app.aitab.test',CORS_USER_ORIGINS:['https://web.aitab.test']});
+  const api=createPgApi({env,csrfSecret:randomBytes(32).toString('hex')});
+  async function memberGrant() {
+    const id=randomUUID(),token=randomBytes(32).toString('base64url'),grantId=randomUUID();
+    await withClient(env,async c=>{
+      await c.query('INSERT INTO aitab_lite.members(id) VALUES($1)',[id]);
+      await c.query("INSERT INTO aitab_lite.sessions(token_hash,member_id,expires_at,revoked) VALUES($1,$2,now()+interval '1 hour',false)",[createHash('sha256').update(token).digest('hex'),id]);
+      await c.query("INSERT INTO aitab_lite.user_apps(owner_id,app_id,source) VALUES($1,$2,'free')",[id,appId]);
+      await c.query("INSERT INTO aitab_lite.access_grants(id,owner_id,app_id,source) VALUES($1,$2,$3,'invitation')",[grantId,id,appId]);
+    });
+    const headers={Cookie:`__Host-aitab_session=${token}`,Origin:env.APP_ORIGIN,'Sec-Fetch-Site':'same-origin'};
+    const session=await api(new Request(env.APP_ORIGIN+'/api/v1/auth/session',{headers}));
+    assert.equal(session.status,200);
+    const {data:{csrfToken}}=await session.json();
+    const launch=await api(new Request(env.APP_ORIGIN+'/api/v1/runtime/private-launch',{method:'POST',headers:{...headers,'X-CSRF-Token':csrfToken,'Content-Type':'application/json'},body:JSON.stringify({appId,version})}));
+    assert.ok(launch.ok,`launch status ${launch.status}`);
+    const {data}=await launch.json();
+    const exchanged=await privateDelivery(new Request(data.bootstrapUrl,{method:'POST',headers:{Origin:env.APP_ORIGIN,'Sec-Fetch-Dest':'iframe'},body:new URLSearchParams({launchId:data.launchId,bootstrapSecret:data.bootstrapSecret})}),env);
+    assert.equal(exchanged.status,303);
+    const cookie=exchanged.headers.get('Set-Cookie');
+    assert.match(cookie,/; Secure; HttpOnly; SameSite=None; Partitioned;/);
+    return {url:new URL(exchanged.headers.get('Location'),env.APP_RUNTIME_DOMAIN),cookie:cookie.split(';')[0],grantId,id,launchId:data.launchId};
+  }
+  const a=await memberGrant(),b=await memberGrant();
+  const read=(url,cookie)=>privateDelivery(new Request(url,{headers:{Cookie:cookie,'Sec-Fetch-Dest':'iframe'}}),env);
+  const ok=await read(a.url,a.cookie);assert.equal(ok.status,200);assert.equal(await ok.text(),html);
+  assert.equal(ok.headers.get('Cache-Control'),'private, no-store');
+  for(const [url,cookie] of [[a.url,b.cookie],[a.url,''],[a.url.href.replace(appId,'another.app'),a.cookie],[a.url.href.replace('/1.0.0/','/2.0.0/'),a.cookie]]){
+    const denied=await read(url,cookie);assert.equal(denied.status,403);assert.equal(denied.headers.get('Cache-Control'),'private, no-store');
+  }
+  await withClient(env,c=>c.query('UPDATE aitab_lite.access_grants SET revoked_at=now() WHERE id=$1',[a.grantId]));
+  assert.equal((await read(a.url,a.cookie)).status,403);
+  await withClient(env,c=>c.query("UPDATE aitab_lite.private_launches SET expires_at=now()-interval '1 second' WHERE launch_hash=$1",[createHash('sha256').update(b.launchId).digest('hex')]));
+  assert.equal((await read(b.url,b.cookie)).status,403);
+  console.log('Private HTTP handlers: owner 200; missing cookie, another user, app, version and revoked invitation all 403; private no-store.');
 } finally { await mf.dispose(); }

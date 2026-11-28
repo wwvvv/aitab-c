@@ -3,6 +3,7 @@ import {handleRequest} from './runtime.mjs';
 import {applyOriginGateway,entryErrorResponse} from './origin-gateway.mjs';
 import {runtimeResponse} from './runtime/response.mjs';
 import {readPublicPackage} from './runtime/published.mjs';
+import {privateDelivery} from './runtime/private-delivery.mjs';
 import {runtimeOrigin} from './runtime/domain.mjs';
 
 
@@ -21,6 +22,7 @@ export default {
    }
    if (incoming.hostname === 'app.aitab.de' || (env.APP_RUNTIME_DOMAIN && incoming.origin === new URL(env.APP_RUNTIME_DOMAIN).origin)) {
     if (incoming.origin !== runtimeOrigin(env)) throw Error('Runtime host misconfigured');
+    if(incoming.pathname.startsWith('/run/')) return await privateDelivery(request,env);
     return await runtimeResponse(request, env, pathname => readPublicPackage(env, pathname));
    }
    const gateway=applyOriginGateway(request,env);
