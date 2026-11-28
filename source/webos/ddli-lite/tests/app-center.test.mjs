@@ -43,6 +43,20 @@ test('desktop and standalone frame renderers fail closed and protect permitted f
   assert.equal(external.props.referrerpolicy,'no-referrer');
 });
 
+test('desktop web compatibility still opens HTTPS links without an opener',async()=>{
+ const vm=await import('node:vm');
+ const compat=await readFile(new URL('../src/browser/web-compat.js',import.meta.url),'utf8');
+ const opened=[];
+ const context=vm.createContext({globalThis:null,location:{origin:'http://desktop.test'},window:{open:(...args)=>opened.push(args)},URL,Promise,queueMicrotask,structuredClone});
+ context.globalThis=context;
+ vm.runInContext(compat,context);
+ const result=await context.chrome.runtime.sendMessage({type:'openUrl',url:'https://example.test/path'});
+ assert.equal(result.ok,true);
+ assert.deepEqual(opened,[['https://example.test/path','_blank','noopener,noreferrer']]);
+ assert.equal((await context.chrome.runtime.sendMessage({type:'openUrl',url:'about:blank'})).ok,false);
+ assert.equal(opened.length,1);
+});
+
 test('installed IDs span groups and nested folders and disappear after the last instance is deleted', () => {
   const app = appCenterCatalog.find(entry => entry.is_live !== false);
   const item = () => ({component: 'appcenterapp', config: {appId: app.id}});
@@ -122,4 +136,46 @@ test('native launch preserves the saved row and reports missing or unavailable i
   assert.equal(open({component:'todo'}),false);
   assert.equal(warnings.pop(),'应用失效');
   assert.equal(opened.length,1);
+});
+
+test('zip host drops wrong frame, origin, token and method before storage access',async()=>{
+ const source=await readFile(new URL('../src/browser/restored-tool-frame.mjs',import.meta.url),'utf8');
+ const code=source.replace(/^import .*;\r?\n/gm,'').replace('export default {','return {');
+ const calls=[];
+ const frame=new Function('h','resolveAppFrame','createIdentityApi','createApiClient','zipStorage',code)(
+  (tag,props,children)=>({tag,props,children}),()=>null,
+  ()=>({session:async()=>({user:{userId:'fixture-user'},csrfToken:'fixture-csrf'})}),
+  ()=>({platform:async path=>path==='/runtime/tickets'
+   ?{appId:'fixture.counter',ticketId:'ticket',secret:'secret',runtimeOrigin:'https://app.aitab.de'}
+   :{appId:'fixture.counter',releaseId:'release',sessionId:'session',bridgeNonce:'nonce',runtimeOrigin:'https://app.aitab.de',entryUrl:'https://app.aitab.de/fixture.counter/1.0.0/',framePolicy:{sandbox:'allow-scripts',frameAncestors:['https://web.aitab.de']}}}),
+  async(...args)=>{calls.push(args);return {value:'stored'};},
+ );
+ const saved={};for(const key of ['window','location','screen','devicePixelRatio'])saved[key]=Object.getOwnPropertyDescriptor(globalThis,key);
+ const listeners=[],outgoing=[],sourceWindow={postMessage:message=>outgoing.push(message)};
+ try{
+  globalThis.window={location:{origin:'https://web.aitab.de'},addEventListener:(name,fn)=>listeners.push(fn)};
+  globalThis.location={href:'https://web.aitab.de/'};
+  globalThis.screen={width:1,height:1};globalThis.devicePixelRatio=1;
+  const vm={$refs:{zipFrame:{clientWidth:1,clientHeight:1,getBoundingClientRect:()=>({top:0}),contentWindow:sourceWindow}},zipSession:0,zip:{}};
+  await frame.methods.startZip.call(vm,'fixture.counter');
+  assert.equal(vm.zip.state,'ready');
+  const receive=listeners[0];
+  const request={aitab:1,id:'request',method:'getStorage',args:{key:'x'},frameToken:vm.zip.token};
+  for(const event of [
+   {source:{postMessage(){}},origin:'null',data:request},
+   {source:sourceWindow,origin:'https://app.aitab.de',data:request},
+   {source:sourceWindow,origin:'null',data:{...request,frameToken:'wrong-token'}},
+   {source:sourceWindow,origin:'null',data:{...request,method:'openUrl'}},
+  ])receive(event);
+  assert.equal(calls.length,0);
+  assert.equal(outgoing.length,0);
+  let resolveReply;const reply=new Promise(resolve=>{resolveReply=resolve;});
+  sourceWindow.postMessage=message=>{outgoing.push(message);if(message.id==='valid-request')resolveReply(message);};
+  receive({source:sourceWindow,origin:'null',data:{...request,id:'valid-request'}});
+  const response=await reply;
+  assert.equal(response.ok,true);
+  assert.equal(calls.length,1);
+ }finally{
+  for(const [key,descriptor] of Object.entries(saved)){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}
+ }
 });

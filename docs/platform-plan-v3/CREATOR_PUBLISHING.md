@@ -71,7 +71,7 @@
 ### 2.3 大小与数量（全部取自现有代码，产品上限待定）
 | 项 | 值 | 来源 |
 |---|---|---|
-| 上传的 zip 本身 | ≤ 210 MiB | `router.mjs` 的 `MAX_PACKAGE_BYTES` |
+| 上传的 zip 本身 | ≤ 210 MiB | `inspect.mjs` 的 `assertPackageSize`；上传路由对声明大小和实际字节数使用同一检查 |
 | 包内条目数 | ≤ 5000 | `zip.mjs` 的 `MAX_ENTRIES` |
 | 单个文件解压后 | ≤ 64 MiB | `MAX_FILE_BYTES` |
 | 解压后总量 | ≤ 200 MiB | `MAX_TOTAL_BYTES` |

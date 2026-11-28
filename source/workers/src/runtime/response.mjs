@@ -13,7 +13,7 @@ export async function runtimeResponse(request, env, readAsset) {
   const policyEnv=asset?.reviewPreview ? {...env,APP_ORIGIN:env.OPEN_REVIEW_ORIGIN} : env;
   if(asset?.reviewPreview && !(policyEnv.APP_ORIGIN==='https://open.aitab.de' ||
     (env.APP_ORIGIN.startsWith('http://') && url.protocol==='http:' && policyEnv.APP_ORIGIN==='http://open.localhost:19444'))) {
-    return new Response(null,{status:403,headers:{'Cache-Control':'no-store'}});
+    return new Response(null,{status:403,headers:{...runtimeHeaders(env),'Cache-Control':'no-store'}});
   }
   const headers = new Headers(runtimeHeaders(policyEnv, {staticFile: Boolean(asset)}));
   headers.set('Cache-Control', 'no-store');

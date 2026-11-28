@@ -757,7 +757,7 @@
       "stage": "P8",
       "title": "包校验",
       "expected": "拒缺失 manifest/入口、`.html` 不是恰好一个、非法路径、`__aitab/` 开头路径、越权外链、超限（条目/单文件/总量/zip）、hash 不匹配；用各超限边界值各一个测试包",
-      "status": "pending",
+      "status": "passed",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -805,7 +805,7 @@
       "stage": "P8",
       "title": "版本冻结",
       "expected": "候选修改使旧审批失效；已发布版本不被新上传覆盖",
-      "status": "pending",
+      "status": "passed",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -837,7 +837,7 @@
       "stage": "P8",
       "title": "预览与二维码",
       "expected": "预览票据 30 分钟、单次兑换；二维码内容含 `#` 后密钥；手机扫码在页内 iframe 运行",
-      "status": "pending",
+      "status": "deferred",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -845,7 +845,7 @@
       "stage": "P8",
       "title": "预览权限分离",
       "expected": "仅上传者与审核人可见；他人、过期、已兑换、旧票均被拒；预览不继承正式运行权限",
-      "status": "pending",
+      "status": "passed",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -853,7 +853,7 @@
       "stage": "P8",
       "title": "运行响应头",
       "expected": "运行域任一响应含 8.1 的 CSP（`sandbox allow-scripts`、`connect-src 'none'`、无 `unsafe-eval`、无 `wasm-unsafe-eval`、`frame-ancestors` 仅主站）、Permissions-Policy 等；静态文件带 `ACAO: *`，API 路径 0 命中 `*`",
-      "status": "pending",
+      "status": "deferred",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -861,7 +861,7 @@
       "stage": "P8",
       "title": "只能在 iframe 里打开",
       "expected": "直接访问（`Sec-Fetch-Dest: document`、缺失）→ 302 到 `web.aitab.de`；`iframe` 值正常；子资源值正常；`Vary` 存在；目标浏览器都发该头；宿主 iframe 属性只有 `allow-scripts`，无 `allow-same-origin`、无 `allow-forms`、无 `allow=\"fullscreen\"`",
-      "status": "pending",
+      "status": "deferred",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -885,7 +885,7 @@
       "stage": "P8",
       "title": "外网请求被拦",
       "expected": "包内页面 `fetch`/XHR（含请求本包文件）、WebSocket、EventSource、外部 img/script/font 全部失败；包内 `<img>`/`<script>`/`<link>` 引用本包文件成功",
-      "status": "pending",
+      "status": "passed",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -893,7 +893,7 @@
       "stage": "P8",
       "title": "SDK 握手与来源",
       "expected": "握手前调用失败且 `errMsg` 为 `...:fail not ready`、无 `errCode`；来源不是该 iframe、origin 不是 `null`、token 错、版本错、方法不在白名单的消息都被丢弃；`window.aitab` 只含已开放方法",
-      "status": "pending",
+      "status": "passed",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -957,7 +957,7 @@
       "stage": "P8",
       "title": "登录门沿用",
       "expected": "需要登录的 zip 应用未登录时被 `app-login-gate` 拦住；登录后可打开；`resolveAppFrame` 能识别 zip 地址，不会被门误判为“应用失效”",
-      "status": "pending",
+      "status": "passed",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -965,7 +965,7 @@
       "stage": "P8",
       "title": "无打开外链入口",
       "expected": "zip 应用内 `window.open` 无效（无 `allow-popups`）；SDK 没有打开外链的方法；宿主不得把 zip 消息转到 `web-compat.js` 的 `window.open`；`web-compat.js` 的 `openUrl` 行为不变",
-      "status": "pending",
+      "status": "passed",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -973,7 +973,7 @@
       "stage": "P8",
       "title": "会话 Cookie 只绑自己的主机",
       "expected": "`web.aitab.de` 与 `open.aitab.de` 下发的会话 Cookie 均为 host-only，响应头 Set-Cookie 不出现 `Domain=.aitab.de` 或 `Domain=aitab.de`；建议带 `__Host-` 前缀。从 `app.aitab.de` 发出的请求携带的主站会话数为 0、管理后台会话数为 0；运行域响应不设置会话 Cookie",
-      "status": "pending",
+      "status": "deferred",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -1005,7 +1005,7 @@
       "stage": "P8",
       "title": "云存储：隔离与创作者不可见",
       "expected": "用户 A 读不到用户 B 的数据；应用 A 读不到应用 B 的数据；换设备同账号可读回；创作者接口、管理后台接口、代码检索中无读取 `rt_cloud_records` 的路径（除 `/runtime/cloud/*`）",
-      "status": "pending",
+      "status": "passed",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -1045,7 +1045,7 @@
       "stage": "P8",
       "title": "限频",
       "expected": "每应用每接口 150 QPS：超限 429 + `errCode 2009`，且发生在鉴权之前（未登录请求超限也得到 2009）；不同应用、不同接口互不影响；批量调用按一次计；实现方式按 O13",
-      "status": "pending",
+      "status": "deferred",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -1053,7 +1053,7 @@
       "stage": "P8",
       "title": "AI 文本",
       "expected": "`createModel().generateText()` 返回 `choices` 与 `request_id`；`messages` 40 条/12000 字符边界；`max_output_tokens` 超 2048 收敛；`temperature` 越界本地 10001；第 101 次当日调用 `AI_QUOTA_EXCEEDED`；未加白 `AI_NOT_ALLOWED`；审核命中 `AI_CONTENT_BLOCKED`；`choices` 为空时示例包不报错；包内、日志、响应中无模型 key",
-      "status": "pending",
+      "status": "passed",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {
@@ -1061,7 +1061,7 @@
       "stage": "P8",
       "title": "服务端不缓存",
       "expected": "所有 `/api/v1/runtime/*` 响应 `Cache-Control: no-store`；代码检索无对用户数据、榜单、API 响应的 KV / Cache API / 内存缓存写入；同一榜单连续两次读取都发生数据库查询；榜单缓存只出现在示例包的应用端代码里",
-      "status": "pending",
+      "status": "passed",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },
     {

@@ -34,8 +34,15 @@ async function saveCheckpoint(content,entry){
   if(entry)entry.hidden=result===null;
   const row=result?.data?.[0];return row?.status==='SUCCESS'?row.id:null;
 }
+let weeklyRankText='',weeklyRankUntil=0;
 async function showRank(output){
-  try{const result=await service('getRankList',{period:'week'});output.hidden=result===null;const rows=result?.data;if(!Array.isArray(rows)){output.textContent='排行榜未开放';return;}output.textContent=rows.map(r=>r.rank+' '+(r.nickname??'匿名')+' '+r.score).join('\\n')||'本周暂无成绩';}
+  try{
+    if(Date.now()<weeklyRankUntil){output.hidden=false;output.textContent=weeklyRankText;return;}
+    const result=await service('getRankList',{period:'week'});output.hidden=result===null;
+    if(!Array.isArray(result?.data)){output.textContent='排行榜未开放';return;}
+    weeklyRankText=result.data.map(r=>r.rank+' '+(r.nickname??'匿名')+' '+r.score).join('\\n')||'本周暂无成绩';
+    weeklyRankUntil=Date.now()+30000;output.textContent=weeklyRankText;
+  }
   catch{output.textContent='暂时无法读取排行榜';}
 }
 async function showAnswer(output,modelName,text){

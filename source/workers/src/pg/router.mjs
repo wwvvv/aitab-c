@@ -34,6 +34,7 @@ import {
   consumePreviewTicket, activeRelease, listCreatorApps, listCreatorReleases, creatorRelease,
   creatorApp, updateCreatorApp, updateCandidate,
 } from './publication.mjs';
+import {assertPackageSize} from '../packages/inspect.mjs';
 import {readCreatorAgreement, signCreatorAgreement, assertCreatorQualified, createCreatorApp} from './creator-agreement.mjs';
 import {listModels, getBudgets, getCharge} from './ai-budget.mjs';
 import {getJob, listJobs} from './jobs.mjs';
@@ -43,10 +44,6 @@ import {stageCreatorMedia} from './creator-media.mjs';
 // A session exists before these two, and no token can be bound yet.
 const PRE_SESSION = new Set(['POST /api/v1/auth/register', 'POST /api/v1/auth/login']);
 
-// A game package is bounded before it is read. The archive cap is set above the
-// inspection limit so an archive that is legitimately large still reaches the
-// checker, which reports the exact entry that broke the rule.
-const MAX_PACKAGE_BYTES = 210 * 1024 * 1024;
 
 // Routes reachable without a session. Everything else answers 401.
 const ANONYMOUS_OK = new Set([
@@ -510,14 +507,9 @@ const ROUTES = [
   ['PUT', '/api/v1/creator/releases/:id/package', async (ctx) => {
     if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
     await assertCreatorQualified(ctx.env, {actorId: ctx.actorId});
-    const declared = Number(ctx.request.headers.get('Content-Length') || 0);
-    if (declared > MAX_PACKAGE_BYTES) {
-      throw Object.assign(new Error('包体积超出上限'), {status: 413, code: 'PACKAGE_TOO_LARGE'});
-    }
+    assertPackageSize(Number(ctx.request.headers.get('Content-Length') || 0));
     const bytes = Buffer.from(await ctx.request.arrayBuffer());
-    if (bytes.length > MAX_PACKAGE_BYTES) {
-      throw Object.assign(new Error('包体积超出上限'), {status: 413, code: 'PACKAGE_TOO_LARGE'});
-    }
+    assertPackageSize(bytes.length);
     return json(200, {
       data: await uploadPackage(ctx.env, {
         actorId: ctx.actorId, releaseId: ctx.params.id, buffer: bytes, requestId: ctx.requestId,

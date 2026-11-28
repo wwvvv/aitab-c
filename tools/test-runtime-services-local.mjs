@@ -6,18 +6,27 @@ const origin=process.env.AITAB_RUNTIME_TEST_ORIGIN,appId=process.env.AITAB_RUNTI
 if(!/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(origin)||!/^desktop\.[a-f0-9]+$/.test(appId))throw Error('Dedicated loopback Worker and desktop fixture required');
 const credentials={username:process.env.AITAB_TEST_USERNAME,password:process.env.AITAB_TEST_PASSWORD};
 if(!credentials.username||!credentials.password)throw Error('Missing test credentials');
-let cookie='',csrf='';
-async function call(path,input,{skipCsrf=false}={}){
- const res=await fetch(origin+'/api/v1'+path,{method:input?'POST':'GET',headers:{Origin:origin,Cookie:cookie,...(input?{'Content-Type':'application/json'}:{}),...(!skipCsrf&&csrf?{'X-CSRF-Token':csrf}:{})},body:input?JSON.stringify(input):undefined,redirect:'error'});
- if(path==='/auth/login')cookie=res.headers.get('set-cookie')?.split(';')[0]||'';
- assert.equal(res.headers.get('cache-control'),'no-store');return {status:res.status,...await res.json()};
+const primary={cookie:'',csrf:''};
+async function call(path,input,{skipCsrf=false,session:active=primary}={}){
+ const res=await fetch(origin+'/api/v1'+path,{method:input?'POST':'GET',headers:{Origin:origin,Cookie:active.cookie,...(input?{'Content-Type':'application/json'}:{}),...(!skipCsrf&&active.csrf?{'X-CSRF-Token':active.csrf}:{})},body:input?JSON.stringify(input):undefined,redirect:'error'});
+ if(path==='/auth/login')active.cookie=res.headers.get('set-cookie')?.split(';')[0]||'';
+ assert.equal(res.headers.get('cache-control'),'no-store',`${path} response must not be cached`);return {status:res.status,...await res.json()};
 }
 const ok=res=>{assert.equal(res.status,200,res.error?.code);return res.data};
-ok(await call('/auth/login',credentials));assert.ok(cookie);csrf=ok(await call('/auth/session')).csrfToken;
+ok(await call('/auth/login',credentials));assert.ok(primary.cookie);primary.csrf=ok(await call('/auth/session')).csrfToken;
 ok(await call('/me/apps/'+appId,{}));const ticket=ok(await call('/runtime/tickets',{appId,device:'desktop'}));
 const grant=ok(await call('/runtime/tickets/'+ticket.ticketId+'/consume',{secret:ticket.secret,runtimeOrigin:ticket.runtimeOrigin}));assert.equal(grant.services,true);assert.ok(grant.runtimeServiceProof);
 const context={appId,sessionId:grant.sessionId,releaseId:grant.releaseId,mode:'published',runtimeServiceProof:grant.runtimeServiceProof};
 const service=(path,args={},extra)=>call('/runtime/'+path,{...context,...args},extra);
+const second={cookie:'',csrf:''};
+ok(await call('/auth/login',credentials,{session:second}));assert.ok(second.cookie);second.csrf=ok(await call('/auth/session',undefined,{session:second})).csrfToken;
+ok(await call('/me/apps/'+appId,{}, {session:second}));
+const secondTicket=ok(await call('/runtime/tickets',{appId,device:'desktop'},{session:second}));
+const secondGrant=ok(await call('/runtime/tickets/'+secondTicket.ticketId+'/consume',{secret:secondTicket.secret,runtimeOrigin:secondTicket.runtimeOrigin},{session:second}));
+assert.notEqual(secondGrant.sessionId,grant.sessionId);
+assert.ok(second.cookie!==primary.cookie,'two logins must have independent sessions');
+assert.equal(secondGrant.services,true);
+const secondService=(path,args={})=>call('/runtime/'+path,{appId,sessionId:secondGrant.sessionId,releaseId:secondGrant.releaseId,mode:'published',runtimeServiceProof:secondGrant.runtimeServiceProof,...args},{session:second});
 const collection='acceptance-'+randomUUID();
 assert.equal((await service('cloud/query',{collection},{skipCsrf:true})).status,403);
 const oversized=await service('cloud/add',{collection,items:[{content:{s:'x'.repeat(65537-8)}}]});
@@ -48,6 +57,13 @@ const records=ok(await service('cloud/query',{collection,ids})).data.items;asser
 assert.deepEqual(records.find(row=>row.id===ids[0]).content,{n:3});
 assert.deepEqual(ok(await service('cloud/remove',{collection,ids})).data.map(x=>x.status),['SUCCESS','SUCCESS']);
 assert.deepEqual(ok(await service('cloud/query',{collection,ids})).data.items,[]);
+const sharedCollection='two-client-'+randomUUID();
+ok(await service('cloud/add',{collection:sharedCollection,items:[{content:{canary:'local-sync'}}]}));
+const sharedRead=ok(await secondService('cloud/query',{collection:sharedCollection}));
+assert.equal(sharedRead.data.items[0].content.canary,'local-sync');
+ok(await service('cloud/remove',{collection:sharedCollection,ids:[sharedRead.data.items[0].id]}));
+console.log('PASS: two independent authenticated clients for one account share app cloud data (not evidence of a second physical device).');
+console.log('PASS: all exercised API and runtime service responses assert Cache-Control: no-store.');
 assert.deepEqual(ok(await service('cloud/update',{collection,items:[{id:ids[0],content:{n:5}}]})).data.map(x=>x.status),['FAILED']);
 const score=ok(await service('rank/submit',{score:4.75})).data.score;assert.ok(score>=4.75);
 assert.equal(ok(await service('rank/submit',{score:2})).data.score,score);assert.equal(ok(await service('rank/me')).data.status,'EXACT');

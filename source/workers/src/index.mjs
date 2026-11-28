@@ -3,26 +3,32 @@ import {handleRequest} from './runtime.mjs';
 import {applyOriginGateway,entryErrorResponse} from './origin-gateway.mjs';
 import {injectPackageSdk,runtimeResponse} from './runtime/response.mjs';
 import {readPublicPackage} from './runtime/published.mjs';
-import {runtimeOrigin} from './runtime/domain.mjs';
+import {runtimeHeaders,runtimeOrigin,WEB_ENTRY_ORIGIN} from './runtime/domain.mjs';
 import {PG_SMOKE_PATH,pgSmokeResponse} from './pg/smoke.mjs';
 
+// Error responses contain no package bytes. Keep them isolated even when the
+// runtime origin configuration itself is the reason the request failed.
+const runtimeErrorHeaders={...runtimeHeaders({APP_ORIGIN:WEB_ENTRY_ORIGIN,APP_RUNTIME_DOMAIN:'https://app.aitab.de'}),'Cache-Control':'private, no-store'};
 
 export default {
  async fetch(request,env,ctx){
+  let isRuntime=false;
   try{
    const incoming = new URL(request.url);
+   isRuntime=incoming.hostname==='app.aitab.de';
+   if(!isRuntime&&env.APP_RUNTIME_DOMAIN)isRuntime=incoming.origin===new URL(env.APP_RUNTIME_DOMAIN).origin;
    if (incoming.hostname === 'aitab-s5.os-063.workers.dev' || env.ACCESS_JWKS_URL !== undefined) {
     try {
      const jwks = new URL(env.ACCESS_JWKS_URL);
      if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com\/cdn-cgi\/access\/certs$/.test(jwks.href)) throw Error();
      await verifyAccessJwt({request, env: {ACCESS_TEAM_DOMAIN: jwks.hostname, ACCESS_AUD_TAG: env.ACCESS_AUD_TAG}});
     } catch {
-     return new Response('Forbidden', {status: 403, headers: {'Cache-Control':'no-store'}});
+     return new Response('Forbidden', {status:403,headers:isRuntime?runtimeErrorHeaders:{'Cache-Control':'no-store'}});
     }
    }
-   if (incoming.hostname === 'app.aitab.de' || (env.APP_RUNTIME_DOMAIN && incoming.origin === new URL(env.APP_RUNTIME_DOMAIN).origin)) {
+   if (isRuntime) {
     if (incoming.origin !== runtimeOrigin(env)) throw Error('Runtime host misconfigured');
-    if(incoming.pathname.startsWith('/run/')) return new Response(null,{status:403,headers:{'Cache-Control':'private, no-store'}});
+    if(incoming.pathname.startsWith('/run/')) return new Response(null,{status:403,headers:runtimeErrorHeaders});
     return await runtimeResponse(request,env,async pathname=>{
      const asset=await readPublicPackage(env,pathname);
      return request.method==='HEAD' ? asset : injectPackageSdk(asset);
@@ -55,6 +61,10 @@ export default {
     el.setAttribute('content',policy.replace(/(^|;)(\s*frame-src\s+'self')(?=\s|;|$)/i,(_m,start,src)=>start+src+' '+target.origin));
    }}).transform(response);
   }
-  catch(error){return entryErrorResponse(error);}
+  catch(error){
+   const response=entryErrorResponse(error);
+   if(isRuntime)for(const [key,value] of Object.entries(runtimeErrorHeaders))response.headers.set(key,value);
+   return response;
+  }
  }
 };

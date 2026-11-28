@@ -45,8 +45,11 @@ test('classic SDK handshakes only with the exact host and parent window', async 
   let ready = false;
   runtime.aitab.ready.then(() => { ready = true; });
 
-  runtime.dispatch('message', {source: {}, origin: host, data: {aitab: 1, method: 'aitab.init', args: initArgs}});
-  runtime.dispatch('message', {source: runtime.parent, origin: 'https://web.aitab.test.evil', data: {aitab: 1, method: 'aitab.init', args: initArgs}});
+  runtime.dispatch('message',{source:{},origin:host,data:{aitab:1,method:'aitab.init',args:initArgs}});
+  runtime.dispatch('message',{source:runtime.parent,origin:'https://web.aitab.test.evil',data:{aitab:1,method:'aitab.init',args:initArgs}});
+  for(const args of [{...initArgs,sdkVersion:2},{...initArgs,frameToken:''}]){
+    runtime.dispatch('message',{source:runtime.parent,origin:host,data:{aitab:1,method:'aitab.init',args}});
+  }
   await Promise.resolve();
   assert.equal(ready, false);
   assert.equal(runtime.aitab.launchOptions, undefined);

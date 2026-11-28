@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {formatWithOptions} from 'node:util';
 import {beijingPeriods, createRuntimeServices, createTestRuntimeModelProvider, runtimeServicePreAuth} from '../src/pg/runtime-services.mjs';
 import {signRuntimeServiceProof} from '../src/pg/runtime-service-proof.mjs';
 
@@ -101,7 +102,7 @@ function makeAiServices({moderator=async()=>true,usageRows=[{n:1}],provider=true
   const calls=[];
   const routes=createRuntimeServices({
     limiter:{limit:async()=>({success:true})},
-    modelProvider:provider?createTestRuntimeModelProvider({choices:[{message:{role:'assistant',content:'safe output'}}]}):undefined,
+    modelProvider:typeof provider==='function'?provider:provider?createTestRuntimeModelProvider({choices:[{message:{role:'assistant',content:'safe output'}}]}):undefined,
     contentModerator:async(text,meta)=>{moderationCalls.push({text,...meta});return moderator(text,meta);},
     withClientImpl:async(_env,fn)=>fn({query:async(sql,args=[])=>{
       calls.push({sql,args});
@@ -152,4 +153,29 @@ test('AI blocks input/output moderation hits and enforces per-user daily quota',
   assert.equal(noProvider.status,503);
   assert.equal((await noProvider.json()).error.code,'AI_PROVIDER_DISABLED');
   assert.equal(disabled.calls.some(x=>x.sql.includes('rt_ai_usage')),false);
+});
+
+test('AI canary is not reflected or written to console logs with the test provider',async()=>{
+  const canary='low-value-runtime-canary';
+  const keyCanary='sk-local-test-not-a-secret';
+  const logs=[];
+  const methods=['log','error','warn','info','debug'];
+  const original=Object.fromEntries(methods.map(name=>[name,console[name]]));
+  for(const name of methods)console[name]=(...args)=>logs.push(formatWithOptions({depth:null},...args));
+  try {
+    const {routes}=makeAiServices();
+    const response=await invokeAi(routes,{mode:'published',messages:[{role:'user',content:canary}]});
+    const body=JSON.stringify(await response.json());
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.ok(!body.includes(canary));
+    assert.ok(!body.includes(keyCanary));
+    const failed=await invokeAi(makeAiServices({provider:async()=>{throw Error(keyCanary);}}).routes);
+    assert.equal(failed.status,503);
+    const diagnostic=JSON.stringify(await failed.json());
+    assert.ok(diagnostic.includes('AI_PROVIDER_UNAVAILABLE')&&!diagnostic.includes(keyCanary));
+    assert.ok(!logs.some(line=>line.includes(keyCanary)||line.includes(canary)));
+  } finally {
+    for(const name of methods)console[name]=original[name];
+  }
 });

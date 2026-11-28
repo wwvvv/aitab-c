@@ -25,7 +25,8 @@ test('downloaded creator example hides unavailable capabilities and handles empt
   await vm.runInNewContext(counterScript,{window:{},document:{getElementById:id=>id==='counter'?counter:status}});
   counter.click();assert.equal(counter.textContent,'1');assert.equal(status.textContent,'版本未知');
   const sdk={ready:Promise.resolve({sdkVersion:1}),miniTool:{},AI:{}};
-  const ctx={window:{aitab:sdk},Error};vm.createContext(ctx);vm.runInContext(source,ctx);
+  let now=0,reads=0;
+  const ctx={window:{aitab:sdk},Error,Date:{now:()=>now}};vm.createContext(ctx);vm.runInContext(source,ctx);
   assert.equal(await ctx.saveCheckpoint('x'),null);
   const rank={textContent:''};await ctx.showRank(rank);assert.equal(rank.textContent,'排行榜未开放');
   const answer={textContent:''};await ctx.showAnswer(answer,'model','x');assert.equal(answer.textContent,'AI 暂不可用');
@@ -35,9 +36,11 @@ test('downloaded creator example hides unavailable capabilities and handles empt
   assert.equal(await ctx.saveCheckpoint({level:1},save),null);assert.equal(save.hidden,true);
   await ctx.showRank(rank);assert.equal(rank.hidden,true);
   sdk.miniTool.addCloudStorage=async()=>({data:[{status:'SUCCESS',id:'saved'}]});
-  sdk.miniTool.getRankList=async()=>({data:[]});
+  sdk.miniTool.getRankList=async()=>({data:++reads===1?[]:[{rank:1,nickname:'玩家',score:9}]});
   assert.equal(await ctx.saveCheckpoint({level:1},save),'saved');assert.equal(save.hidden,false);
   await ctx.showRank(rank);assert.equal(rank.hidden,false);assert.equal(rank.textContent,'本周暂无成绩');
+  now=29999;await ctx.showRank(rank);assert.equal(reads,1);assert.equal(rank.textContent,'本周暂无成绩');
+  now=30000;await ctx.showRank(rank);assert.equal(reads,2);assert.equal(rank.textContent,'1 玩家 9');
   sdk.AI.createModel=()=>({generateText:async()=>({})});
   await ctx.showAnswer(answer,'model','x');assert.equal(answer.textContent,'暂无回答');
   sdk.AI.createModel=()=>({generateText:async()=>({choices:[{message:{content:'ok'}}]})});
