@@ -65,6 +65,9 @@ test('a creator app cannot obtain a payment or checkout method from the SDK', as
   for (const api of [runtime.aitab, runtime.aitab.miniTool, runtime.aitab.AI]) {
     assert.deepEqual(Object.getOwnPropertyNames(api ?? {}).filter(name => /pay|checkout|order|reward|tipAuthor|donate/i.test(name)), []);
   }
+  for(const name of 'rewardAuthor setCloseRetentionEnabled postNote saveImageToPhotosAlbum writeTempFile saveFile writeFile appendFile readFile readDir statFile unlink mkdir getFileStorageInfo interactionOpenApi getLocation vibrateShort vibrateLong startGyroscope stopGyroscope onGyroscopeChange offGyroscopeChange share setKeepScreenOn'.split(' ')){
+    assert.notEqual(typeof runtime.aitab.miniTool[name],'function',name);
+  }
 });
 test('methods fail not ready before handshake in Promise and callback forms', async () => {
   const runtime = createRuntime();
@@ -112,6 +115,7 @@ test('online APIs require the host offer; rejected batches never reach the host'
  const r=createRuntime();assert.equal(r.aitab.miniTool.addCloudStorage,undefined);
  r.dispatch('message',{source:r.parent,origin:host,data:{aitab:1,method:'aitab.init',args:{...initArgs,services:true}}});
  await r.aitab.ready;const m=r.aitab.miniTool;
+ await assert.rejects(m.addCloudStorage({collection:'save',items:[{content:'{}'}]}),e=>e.errCode===10001);
  await assert.rejects(m.addCloudStorage({collection:'save',items:[{content:{name:'桌'.repeat(23000)}}]}),e=>e.errCode===1003);
  const id='a'.repeat(24);await assert.rejects(m.removeCloudStorage({collection:'save',ids:[id,id]}),e=>e.errCode===10001);
  await assert.rejects(m.getRankList({period:'hour'}),e=>e.errCode===10001);

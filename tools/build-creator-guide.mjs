@@ -18,23 +18,30 @@ export async function buildCreatorGuide(root,output){
 迁移已有网页包：
 ${replacement.trim()}`;
  const manifest=JSON.stringify({schemaVersion:1,appId:'example.counter',name:'计数器',kind:'game',version:'1.0.0',entry:'index.html',permissions:[],devices:{desktop:'window'}},null,2);
- const files=[{name:'aitab.manifest.json',data:manifest},{name:'index.html',data:'<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>计数器</title></head><body><button id="counter">0</button><script src="game.js"></script></body></html>'},{name:'game.js',data:`const counter=document.getElementById('counter');let n=0,cache;
+ const files=[{name:'aitab.manifest.json',data:manifest},{name:'index.html',data:'<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>计数器</title></head><body><button id="counter">0</button><output id="version-status"></output><script src="game.js"></script></body></html>'},{name:'game.js',data:`const counter=document.getElementById('counter');let n=0,cache;
 counter.addEventListener('click',()=>{counter.textContent=String(++n);cache?.setStorage({key:'score',data:JSON.stringify(n)}).catch(()=>{});});
-(async()=>{const sdk=window.aitab;if(!sdk)return;const info=await sdk.ready;if(info.sdkVersion!==1||typeof sdk.miniTool.getStorage!=='function'||typeof sdk.miniTool.setStorage!=='function')return;cache=sdk.miniTool;try{const {data}=await cache.getStorage({key:'score'});if(n===0&&data){const v=JSON.parse(data);if(Number.isSafeInteger(v)){n=v;counter.textContent=String(v);}}}catch{}})();`}];
+(async()=>{try{const sdk=window.aitab,info=await sdk?.ready;if(info?.sdkVersion!==1){document.getElementById('version-status').textContent='版本未知';return;}if(typeof sdk.miniTool?.getStorage!=='function'||typeof sdk.miniTool?.setStorage!=='function')return;cache=sdk.miniTool;const {data}=await cache.getStorage({key:'score'});if(n===0&&data){const v=JSON.parse(data);if(Number.isSafeInteger(v)){n=v;counter.textContent=String(v);}}}catch{}})();`}];
  const example=buildZip(files);assertInspectable(inspectPackage(example));
  const extras=[{name:'SKILL.md',data:guide},{name:'manifest.template.json',data:manifest},{name:'sdk.d.ts',data:await readFile(path.join(root,'source/workers/assets/creator/sdk.d.ts'))},{name:'aitab-check.mjs',data:await readFile(path.join(output,'aitab-check.mjs'))},...files.map(f=>({...f,name:'examples/counter/'+f.name}))];
  extras.push({name:'examples/services.js',data:`// Call from a user action. Display errors using textContent, never innerHTML.
-async function callService(name,args){
-  const sdk=window.aitab;if(!sdk||(await sdk.ready).sdkVersion!==1)throw Error('宿主版本不支持');
-  if(typeof sdk.miniTool[name]!=='function')throw Error('能力未开放');
-  return sdk.miniTool[name](args);
+async function service(name,args){
+  const sdk=window.aitab;if(!sdk) return null;
+  const info=await sdk.ready;if(info?.sdkVersion!==1||!sdk.miniTool||typeof sdk.miniTool[name]!=='function')return null;
+  try{return await sdk.miniTool[name](args);}catch(error){if((name==='getRankList'&&error?.errCode===1005)||(name==='addCloudStorage'&&error?.errCode===1006))return null;throw error;}
 }
-async function saveCheckpoint(content){
-  const {data}=await callService('addCloudStorage',{collection:'saves',items:[{content}]});
-  if(data[0]?.status!=='SUCCESS')throw Error('未确认保存成功，请先核对存档');return data[0].id;
+async function saveCheckpoint(content,entry){
+  const result=await service('addCloudStorage',{collection:'saves',items:[{content}]});
+  if(entry)entry.hidden=result===null;
+  const row=result?.data?.[0];return row?.status==='SUCCESS'?row.id:null;
 }
-async function showRank(output){try{const {data}=await callService('getRankList',{period:'week'});output.textContent=data.map(r=>r.rank+' '+(r.nickname??'匿名')+' '+r.score).join('\\n')||'本周暂无成绩';}catch{output.textContent='暂时无法读取排行榜';}}
-async function showAnswer(output,modelName,text){try{const sdk=window.aitab;if(!sdk||(await sdk.ready).sdkVersion!==1||typeof sdk.AI?.createModel!=='function')throw Error();const result=await sdk.AI.createModel(modelName).generateText({messages:[{role:'user',content:text}]});output.textContent=result.choices[0]?.message.content||'暂无回答';}catch{output.textContent='AI 暂不可用';}}
+async function showRank(output){
+  try{const result=await service('getRankList',{period:'week'});output.hidden=result===null;const rows=result?.data;if(!Array.isArray(rows)){output.textContent='排行榜未开放';return;}output.textContent=rows.map(r=>r.rank+' '+(r.nickname??'匿名')+' '+r.score).join('\\n')||'本周暂无成绩';}
+  catch{output.textContent='暂时无法读取排行榜';}
+}
+async function showAnswer(output,modelName,text){
+  try{const sdk=window.aitab;if(!sdk)return output.textContent='AI 暂不可用';const info=await sdk.ready;if(info?.sdkVersion!==1||typeof sdk.AI?.createModel!=='function')return output.textContent='AI 暂不可用';const result=await sdk.AI.createModel(modelName).generateText({messages:[{role:'user',content:text}]});const answer=result?.choices?.[0]?.message?.content;output.textContent=typeof answer==='string'&&answer?answer:'暂无回答';}
+  catch{output.textContent='AI 暂不可用';}
+}
 `});
  const dir=path.join(output,'guide');await mkdir(dir,{recursive:true});
  const escaped=guide.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
