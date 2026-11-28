@@ -1,6 +1,26 @@
 # AiTab v3.0 实施进度
 
-## S5：本地来源、会话、最小权限；远端未执行
+## S5：受保护的测试 Worker 与 PostgreSQL 冒烟通过
+
+复用最近已校验的全库备份（2026-11-28 04:19 UTC 批次），未重复导出。复用两个既有普通测试账号与原公开样例，轮换测试口令，未重建资源。控制面每次操作前在子进程运行 `npx wrangler whoami`，核对 OS 账户可列出目标 Hyperdrive 和 Tunnel。HD-HL 复用既有证书，证书链与回环 IP 验证通过，`ss -Hlnt` 核实 5432 仅有 `127.0.0.1:5432`。原服务正常，独立连接器已启用。测试 Worker 发布后回读确认 `HYPERDRIVE_DIRECT` 绑定正确；TCP VPC 使用私有 CA 和 `verify_full`，Hyperdrive 不缓存查询。
+
+### 已部署版本：浏览器分段回执
+
+真实浏览器经 Access 访问测试 Worker。「匿名」指已通过 Access、尚未登录应用。共取得 30 条 HTTP 回执（含各段会话复核），均检查了状态码和缓存头。除 `/healthz` 为 `private, no-store` 外，下表响应的 `Cache-Control` 均为 `no-store`；业务路径前缀为 `/api/v1`。
+
+| 验收项 | 请求与实收结果 |
+|---|---|
+| 健康、旧路径 | `GET /healthz` → 200、`ok=true`；`GET /dtab/auth/session` → 404 |
+| 匿名目录 | `GET /auth/session` → 401；`GET /catalog/apps` → 200，返回既有公开样例 |
+| 登录与会话 | 两个账号的 `POST /auth/login`、`GET /auth/session` 均为 200；账号身份匹配，返回 CSRF 令牌（不记录值） |
+| CSRF 拒绝 | 获取、收藏、评分三个 POST 各测缺失与错误令牌，共六次，全部 403 `REQUEST_REJECTED` |
+| 获取、收藏、评分 | 有效令牌下三个 POST 均为 200；重复获取 `created=false`，收藏为真，评分为 5；`GET /me/apps` → 200，读回同一条目及两项修改 |
+| 布局冲突 | `GET /me/desktop` → 200，版本 1；`PUT /me/desktop` → 200，版本 2；携旧版本 `POST /sync/push` → 409 `REVISION_CONFLICT`；`GET /sync/pull` → 200，仍为版本 2 且内容为成功写入的布局 |
+| 换号、退出 | 第二账号 `GET /me/apps`、`GET /me/desktop` 均为 200：应用库为空、布局为空且版本 0。两次退出均为 200，退出后 `GET /auth/session` → 401 |
+
+无业务失败；保留测试 Worker 绑定、TLS、低权限角色和专用 Tunnel。未改业务代码或正式域名。以下为执行前的设计基线，不代表当前部署状态。
+
+### 原部署方案（历史）
 
 S4 已确认通过。S5 只验证一个测试主站：浏览器 → 受保护的 workers.dev → Worker → 禁用缓存的 Hyperdrive → TCP VPC Service → 独立 Tunnel → HD-HL 测试库。沿用已选方案 B，不开放公网 5432，不碰生产域、DNS、WAF、Access 策略、旧库或旧 Tunnel。本方案只依据本地源码与既有记录；未登录 Cloudflare、未 SSH，账户能力、费用及服务器现状均未复核。
 
