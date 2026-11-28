@@ -29,6 +29,17 @@ function localOrigin(env) {
 }
 
 export function allowedOrigins(env, scope = 'user') {
+  const configured = scope === 'admin' ? env?.CORS_ADMIN_ORIGINS : env?.CORS_USER_ORIGINS;
+  if (configured !== undefined) {
+    const result = new Set();
+    if (!Array.isArray(configured)) return result;
+    for (const value of configured) {
+      if (typeof value !== 'string' || !URL.canParse(value)) continue;
+      const url = new URL(value);
+      if (url.protocol === 'https:' && url.origin === value && !url.hostname.includes('*')) result.add(value);
+    }
+    return result;
+  }
   const base = scope === 'admin' ? ADMIN_ORIGINS : USER_ORIGINS;
   const set = new Set(base);
   const local = localOrigin(env);
@@ -38,14 +49,7 @@ export function allowedOrigins(env, scope = 'user') {
 
 export function isAllowedOrigin(env, origin, scope = 'user') {
   if (typeof origin !== 'string' || !origin) return false;
-  // Normalise trailing slashes and case of scheme/host, not the whole string.
-  let normalised;
-  try {
-    normalised = new URL(origin).origin;
-  } catch {
-    return false;
-  }
-  return allowedOrigins(env, scope).has(normalised);
+  return allowedOrigins(env, scope).has(origin);
 }
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

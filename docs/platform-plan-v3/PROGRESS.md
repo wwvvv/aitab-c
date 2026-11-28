@@ -1,5 +1,69 @@
 # AiTab v3.0 实施进度
 
+## S5：workers.dev 私网测试版方案（待确认，未执行）
+
+S4 已确认通过。S5 只验证一个测试主站：浏览器 → 受保护的 workers.dev → Worker → 禁用缓存的 Hyperdrive → TCP VPC Service → 独立 Tunnel → HD-HL 测试库。沿用已选方案 B，不开放公网 5432，不碰生产域、DNS、WAF、Access 策略、旧库或旧 Tunnel。本方案只依据本地源码与既有记录；未登录 Cloudflare、未 SSH，账户能力、费用及服务器现状均未复核。
+
+**S5 本地批 / 来源与 Access：** 计划测试主机为 `aitab-s5.os-063.workers.dev`（账户子域取自仓内既有 Worker 记录，不代表已在后台核实）。`env.s5` 的用户来源仅此 HTTPS origin，管理端来源为空；`workers_dev`、预览 URL 先保持关闭。由所有者在 Cloudflare Access 为该**精确主机全部路径**配置自托管应用：仅一条 Allow，Include 选自己的单个完整邮箱，用可信身份提供方登录；不加其他邮箱、域、Everyone、Bypass 或服务令牌放行。确认无重叠的宽松策略，并以本人、另一个账号、无登录三种情况分别验收。后台实际子域不匹配就停，先更正本地配置；不能换通配或先公开测试。任何远端操作均须逐项预告并获确认。
+
+### 1. Cloudflare 资源与配置差异
+
+| 资源 | 数量与用途 | 拟改动（尚未修改） |
+|---|---|---|
+| 测试 Worker、workers.dev、Static Assets | 1 个新 Worker，建议名 `aitab-s5`；使用账户的 workers.dev 子域，不新增自定义域；前端随 Worker 发布 | 为 `source/workers/wrangler.jsonc` 增设独立 `env.s5`，不改默认环境。测试环境 `name=aitab-s5`、`workers_dev=true`、`preview_urls=false`，不设 `routes`；沿用 `src/index.mjs`、`nodejs_compat`，确认兼容日期受支持；保留 `ASSETS`、构建目录、`html_handling=none`、`run_worker_first=true`。部署前只对具名环境做本地打包并核对有效绑定。 |
+| Hyperdrive | 1 个测试配置，PostgreSQL 源，查询缓存关闭 | `env.s5.hyperdrive` 只绑定 `HYPERDRIVE_DIRECT`；配置 ID 从私密配置注入，不提交。源站指定下行 VPC Service、测试库与专用角色，启用证书链和主机名校验；不给 Worker 传库口令、直连 URL 或第二个缓存绑定。 |
+| Workers VPC TCP Service | 1 个，仅数据库 TCP 端口 | 在同一账户关联专用 Tunnel，目的地址应从连接器可达，并与 TLS 验证名匹配。**Hyperdrive 引用服务**，不是 Worker 直接调用 VPC；不在 Wrangler 增加直接 VPC 绑定。 |
+| Cloudflare Tunnel | 1 个独立命名 Tunnel，HD-HL 运行其连接器 | 不复用既有 Tunnel，不配公共 hostname、Access Service Token 或整段网段转发。Tunnel 凭据仅交给 HD-HL 连接器。 |
+| R2、KV | **本批冒烟不需要建桶或命名空间** | 默认模板的 `PUBLIC_FILES`、`PRIVATE_FILES` 属文件能力；本批静态资源走 `ASSETS`，目录、账号及布局走 PG。S5 不复制这两个 R2 绑定，不连接既有桶，不启用上传；将来要测文件时再单批申请隔离桶。KV 无调用、无绑定。不把存储未绑定报告成 R2 健康。 |
+| 不启用 | D1、Workers AI、运行域 Worker/桶、Turnstile、Containers 等均为 0 | 不继承 `AI` 或本地模拟；不建队列、定时任务，不执行迁移旧数据。仅测主站，不把不受信任应用放到主站同源运行。 |
+
+`env.s5.vars` 单独声明：`APP_ORIGIN` 为唯一测试 HTTPS origin，`PUBLIC_ASSET_ORIGIN` 保持同源配置；不带本地隔离标志、旧回源密钥或 PG 诊断开关。Worker 业务 secret 仅 `CSRF_SECRET`，由操作者直接注入该环境，不写入 `vars`。`remote:false` 是本地开发选项，不是线上隔离措施。核对 `env.s5` 的最终有效配置，不依赖绑定继承。
+
+**部署前有三个阻断项：**
+
+1. `OMP_RULES.md` 禁止裸露 workers.dev，而 S5 不允许更改 Access 策略。须先确认已有准入保护**实际覆盖该精确主机名**，可允许测试人员、拒绝未获准访客；不能仅凭不公开地址或业务登录代替保护。若无覆盖，停在部署前，单独决定保护方案；不可先公开再补。
+2. `src/security/cors.mjs` 只含生产白名单与本地回环，设置 `APP_ORIGIN` 本身不会放行测试站。拟为 S5 单独使用这个精确 HTTPS origin，既不放行整个 workers.dev，也不把测试源加入生产或管理端白名单。测试入口仅开放本批需要的页面/API；不暴露管理、注册写入、支付、AI 或诊断能力。
+3. `src/pg/identity.mjs` 与路由当前读写 `aitab_session`；S5-03 要求 HTTPS 的 `__Host-aitab_session`。批准后统一调整签发、读取和登出清除，HTTPS 仅认这一个 Cookie：`Secure; HttpOnly; Path=/`、无 `Domain`、保留 SameSite；本地 HTTP 保持现有名。不并发签发两种 Cookie。先做本地契约、打包与负向验收，再申请部署。
+
+费用先核对后创建，不承诺免费：[Workers 计费](https://developers.cloudflare.com/workers/platform/pricing/)、[静态资源](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)、[Hyperdrive 计费](https://developers.cloudflare.com/hyperdrive/platform/pricing/)、[Workers VPC 产品及可用性](https://developers.cloudflare.com/workers-vpc/)、[Hyperdrive 经 VPC 接私库](https://developers.cloudflare.com/hyperdrive/configuration/connect-to-private-database-vpc/)、[Cloudflare One 套餐](https://www.cloudflare.com/plans/zero-trust-services/)。尤其要由账户持有人确认 **Workers VPC 的 TCP Service 是否开放、套餐要求、流量计量及额度**；后台无法确定则先问 Cloudflare，不能把 Tunnel 或 Hyperdrive 的价格当作 VPC 报价。未启用的 [R2](https://developers.cloudflare.com/r2/pricing/) / [KV](https://developers.cloudflare.com/kv/platform/pricing/) 不列入本批创建项。
+
+### 2. HD-HL：拟由服务器管理员分批操作
+
+1. **先隔离库与变更窗口。** 复核现有 PostgreSQL 容器、卷、回环映射、配置持久化及其他使用者。新建空测试库和独立建表身份；只在新库应用已审阅的平台迁移，由管理员预置两个无特权测试成员、一个已发布的公开测试应用，关闭注册。迁移身份与 Worker 登录身份分离，不导入 D1。备份还原由所有者自行负责，不安排演练。
+2. **数据库 TLS。** 签发 SAN 匹配私网源站验证名的服务端证书，挂载证书链和仅 PostgreSQL 可读的私钥；持久化 `ssl=on`、`ssl_cert_file`、`ssl_key_file`，最低 TLS 1.2。Hyperdrive 使用其支持并信任的签发链（私有 CA 须先确认可导入），按 `verify-full` 验证；若当前 VPC 组合不支持所需校验就停，不降级。HBA 按优先级仅准指定库、角色及实际连接器来源 `hostssl … scram-sha-256`，并拒绝该角色非 TLS 或其他来源回落；不改其他业务规则。按生效要求安排重载或重启，正测匹配名、反测错名/不可信 CA/明文，复核旧业务仍可用。
+3. **独立连接器。** 新建专属 OS 服务用户、配置及凭据目录、独立的 `cloudflared` 服务单元或容器，不覆盖旧服务。宿主进程可经已有回环映射；若容器运行，使用限定的私有容器网络和 PG 地址，不能把容器的 `127.0.0.1` 当宿主。只允许连接器到测试 PG 目标以及 [Tunnel 所需出站](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/)；不新增公网入站，不公布数据库 hostname。验证服务独立在线、目标可达，原 Tunnel 与端口映射未改。
+4. **最小权限。** 运行角色仅 `LOGIN`，非 owner、非超级用户，无 `CREATEDB/CREATEROLE/BYPASSRLS`、无 DDL；仅新库 `CONNECT`、`aitab_lite` 的 `USAGE`。检查经 `PUBLIC`/角色继承得到的有效权限，保留 RLS。按本批代码路径授予下表，不用 `ALL TABLES`、全序列或默认未来表授权。
+
+| `aitab_lite` 对象 | 拟授权限与理由 |
+|---|---|
+| `platform_settings`、`admin_roles`、`catalog_releases`、`catalog_targets`、`access_grants` | 只读注册开关、成员角色及目录可见性/发布目标所需字段；不可修改角色、授权或注册开关。 |
+| `members`、`sessions`、`login_buckets` | `members` 仅读登录/会话所需列，`UPDATE(password_hash)` 仅供登录升级哈希（亦满足成员行锁权限）；`sessions` 查、插、仅更新 `revoked`；限流表查、插、更新计数/窗口及删除。运行角色不能新建或删除成员。 |
+| `catalog_apps`、`user_apps`、`app_favorites`、`app_ratings` | 目录读取；注意获取应用 SQL 对 `catalog_apps` 用 `FOR SHARE`，PG 除 SELECT 外要求至少一列 UPDATE 权限。执行前优先改为不需目录写权限的等价事务并验证并发语义，否则单列授权另审，不直接授目录表 UPDATE。个人应用查/插，收藏查/插/删，评分查/插/删及更新 `rating,updated_at`。 |
+| `documents`、`sync_receipts`、`audit_events` | 布局查/插、仅更新版本/文档/时间；幂等凭据查/插，其 `FOR UPDATE` 同样须解决行锁授权（先验证已有成员行锁是否已串行化，不为锁而授改写历史结果的权限）。审计表只插，给其 `bigserial` 对应序列 `USAGE`，不授审计查询/修改/删除。 |
+
+用运行角色而非库主验证每个正向 SQL 和负向越权：不得建表、改管理员、改目录、读旧库业务数据或改审计记录。两处锁权限未解决或缺依赖时先停，不用宽授权让冒烟变绿。回滚时先停测试流量、撤 Hyperdrive 连接，再停新连接器和禁用新角色；仅按事先保存的差异恢复 TLS/HBA，不回滚其他业务。删除新库、桶或测试数据均需另行确认。
+
+### 3. 需所有者提供或在后台完成
+
+| 所有者 | 确认事项；敏感材料不经聊天、文档或 Git |
+|---|---|
+| Cloudflare 账户管理员 | 确认目标账户、可用 workers.dev 子域与 Worker 名、已有入口保护覆盖及验收方式；确认 Workers/VPC/Hyperdrive 权益、预算与额度。用限定账户/资源的权限创建命名 Tunnel → TCP Service → 禁用缓存的 Hyperdrive；资源标识仅放本地 `runtime/` 或受保护的部署环境。不开生产路由，不改 DNS/Access/WAF。 |
+| HD-HL 管理员 | 确认私网目标、端口、证书验证名、CA 信任方式、测试库与角色名、维护窗口；部署服务端证书与独立连接器，审核授权表。数据库口令直接录入 Hyperdrive；Tunnel 凭据只安装到连接器，证书私钥不离开服务器。 |
+| 发布及验收人员 | 确认精确测试 URL、两个普通测试账号和公开样例应用可用。独立生成并向测试 Worker 注入 `CSRF_SECRET`；Cloudflare 部署凭证仅在受保护环境提供，测试账号口令仅通过私密渠道交给验收者，不复用本地演示口令。不需要数据库管理员口令或账号 ID 写入项目。 |
+
+### 4. 部署后的冒烟与停止条件（尚未运行）
+
+| 项 | 通过条件 |
+|---|---|
+| 入口、前端、健康 | 未获准访客被入口保护拒绝；获准测试浏览器无业务会话可打开首页及静态资源。`GET /healthz` 返回 200、仅最小状态。它不证明数据库可用：另外用 PG 目录读、账号写后刷新读回及脱敏的 Hyperdrive 活动验证整条链路。诊断路由 404。 |
+| 匿名目录 | `GET /api/v1/catalog/apps` 和公开测试应用详情 200，只见公开已发布数据；匿名请求 `/api/v1/me/apps` 为 401。 |
+| 登录、CSRF、退出 | 同源 `POST /api/v1/auth/login` 后 `GET /api/v1/auth/session` 识别本人；检查上述 Cookie 属性，刷新仍登录。会话写请求分别缺令牌、错令牌或外源时拒绝且数据不变；合法同源请求成功。CORS 只允许精确测试源，无 `*`。退出后重放旧 Cookie 得 401。日志与截图不保留凭据。 |
+| 获取、收藏、评分 | 调用 `/api/v1/me/apps/:appId`、`/favorite`、`/rating`；重复获取不重复入库；收藏、取消收藏、评分 1 和 5 均能刷新读回；0、6、非整数返回 `BAD_RATING`。第二个账号看不到第一个的个人列表与评分。 |
+| 布局与同步 | 同账号两标签从相同 `expectedRevision` 同时保存不同布局，仅一次成功，另一次 409；`/api/v1/sync/pull` 只见胜出的布局。`/api/v1/sync/push` 原操作重放不加版本，同 ID 不同内容被拒；换号不串数据。 |
+| 旧路径、缓存与延期入口 | 对 `/dtab/*`、`/ddli-ai/v1/*` 的样本逐个发 GET/POST/OPTIONS/DELETE：均 404、无 `Set-Cookie`、无转发。检查会话、我的应用（含收藏/评分）、布局及同步的成功/拒绝响应均含 `Cache-Control: no-store` 指令。相册、阅读器、管理端只显示「暂不可用」。 |
+
+**建议执行顺序，均待确认：** ① 本地完成测试配置、入口/Cookie 和最小权限契约验证；② 确认费用及现有保护后分批准备测试库、TLS、Tunnel、VPC Service、Hyperdrive；③ 取得部署批准后只发布 `s5` 环境，用参数来自私密环境的冒烟脚本和真实浏览器验收。任一阻断不通过即停，不转公网、不扩大授权。回收顺序：先停测试 Worker/关闭其 workers.dev 入口并撤测试 secret，再解绑并移除专属 Hyperdrive、TCP Service、Tunnel 和连接器凭据，最后禁用数据库登录；不删除账户级子域、已有保护或共享资源。涉及删除的步骤另行确认。
+
 ## S4-e：本地切换完成，仅剩 9 项已知 B 类失败
 
 - 两个旧 API 前缀直接返回 404。Worker 配置模板及本地活动配置均不含 D1 绑定；未删除数据库或卷、未迁移数据、未部署。反馈暂不提交，Turnstile 与 PostgreSQL 写入延期。
