@@ -28,7 +28,7 @@
 
 - 会话 Cookie：`Secure`、`HttpOnly`、`SameSite=Lax`（登录回调链路实测后固定），可信 Origin 使用 host-only 域。
 - 所有非 GET/HEAD 请求校验两项：`Origin` 头必须命中白名单；`Sec-Fetch-Site` 为 `same-origin` 或 `same-site`。
-- `aitab_session` 是唯一的用户会话 Cookie。服务端按会话派生 CSRF token，经会话响应下发，客户端仅在同源写请求的 `X-CSRF-Token` 中回传；登录、注册尚无会话，仅免此 token，不免来源校验。
+- `__Host-aitab_session` 是 HTTPS 下唯一的用户会话 Cookie；本地 HTTP 使用 `aitab_session`。服务端只读取当前环境对应的名称，不接受另一名称。服务端按会话派生 CSRF token，经会话响应下发，客户端仅在同源写请求的 `X-CSRF-Token` 中回传；登录、注册尚无会话，仅免此 token，不免来源校验。
 - 管理 API 额外要求 Access JWT，CSRF 检查同样适用。
 - 请求体为 `application/json`，不接受 `text/plain` 或表单跨站提交；`application/x-www-form-urlencoded` 仅用于支付回调（签名校验路径）。
 - GET 请求不产生任何状态变更；邀请预览、分享落地页保持 GET 无副作用。

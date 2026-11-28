@@ -12,7 +12,8 @@ import {csrfFor} from '../../../webos/ddli-api/src/lib/contracts.mjs';
 import {profileUpdate} from '../../../webos/ddli-lite/src/profile.mjs';
 import {getRegistration} from './registration.mjs';
 
-export const SESSION_COOKIE = 'aitab_session';
+export const SESSION_COOKIE = '__Host-aitab_session';
+export const LOCAL_SESSION_COOKIE = 'aitab_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 10;
@@ -64,8 +65,9 @@ export function readCookie(request, name) {
 }
 
 export function sessionCookie(token, {secure}) {
+  const name = secure ? SESSION_COOKIE : LOCAL_SESSION_COOKIE;
   const parts = [
-    `${SESSION_COOKIE}=${token}`,
+    `${name}=${token}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
@@ -77,7 +79,8 @@ export function sessionCookie(token, {secure}) {
 }
 
 export function clearedCookie({secure}) {
-  const parts = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+  const name = secure ? SESSION_COOKIE : LOCAL_SESSION_COOKIE;
+  const parts = [`${name}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
   if (secure) parts.push('Secure');
   return parts.join('; ');
 }
@@ -139,7 +142,8 @@ SELECT
 export function createIdentity({env, csrfSecret, withClientImpl = withClient}) {
   if (!env) throw new Error('env required');
   const secure = String(env.APP_ORIGIN || '').startsWith('https:');
-  // Tests replace the client factory; production always uses the direct binding.
+  const sessionCookieName = secure ? SESSION_COOKIE : LOCAL_SESSION_COOKIE;
+  const tokenFrom = request => readCookie(request, sessionCookieName);
   const db = (fn) => withClientImpl(env, fn);
 
   const json = (status, body, extraHeaders = {}) =>
@@ -272,7 +276,7 @@ export function createIdentity({env, csrfSecret, withClientImpl = withClient}) {
   }
 
   async function currentSession(request) {
-    const token = readCookie(request, SESSION_COOKIE);
+    const token = tokenFrom(request);
     if (!token) throw reject(401, '未登录');
     return db(async (client) => {
       const {rows} = await client.query(
@@ -294,7 +298,7 @@ export function createIdentity({env, csrfSecret, withClientImpl = withClient}) {
   }
 
   async function logout(request, requestId) {
-    const token = readCookie(request, SESSION_COOKIE);
+    const token = tokenFrom(request);
     if (token) {
       await db(async (client) => {
         await client.query('UPDATE aitab_lite.sessions SET revoked = true WHERE token_hash = $1', [tokenHash(token)]);
@@ -438,7 +442,7 @@ export function createIdentity({env, csrfSecret, withClientImpl = withClient}) {
   }
 
   return Object.freeze({
-    register, login, session, logout, changePassword, currentSession,
+    register, login, session, logout, changePassword, currentSession, tokenFrom,
     profile, updateProfile, deleteAccount,
   });
 }

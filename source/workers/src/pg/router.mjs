@@ -8,7 +8,7 @@
 //
 // A database outage always surfaces as 503 「服务暂不可用」, never as a driver stack.
 import {withCors, assertCsrf} from '../security/cors.mjs';
-import {createIdentity, readCookie, SESSION_COOKIE} from './identity.mjs';
+import {createIdentity} from './identity.mjs';
 import {getRegistration} from './registration.mjs';
 import {
   listPublicApps, getApp, addToLibrary, listLibrary, toggleFavorite,
@@ -575,7 +575,7 @@ export function createPgApi({env, csrfSecret, withClientImpl}) {
         const route = match(method, url.pathname);
         if (!route) throw Object.assign(new Error('请求不存在'), {status: 404, code: 'NOT_FOUND'});
 
-        const token = readCookie(request, SESSION_COOKIE);
+        const token = identity.tokenFrom(request);
         const allowAnonymous = ANONYMOUS_OK.has(route.key) || PRE_SESSION.has(route.key);
         let actorId = '';
         if (token) {

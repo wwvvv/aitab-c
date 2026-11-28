@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createIdentity, IDENTITY_ROUTES, SESSION_COOKIE} from '../src/pg/identity.mjs';
+import {createIdentity, IDENTITY_ROUTES, SESSION_COOKIE, LOCAL_SESSION_COOKIE} from '../src/pg/identity.mjs';
 import {getRegistration, setRegistration} from '../src/pg/registration.mjs';
 import {createPgApi} from '../src/pg/router.mjs';
 import {csrfFor} from '../../webos/ddli-api/src/lib/contracts.mjs';
@@ -162,7 +162,6 @@ function fakeDatabase({
 
   // transaction() talks to the same object; it never holds a second client.
   const withClient = async (env, fn) => {
-    assert.equal(env, ENV);
     return fn({query});
   };
 
@@ -177,22 +176,49 @@ function member(id, username, extra = {}) {
   };
 }
 
-function jsonRequest(path, body, {method = 'POST', token, headers = {}} = {}) {
-  return new Request('https://aitab.de' + path, {
+function jsonRequest(path, body, {method = 'POST', token, cookieName = SESSION_COOKIE, headers = {}, origin = 'https://aitab.de'} = {}) {
+  return new Request(origin + path, {
     method,
     headers: {
       'Content-Type': 'application/json',
-      Origin: 'https://aitab.de',
-      ...(token ? {Cookie: `${SESSION_COOKIE}=${token}`} : {}),
+      Origin: origin,
+      ...(token ? {Cookie: `${cookieName}=${token}`} : {}),
       ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
 
-const cookieFor = (response) =>
-  response.headers.getSetCookie().find((cookie) => cookie.startsWith(SESSION_COOKIE + '='));
-const tokenOf = (response) => cookieFor(response).split(';')[0].slice(SESSION_COOKIE.length + 1);
+const cookieFor = (response, name = SESSION_COOKIE) =>
+  response.headers.getSetCookie().find((cookie) => cookie.startsWith(name + '='));
+const tokenOf = (response, name = SESSION_COOKIE) => cookieFor(response, name).split(';')[0].slice(name.length + 1);
+
+test('local HTTP keeps the legacy cookie name for issuance, reads, rejects alternates, and logout', async () => {
+  const localEnv = {APP_ORIGIN: 'http://localhost:8787'};
+  const db = fakeDatabase({registrationOpen: true, members: [member('one', 'one')]});
+  const identity = createIdentity({env: localEnv, csrfSecret: CSRF, withClientImpl: db.withClient});
+  const response = await identity.register(jsonRequest('/api/v1/auth/register', {
+    username: 'new-user', password: PASSWORD,
+  }, {origin: localEnv.APP_ORIGIN}));
+  assert.equal(response.status, 200);
+  const cookie = cookieFor(response, LOCAL_SESSION_COOKIE);
+  assert.match(cookie, /^aitab_session=[A-Za-z0-9_-]{43};/);
+  assert.doesNotMatch(cookie, /Secure/);
+  const token = tokenOf(response, LOCAL_SESSION_COOKIE);
+  const request = jsonRequest('/api/v1/me/profile', undefined, {
+    method: 'GET', token, cookieName: LOCAL_SESSION_COOKIE, origin: localEnv.APP_ORIGIN,
+  });
+  assert.equal((await identity.profile(request)).status, 200);
+  await assert.rejects(identity.profile(jsonRequest('/api/v1/me/profile', undefined, {
+    method: 'GET', token, cookieName: SESSION_COOKIE, origin: localEnv.APP_ORIGIN,
+  })), (error) => error.status === 401);
+  const loggedOut = await identity.logout(jsonRequest('/api/v1/auth/logout', undefined, {
+    method: 'POST', token, cookieName: LOCAL_SESSION_COOKIE, origin: localEnv.APP_ORIGIN,
+  }));
+  assert.match(loggedOut.headers.getSetCookie().join(';'), /aitab_session=;/);
+  assert.doesNotMatch(loggedOut.headers.getSetCookie().join(';'), /__Host-aitab_session/);
+  assert.match(loggedOut.headers.getSetCookie().join(';'), /Max-Age=0/);
+});
 
 test('the registration switch is read from the database and never defaults open', async () => {
   const db = fakeDatabase({registrationOpen: false});
@@ -251,7 +277,7 @@ test('registration is forced by the switch inside the insert transaction', async
   assert.ok(body.data.csrfToken);
 
   const cookie = cookieFor(response);
-  assert.match(cookie, /^aitab_session=[A-Za-z0-9_-]{43};/);
+  assert.match(cookie, /^__Host-aitab_session=[A-Za-z0-9_-]{43};/);
   assert.match(cookie, /Path=\//);
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /SameSite=Lax/);
@@ -367,7 +393,7 @@ test('account deletion verifies the password and refuses protected resources ato
   const response = await remove(identity);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {data: {ok: true}});
-  assert.match(cookieFor(response), /^aitab_session=;/);
+  assert.match(cookieFor(response), /^__Host-aitab_session=;/);
   assert.match(cookieFor(response), /Max-Age=0/);
   assert.equal(accepted.state.members.has('one'), false);
   assert.equal(accepted.state.members.has('two'), true);
@@ -388,12 +414,12 @@ test('the platform router serves registration anonymously and enforces session, 
   const api = createPgApi({env: ENV, csrfSecret: CSRF, withClientImpl: db.withClient});
   const token = 'a'.repeat(43);
   const csrf = csrfFor(token, CSRF);
-  const call = (path, {method = 'GET', body, headers = {}, anonymous = false} = {}) => api(new Request('https://aitab.de' + path, {
+  const call = (path, {method = 'GET', body, headers = {}, anonymous = false, cookieName = SESSION_COOKIE} = {}) => api(new Request('https://aitab.de' + path, {
     method,
     headers: {
       Origin: 'https://aitab.de',
       ...(body === undefined ? {} : {'Content-Type': 'application/json'}),
-      ...(anonymous ? {} : {Cookie: `${SESSION_COOKIE}=${token}`, 'X-CSRF-Token': csrf}),
+      ...(anonymous ? {} : {Cookie: `${cookieName}=${token}`, 'X-CSRF-Token': csrf}),
       ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -414,7 +440,11 @@ test('the platform router serves registration anonymously and enforces session, 
   assert.equal(anonymous.status, 401);
   assert.equal((await anonymous.json()).error.code, 'REQUEST_REJECTED');
 
+  assert.equal((await call('/api/v1/me/profile', {cookieName: LOCAL_SESSION_COOKIE})).status, 401);
   assert.equal((await call('/api/v1/me/profile')).status, 200);
+  assert.equal((await call('/api/v1/me/profile', {
+    headers: {Cookie: `${LOCAL_SESSION_COOKIE}=${token}`, 'X-CSRF-Token': csrf},
+  })).status, 401);
   const noCsrf = await call('/api/v1/me/profile', {
     method: 'PATCH', body: {nickname: '新昵称'}, headers: {'X-CSRF-Token': 'wrong'},
   });
@@ -426,6 +456,13 @@ test('the platform router serves registration anonymously and enforces session, 
     method: 'PATCH', body: {nickname: '越权', userId: 'two'},
   })).status, 400);
 
+  const localApi = createPgApi({env: {APP_ORIGIN: 'http://localhost:8787'}, csrfSecret: CSRF, withClientImpl: db.withClient});
+  assert.equal((await localApi(new Request('http://localhost:8787/api/v1/me/profile', {
+    headers: {Cookie: `${LOCAL_SESSION_COOKIE}=${token}`, Origin: 'http://localhost:8787'},
+  }))).status, 200);
+  assert.equal((await localApi(new Request('http://localhost:8787/api/v1/me/profile', {
+    headers: {Cookie: `${SESSION_COOKIE}=${token}`, Origin: 'http://localhost:8787'},
+  }))).status, 401);
   const removed = await call('/api/v1/me/account', {
     method: 'DELETE', body: {currentPassword: PASSWORD},
   });
