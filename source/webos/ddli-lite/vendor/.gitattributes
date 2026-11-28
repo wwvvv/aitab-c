@@ -1,0 +1,4 @@
+# These distributions contain byte-pinned assets; do not rewrite them on checkout.
+** -text
+dalios/LICENSE text eol=crlf
+dalios/provenance.json text eol=crlf

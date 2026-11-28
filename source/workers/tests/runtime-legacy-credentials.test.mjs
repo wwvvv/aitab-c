@@ -84,5 +84,12 @@ test('obsolete client prefixes redirect bare aliases and serve canonical index o
     }
   }
 });
+test('worker snapshot JSON is available only through internal asset bindings',async()=>{
+ const {env}=environment();
+ for(const path of ['/public-catalog.json','/default-desktop.json','/large-assets.json','/icon-map.json','/__worker/public-catalog.json','/%5F%5Fworker/public-catalog.json']){
+  const response=await handleRequest(request(path),env,{});
+  assert.equal(response.status,404,path);
+ }
+});
 
 

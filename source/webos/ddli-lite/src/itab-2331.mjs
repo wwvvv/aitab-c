@@ -59,7 +59,7 @@ async function list(root, prefix = '') {
   }
   return result;
 }
-export async function buildItab2331Assets({ directory, inventory }) {
+export async function buildItab2331Assets({ directory, inventory, nativeAssets }) {
   inventory = verifyItab2331Inventory(inventory);
   const root = await realpath(directory);
   requireValid(inventory?.version === '2.3.31' && inventory.entry === 'newtab.html' && Array.isArray(inventory.files));
@@ -155,26 +155,26 @@ export async function buildItab2331Assets({ directory, inventory }) {
   assets.set(restoredMediaModulePath,adaptRestoredMedia(restoredMediaModulePath,assets.get(restoredMediaModulePath)));
   for(const [url,bytes] of await loadRestoredMediaFiles())assets.set(url,bytes);
   const coverRoot=new URL('../../../../artifacts/native-covers/',import.meta.url);
-  const coverManifest=JSON.parse(await readFile(new URL('manifest.json',coverRoot),'utf8'));
+  const coverManifest=nativeAssets?.coverManifest??JSON.parse(await readFile(new URL('manifest.json',coverRoot),'utf8'));
   requireValid(coverManifest.provider==='openai-codex'&&coverManifest.model==='gpt-image-2-codex');
   requireValid(coverManifest.covers&&typeof coverManifest.covers==='object'&&!Array.isArray(coverManifest.covers)&&Object.keys(coverManifest.covers).length===nativeIconComponents.length);
   for(const component of nativeIconComponents){
     const entry=Object.hasOwn(coverManifest.covers,component)&&coverManifest.covers[component];
     requireValid(entry?.file===component+'.webp'&&entry.width===768&&entry.height===432&&typeof entry.sha256==='string'&&/^[a-f0-9]{64}$/.test(entry.sha256));
-    const bytes=await readFile(new URL(entry.file,coverRoot));
+    const bytes=nativeAssets?.covers.get(entry.file)??await readFile(new URL(entry.file,coverRoot));
     const dimensions=webpDimensions(bytes);
     requireValid(hash(bytes)===entry.sha256&&dimensions?.[0]===768&&dimensions[1]===432);
     assets.set(appCoverUrl(component),bytes);
   }
   const iconRoot=new URL('../../../../artifacts/native-icons/',import.meta.url);
-  const iconManifest=JSON.parse(await readFile(new URL('manifest.json',iconRoot),'utf8'));
+  const iconManifest=nativeAssets?.iconManifest??JSON.parse(await readFile(new URL('manifest.json',iconRoot),'utf8'));
   requireValid(iconManifest.provider==='openai-codex'&&iconManifest.model==='gpt-image-2-codex');
   for(const component of nativeIconComponents){
     const entry=iconManifest.icons?.[component];
     requireValid(entry?.file===component+'/'+component.toLowerCase()+'.png'&&entry.webp===component+'/tmp/work/'+component+'.webp'&&entry.width===1024&&entry.height===1024);
     for(const [file,digest,ext] of [[entry.file,entry.sha256,'png'],[entry.webp,entry.webpSha256,'webp']]){
       requireValid(/^[a-f0-9]{64}$/.test(digest));
-      const bytes=await readFile(new URL(file,iconRoot));
+      const bytes=nativeAssets?.icons.get(file)??await readFile(new URL(file,iconRoot));
       requireValid(hash(bytes)===digest);
       assets.set('/ddli.cn/app-icons/'+component+'.'+ext,bytes);
     }

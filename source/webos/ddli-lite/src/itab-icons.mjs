@@ -21,7 +21,7 @@ export function classifyIcon(bytes){
  const text=bytes.toString('utf8');
  return /<svg[\s>]/i.test(text)&&!unsafeSvg.test(text)?'svg':null;
 }
-export function createIconMirror({manifest,directory,origin=''}){
+export function createIconMirror({manifest,directory,origin='',blobs}){
  // An empty origin keeps the prefix site-relative, which the bundled front end needs
  // because one static build serves every local and deployed host.
  if(origin&&new URL(origin).origin!==origin)throw Error('ICON_ORIGIN_INVALID');
@@ -77,7 +77,7 @@ export function createIconMirror({manifest,directory,origin=''}){
    if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,Allow:'GET, HEAD'}});
    const name=new URL(request.url).pathname.slice(iconPrefix.length);
    if(!known.has(name))return new Response(null,{status:404,headers});
-   const bytes=await readFile(path.join(directory,'files',name));
+   const bytes=blobs?.get(name)??await readFile(path.join(directory,'files',name));
    return new Response(request.method==='HEAD'?null:new Uint8Array(bytes),{headers:{...headers,'Content-Type':types[name.split('.').pop()],'Cache-Control':'public, max-age=31536000, immutable'}});
   }};
 }

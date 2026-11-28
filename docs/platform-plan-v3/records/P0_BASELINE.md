@@ -137,10 +137,10 @@ P0-09/10/11 需要 HD-HL 主机上的只读命令输出。本机没有该主机�
 | 依赖 | 来源 | 规模 | 重建或授权输入 |
 |---|---|---|---|
 | iTab 2.3.31 发行包 | `source/vendor/itab-2.3.31` | 593 文件 / 11 MB | 上游固定版本原包；须随工程归档 |
-| 原包清单与导入快照 | `artifacts/itab-2.3.31/original-inventory.json`、`widget-import/current-snapshot.json`、`snapshot-N/snapshot.json` | 555 文件 / 27 MB | 由原包解析生成；`build-workers.mjs` 校验快照路径正则 |
-| 图标镜像 | `artifacts/itab-icons` + `manifest.json` | 4481 文件 | `node tools/mirror-itab-icons.mjs` 抓取 `files.itab.link` 原始地址；离线重建需保留 manifest |
-| 32 个应用图标 | `artifacts/native-icons` | 388 文件 | `node tools/build-native-icons.mjs`；`--verify-only` 复核。源为 omp GPT Image（`openai-codex/gpt-image-2-codex`），非可重复获取项，须归档产物与 manifest |
-| 32 张应用封面 | `artifacts/native-covers` | 50 文件 | `node tools/build-native-covers.mjs`；同上，属授权输入 |
+| 原包清单与公开快照 | `source/vendor/itab-2.3.31`；`source/workers/assets/{widget,website,wallpaper}-snapshot.json` | inventory 从固定 vendor 文件在构建时校验并生成；公开快照跟踪于源码，Worker 构建不读取采集快照 |
+| iTab CDN 图标 | `source/vendor/itab-public-icons-2.3.31.tar.gz` | 固定 manifest + 4,480 个经过类型/名称校验的公开 blob | 离线构建输入；archive hash 与 manifest/blob 内容逐项校验，未镜像地址仍通过 `aitab-assets-live.mjs` 受限 same-origin gateway |
+| 32 个应用图标 | `source/vendor/native-app-assets-1.0.tar.gz` | 32 个 PNG + WebP | 从原有固定 manifest/图片内容打包；构建期逐项核对 manifest SHA 与实际字节 |
+| 32 张应用封面 | `source/vendor/native-app-assets-1.0.tar.gz` | 32 张 WebP | 从原有固定 manifest/图片内容打包；Worker 构建不依赖被忽略的 `artifacts/native-covers` |
 | Admin 产物 | `artifacts/admin-workers` | 4.0 MB | `docker build --target assets -f source/container/Dockerfile.admin --output type=local,dest=artifacts/admin-workers source/admin` |
 | LightRead 产物 | `artifacts/lightread-web` | 23 MB | `node tools/build-lightread.mjs` |
 | Memora 产物 | `artifacts/memora-web` | 8.3 MB | `node tools/build-memora-web.mjs`（构建期 Nuxt，运行时无服务） |
@@ -148,7 +148,7 @@ P0-09/10/11 需要 HD-HL 主机上的只读命令输出。本机没有该主机�
 | 种子数据 | `artifacts/workers/seed.sql` | 5777 行 | `build.json`：widgets 32、webApps 0、websites 4416、wallpapers 1328、assets 804 |
 | 品牌资源 | `source/branding/AiTab-Folded-Cat.original.svg` | — | `node tools/build-brand.mjs`，`build-workers.mjs` 内自动调用 |
 
-`build-workers.mjs` 在下列输入缺失时明确失败，不以临时图代替：封面清单、实际尺寸、摘要校验、超大资源清单。
+Worker 构建使用跟踪的 vendor、Worker 源码/品牌资源、三个公开快照、`source/vendor/itab-public-icons-2.3.31.tar.gz` 和 `source/vendor/native-app-assets-1.0.tar.gz`；inventory 从固定 vendor 内容生成并校验，不需要预置 `artifacts/`。Admin/LightRead/Memora 实际由构建脚本生成“暂不可用”占位页，原有独立应用产物不是此 Worker 构建依赖。品牌中间文件由 `build-brand.mjs` 从跟踪 SVG 生成（需要 ddli-lite 的 sharp 与 Workers 的 @resvg/resvg-js 已安装）。大目录 snapshot、desktop defaults 和 icon map 放在 `public/__worker/`，由 Worker 内部 `ASSETS.fetch` 读取并对普通请求隐藏；小型 `large-assets.json` 留在 Worker bundle。API 返回整理后的目录数据，不直接公开快照文件。
 
 ## 7. 数据边界（P0-06）
 

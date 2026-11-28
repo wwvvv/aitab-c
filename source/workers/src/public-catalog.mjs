@@ -1,13 +1,20 @@
-import snapshot from '../../../artifacts/workers/public-catalog.json' with {type:'json'};
 import {
  publicWebsites,publicWidgets,publicRandomWidgets,publicWallpaperCategories,publicRandomWallpaper,publicWallpapers,
 } from './public-catalog-shared.mjs';
 
-export function createPublicCatalog(data=snapshot){
- const websites=data.websites||[],wallpapers=data.wallpapers||[],widgets=data.widgets||[];
+export function createPublicCatalog(env,data=null){
+ let snapshotValue=data;
+ async function snapshot(){
+  if(snapshotValue)return snapshotValue;
+  const response=await env.ASSETS.fetch(new Request('https://assets.invalid/__worker/public-catalog.json'));
+  if(!response.ok)throw Error('PUBLIC_CATALOG_UNAVAILABLE');
+  snapshotValue=await response.json();
+  return snapshotValue;
+ }
  return {
   paths:new Set(['/website/list','/widget/list','/widget/random','/wallpaper/list','/wallpaper/random','/wallpaper/main-category','/wallpaper/category']),
-  get(path,params=new URLSearchParams()){
+  async get(path,params=new URLSearchParams()){
+   const data=await snapshot(),websites=data.websites||[],wallpapers=data.wallpapers||[],widgets=data.widgets||[];
    if(path==='/website/list')return publicWebsites(websites,params);
    if(path==='/widget/list')return publicWidgets(widgets,params);
    if(path==='/widget/random')return publicRandomWidgets(widgets);

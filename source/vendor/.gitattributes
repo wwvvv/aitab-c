@@ -1,0 +1,13 @@
+# The reviewed 2.3.31 distribution is byte-pinned, including original line endings.
+itab-2.3.31/** -text
+itab-2.3.31/_locales/*/messages.json text eol=crlf
+itab-2.3.31/app/calculator/icon-*.svg text eol=crlf
+itab-2.3.31/setting/icon_*.svg text eol=crlf
+itab-2.3.31/assets/PDF-21-CZ-8NfjM.svg text eol=crlf
+itab-2.3.31/assets/PDF-22-D7P0N7q6.svg text eol=crlf
+itab-2.3.31/assets/PDF-24-DQQ0HGyC.svg text eol=crlf
+itab-2.3.31/icon/logo.svg text eol=crlf
+itab-2.3.31/js/init.js text eol=crlf
+itab-2.3.31/privacy.html text eol=crlf
+itab-2.3.31/robots.txt text eol=crlf
+itab-2.3.31/webfont/index.css text eol=crlf

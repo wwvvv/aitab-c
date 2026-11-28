@@ -4,22 +4,33 @@ import {removeBuiltInItabLinks} from '../source/webos/ddli-lite/src/itab-2331-ou
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {buildItab2331Assets,isItab2331PublicAsset} from '../source/webos/ddli-lite/src/itab-2331.mjs';
-import {readIconDelivery} from '../source/webos/ddli-lite/scripts/icon-delivery.mjs';
 import {loadItab2331Defaults} from '../source/webos/ddli-lite/src/itab-2331-defaults.mjs';
 import {catalogSeedRows} from '../source/workers/src/catalog-seed.mjs';
+import {verifyItab2331Inventory} from '../source/webos/ddli-lite/src/itab-2331-inventory.mjs';
+import {readIconDeliveryArchive,readNativeAppAssetsArchive} from '../source/webos/ddli-lite/scripts/icon-delivery.mjs';
 import {nativeIconReplacements} from '../source/webos/ddli-lite/src/app-icons.mjs';
 import {productVersion} from '../source/webos/ddli-lite/src/product-version.mjs';
 await import('./build-brand.mjs');
 const root=fileURLToPath(new URL('../',import.meta.url)),out=path.resolve(root,process.env.AITAB_WORKERS_OUTPUT||'artifacts/workers'),stage=out+'-build-'+Date.now();
 const json=async p=>JSON.parse(await readFile(path.join(root,p),'utf8'));
-const directory=path.join(root,'source/vendor/itab-2.3.31'),inventory=await json('artifacts/itab-2.3.31/original-inventory.json');
+const directory=path.join(root,'source/vendor/itab-2.3.31');
+async function inventoryFiles(dir,prefix=''){
+ const files=[];
+ for(const entry of await readdir(dir,{withFileTypes:true})){
+  const relative=prefix+entry.name,file=path.join(dir,entry.name);
+  if(entry.isDirectory())files.push(...await inventoryFiles(file,relative+'/'));
+  else if(entry.isFile()){const bytes=await readFile(file);files.push({path:relative,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});}
+  else throw Error('INVALID_VENDOR_ENTRY');
+ }
+ return files;
+}
+const inventory=verifyItab2331Inventory({version:'2.3.31',entry:'newtab.html',files:(await inventoryFiles(directory)).sort((a,b)=>a.path.localeCompare(b.path,'en'))});
 const initialDesktop=await loadItab2331Defaults(directory);
-// Mirrored icons stay on this site's origin, so the same static build serves every host.
-const icons=await readIconDelivery(path.join(root,'artifacts/itab-icons'),'');
-const built=icons.mirror.rewriteAssets(await buildItab2331Assets({directory,inventory}));
-// A few addresses are assembled from data at run time, so no manifest entry can name
-// them. Point the remaining prefix at the same-origin gateway; bare directory prefixes
-// and the extension download keep their original host.
+const icons=await readIconDeliveryArchive(path.join(root,'source/vendor/itab-public-icons-2.3.31.tar.gz'),'');
+const nativeAssets=await readNativeAppAssetsArchive(path.join(root,'source/vendor/native-app-assets-1.0.tar.gz'));
+const built=icons.mirror.rewriteAssets(await buildItab2331Assets({directory,inventory,nativeAssets}));
+// Runtime CDN references use the restricted same-origin gateway; path validation
+// and the remote host are enforced by the Worker handler.
 const livePrefix='/aitab-assets/live/';
 const toLive=text=>text.replace(/https?:\/\/files\.itab\.link\/([^"'`\s\\)#<>]+)/g,(whole,rest)=>{
  // A template slot is a path assembled at run time (an uploaded icon name, for
@@ -88,25 +99,21 @@ for(const [dir,title] of [['admin','管理端'],['lightread','阅读器'],['memo
  await mkdir(target,{recursive:true});
  await writeFile(path.join(target,'index.html'),`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>${title}</title><main><h1>${title}</h1><p>暂不可用</p></main></html>`);
 }
-const current=await json('artifacts/itab-2.3.31/widget-import/current-snapshot.json');
-if(!/^artifacts\/itab-2\.3\.31\/widget-import\/snapshot-\d+\/snapshot\.json$/.test(current.snapshot))throw Error('Invalid widget snapshot path');
-const snapshot=await json(current.snapshot);
-const extra={};
-for(const [key,directory] of [['websites','website-import'],['wallpapers','wallpaper-import']]){
- const current=await json('artifacts/itab-2.3.31/'+directory+'/current-snapshot.json');
- if(typeof current.snapshot!=='string'||!current.snapshot.startsWith('artifacts/itab-2.3.31/'+directory+'/snapshot-')||!current.snapshot.endsWith('/snapshot.json'))throw Error('Invalid catalog snapshot path');
- extra[key]=await json(current.snapshot);
-}
+const snapshot=await json('source/workers/assets/widget-snapshot.json');
+const extra={
+ websites:await json('source/workers/assets/website-snapshot.json'),
+ wallpapers:await json('source/workers/assets/wallpaper-snapshot.json'),
+};
 const rows=catalogSeedRows(initialDesktop,snapshot,extra);
-// Bundled component icons already exist locally; the remote copies are gone (404).
-// Replace those first, then map every remaining mirrored address to this site.
+// Keep the original catalog values; only known mirrored and bundled icons change origin.
 const iconReplacements=Object.entries(nativeIconReplacements);
 const localize=text=>{
  for(const [from,to] of iconReplacements)text=text.replaceAll(from,to);
  return icons.mirror.localize(text).replaceAll('/__ddli/','/ddli.cn/');
 };
+const bundledCatalog=localize(JSON.stringify({widgets:rows.widgets,websites:rows.websites,wallpapers:rows.wallpapers}));
 const bundledDesktop=localize(JSON.stringify(initialDesktop));
-await writeFile(path.join(stage,'public-catalog.json'),localize(JSON.stringify({widgets:rows.widgets,websites:rows.websites,wallpapers:rows.wallpapers})));
+await writeFile(path.join(stage,'public-catalog.json'),bundledCatalog);
 await writeFile(path.join(stage,'default-desktop.json'),bundledDesktop);
 await writeFile(path.join(stage,'public/ddli.cn/default-layout.json'),bundledDesktop);
 // Native widget previews and desktop placement share this build-time trusted list.
@@ -115,6 +122,12 @@ await writeFile(path.join(stage,'public/ddli.cn/app-center-native-catalog.json')
 await writeFile(path.join(stage,'public/ddli.cn/app-icons.mjs'),await readFile(path.join(root,'source/webos/ddli-lite/src/app-icons.mjs')));
 // The worker maps outgoing JSON with this table; it has no file system of its own.
 await writeFile(path.join(stage,'icon-map.json'),icons.manifestBytes.toString('utf8'));
+const workerAssets=path.join(stage,'public/__worker');
+await mkdir(workerAssets,{recursive:true});
+await writeFile(path.join(workerAssets,'public-catalog.json'),bundledCatalog);
+await writeFile(path.join(workerAssets,'default-desktop.json'),bundledDesktop);
+await writeFile(path.join(workerAssets,'large-assets.json'),JSON.stringify(largeAssets));
+await writeFile(path.join(workerAssets,'icon-map.json'),icons.manifestBytes);
 await writeFile(path.join(stage,'large-assets.json'),JSON.stringify(largeAssets));
 await writeFile(path.join(stage,'public/_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/admin/*\n  Cache-Control: no-store\n');
 await patchInitWallpaper(path.join(stage,'public/js/init.js'));

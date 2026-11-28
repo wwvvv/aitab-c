@@ -1,7 +1,6 @@
 import {publicHealthzResponse,shouldExposeHealthzDetails} from './origin-gateway.mjs';
 import {privacyPage} from './privacy.mjs';
-import largeAssets from '../../../artifacts/workers/large-assets.json' with {type: 'json'};
-import initialDesktop from '../../../artifacts/workers/default-desktop.json' with {type:'json'};
+import largeAssets from '../../../artifacts/workers/large-assets.json' with {type:'json'};
 import {createTemplate,templatePaths} from '../../webos/ddli-lite/src/template.mjs';
 import {createRestoredTranslateHandler} from '../../webos/ddli-lite/src/itab-2331-restored-utilities.mjs';
 import {serveRuntimeAsset} from './runtime-assets.mjs';
@@ -11,10 +10,28 @@ import {healthReport} from './health.mjs';
 import {createPgApi} from './pg/router.mjs';
 import {createAdminApi} from './pg/admin-router.mjs';
 import {createPublicReads} from './public-reads.mjs';
+import {createPublicCatalog} from './public-catalog.mjs';
 
+const templateCache=new WeakMap(),publicAdapters=new WeakMap(),publicCatalogs=new WeakMap();
 const json=(status,data)=>Response.json(status===200?{code:200,data}:{code:status,msg:data},{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-const defaultTemplate=createTemplate(initialDesktop);
-const publicAdapters=new Map();
+async function staticJson(env,path){
+ const response=await env.ASSETS.fetch(new Request('https://assets.invalid/__worker/'+path));
+ if(!response.ok)throw Error('STATIC_RUNTIME_ASSET_UNAVAILABLE');
+ return response.json();
+}
+async function defaultTemplate(env){
+ let value=templateCache.get(env.ASSETS);
+ if(!value){value=createTemplate(await staticJson(env,'default-desktop.json'));templateCache.set(env.ASSETS,value);}
+ return value;
+}
+const runtimeAssets=new Map(Object.entries(largeAssets).flatMap(([path,asset])=>[[path,asset],['/'+asset.key,asset]]));
+function isWorkerDataPath(path){
+ for(let i=0;i<3;i++){
+  if(path.startsWith('/__worker/')||['/public-catalog.json','/default-desktop.json','/large-assets.json','/icon-map.json'].includes(path))return true;
+  try{const decoded=decodeURIComponent(path);if(decoded===path)return false;path=decoded;}catch{return false;}
+ }
+ return path.startsWith('/__worker/');
+}
 async function publicFetch(input,options){
  const strict=options?.redirect==='error';
  const response=await fetch(input,strict?{...options,redirect:'manual'}:options);
@@ -46,7 +63,6 @@ function expireLegacySession(response,secure){
  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }
 
-const runtimeAssets=new Map(Object.entries(largeAssets).flatMap(([path,asset])=>[[path,asset],['/'+asset.key,asset]]));
 export async function handleRequest(request,env,ctx,gateway={closed:true,authenticated:false}){
  const origin=env.APP_ORIGIN,base=new URL(origin),url=new URL(request.url),path=url.pathname;
  const allowLocal=base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname);
@@ -65,6 +81,7 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  // The build points them here, where they are acknowledged and dropped.
  if(path==='/ddli.cn/analytics/collect')return new Response(null,{status:204,headers:{'Cache-Control':'no-store'}});
  if(path==='/privacy'&&!isCdn)return privacyPage({local:allowLocal});
+ if(isWorkerDataPath(path))return new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});
  if(runtimeAssets.has(url.pathname))return serveRuntimeAsset(request,env,ctx,runtimeAssets.get(url.pathname));
  if(path.startsWith('/ddli.cn/'))return env.ASSETS.fetch(new Request(url,request));
  if(path==='/healthz'){
@@ -87,10 +104,16 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
   return createPgApi({env,csrfSecret:env.CSRF_SECRET})(request);
  }
  if(path==='/translate/text')return createRestoredTranslateHandler({fetcher:publicFetch})(request);
- if(templatePaths.has(path))return defaultTemplate.handle(request);
+ if(templatePaths.has(path))return (await defaultTemplate(env)).handle(request);
  // Keep public weather/Bing/native reads alive without constructing legacy D1 services.
- let adapter=publicAdapters.get(origin);
- if(!adapter){adapter=createPublicReads({origin,fetchImpl:publicFetch});publicAdapters.set(origin,adapter);}
+ let adapters=publicAdapters.get(env.ASSETS);
+ if(!adapters){adapters=new Map();publicAdapters.set(env.ASSETS,adapters);}
+ let adapter=adapters.get(origin);
+ if(!adapter){
+  let catalog=publicCatalogs.get(env.ASSETS);
+  if(!catalog){catalog=createPublicCatalog(env);publicCatalogs.set(env.ASSETS,catalog);}
+  adapter=createPublicReads({origin,fetchImpl:publicFetch,catalog,env});adapters.set(origin,adapter);
+ }
  const publicRead=await adapter(request);
  if(publicRead)return publicRead;
  const retiredClient=/^\/(admin|memora|lightread)(\/.*)?$/.exec(path);
