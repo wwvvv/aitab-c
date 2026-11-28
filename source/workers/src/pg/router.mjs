@@ -39,7 +39,7 @@ import {listModels, getBudgets, getCharge} from './ai-budget.mjs';
 import {getJob, listJobs} from './jobs.mjs';
 import {csrfFor} from '../../../webos/ddli-api/src/lib/contracts.mjs';
 import {createDesktopStore} from './desktop.mjs';
-
+import {stageCreatorMedia} from './creator-media.mjs';
 // A session exists before these two, and no token can be bound yet.
 const PRE_SESSION = new Set(['POST /api/v1/auth/register', 'POST /api/v1/auth/login']);
 
@@ -463,6 +463,11 @@ const ROUTES = [
   ['PUT', '/api/v1/creator/releases/:id', async ctx => {
     await assertCreatorQualified(ctx.env, {actorId:ctx.actorId});
     return json(200, {data:await updateCandidate(ctx.env,{actorId:ctx.actorId,releaseId:ctx.params.id,input:await ctx.request.json().catch(()=>null)})});
+  }],
+  ['POST', '/api/v1/creator/apps/:appId/media', async ctx => {
+    await assertCreatorQualified(ctx.env,{actorId:ctx.actorId});
+    const body=await ctx.request.json().catch(()=>null);
+    return json(201,{data:await stageCreatorMedia(ctx.env,{actorId:ctx.actorId,appId:ctx.params.appId,fileId:body?.fileId,slot:body?.slot})});
   }],
   ['GET', '/api/v1/creator/apps', async (ctx) => {
     if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});

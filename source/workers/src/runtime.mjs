@@ -12,6 +12,7 @@ import {createAdminApi} from './pg/admin-router.mjs';
 import {createPublicReads} from './public-reads.mjs';
 import {createPublicCatalog} from './public-catalog.mjs';
 
+import {serveCreatorMedia} from './pg/creator-media.mjs';
 const templateCache=new WeakMap(),publicAdapters=new WeakMap(),publicCatalogs=new WeakMap();
 const json=(status,data)=>Response.json(status===200?{code:200,data}:{code:status,msg:data},{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 async function staticJson(env,path){
@@ -94,6 +95,11 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
    {status:report.ok?200:503,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  }
  if(isCdn)return json(403,'此来源仅支持公开资源');
+ if(path.startsWith('/creator/media/')){
+  const match=path.match(/^\/creator\/media\/([a-z][a-z0-9.-]{2,95})\/([^/]+)\/(icon|cover)\/([a-f0-9]{64})\.webp$/);
+  if(!match||request.method!=='GET')return new Response('Not found',{status:404,headers:{'Cache-Control':'no-store'}});
+  return serveCreatorMedia(env,{appId:match[1],releaseId:match[2],slot:match[3],digest:match[4]});
+ }
  // Platform API entries. Every response carries exact-origin CORS headers and
  // every mutating request must pass Origin + Sec-Fetch-Site + double-submit token.
  // The management surface is separate: Access verification runs before RBAC.
@@ -125,6 +131,7 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  }
  if(path==='/creator')return Response.redirect(origin+'/creator/',308);
  if(path==='/creator/')url.pathname='/creator/index.html';
+ else if(/^\/creator\/preview\/[A-Za-z0-9_-]+$/.test(path))url.pathname='/creator/index.html';
  if(path==='/')url.pathname='/newtab.html';
  const assetRequest=new Request(url,request);
  const desktopDocument=['/newtab.html','/index.html','/app.html'].includes(url.pathname);

@@ -29,7 +29,8 @@ import {withClient, transaction, setLocal} from '../db/pg.mjs';
 import {assertObjectKey} from '../storage/sigv4.mjs';
 import {inspectPackage, assertInspectable} from '../packages/inspect.mjs';
 import {readZipDirectory, readZipEntry} from '../packages/zip.mjs';
-import {hostOrigin, runtimeOrigin, framePolicy} from '../runtime/domain.mjs';
+import {framePolicy,hostOrigin,runtimeOrigin} from '../runtime/domain.mjs';
+import {snapshotCreatorMedia, prepareCreatorReleaseMedia, pointCatalogMediaToRelease} from './creator-media.mjs';
 
 const PREVIEW_TTL_MS = 30 * 60 * 1000;
 const PREVIEW_PATH_PREFIX = '/preview/';
@@ -160,10 +161,10 @@ export async function createCandidate(env, {actorId, input = {}, requestId}) {
   const version = readVersion(input.version);
   const channel = readChannel(input.channel);
 
-  return withClient(env, async (client) => {
-    await assertOwner(client, {actorId, appId});
+  return withClient(env, client => transaction(client, async tx => {
+    await assertOwner(tx, {actorId, appId});
     const releaseId = `rel-${appId}-${version}-${channel}-${randomBytes(4).toString('hex')}`;
-    const {rows} = await client.query(
+    const {rows} = await tx.query(
       `INSERT INTO aitab_lite.catalog_releases
          (release_id, app_id, version, channel, status, nickname_auth)
        VALUES ($1,$2,$3,$4,'candidate',$5)
@@ -172,15 +173,16 @@ export async function createCandidate(env, {actorId, input = {}, requestId}) {
       [releaseId, appId, version, channel, nicknameAuth],
     );
     if (!rows.length) {
-      const {rows: existing} = await client.query(
+      const {rows: existing} = await tx.query(
         `SELECT ${RELEASE_COLUMNS} FROM aitab_lite.catalog_releases
           WHERE app_id = $1 AND version = $2 AND channel = $3`,
         [appId, version, channel],
       );
       throw conflict(`该版本已存在（状态 ${existing[0]?.status}）：修改内容请递增版本号`, 'RELEASE_VERSION_EXISTS');
     }
+    await snapshotCreatorMedia(tx,{appId,releaseId});
     return {...releaseView(rows[0]), requestId};
-  });
+  }));
 }
 
 export async function listCreatorReleases(env, {actorId, appId = ''}) {
@@ -249,9 +251,10 @@ export async function listCreatorApps(env, {actorId}) {
   if (!actorId) throw reject(401, '未登录');
   return withClient(env, async (client) => {
     const {rows} = await client.query(
-      `SELECT app_id, kind, name, summary, description, icon_url, cover_url,
-              tags, visibility, status
-         FROM aitab_lite.catalog_apps WHERE developer_id = $1 ORDER BY created_at DESC`,
+      `SELECT ${APP_VIEW},(SELECT r.version FROM aitab_lite.app_release_pointer p
+              JOIN aitab_lite.catalog_releases r ON r.release_id=p.release_id
+              WHERE p.app_id=a.app_id AND p.channel='stable') AS version
+         FROM aitab_lite.catalog_apps a WHERE developer_id=$1 ORDER BY created_at DESC`,
       [actorId],
     );
     return {items: rows};
@@ -553,6 +556,7 @@ export async function publishRelease(env, {actorId, releaseId, reason = ''}) {
     const bytes = readZipEntry(archive, entry);
     await putImmutable(bucket, assertObjectKey(`${targetPrefix}${entry.name}`), bytes, entry.name);
   }
+  await prepareCreatorReleaseMedia(env,{releaseId});
   return withClient(env, async (client) => transaction(client, async (tx) => {
     await setLocal(tx, 'actor', actorId);
       const release = await loadRelease(tx, releaseId, {forUpdate: true});
@@ -591,6 +595,7 @@ export async function publishRelease(env, {actorId, releaseId, reason = ''}) {
           WHERE release_id = $1`,
         [releaseId, actorId],
       );
+      await pointCatalogMediaToRelease(tx,{appId:release.app_id,releaseId});
 
       if (previous && previous !== releaseId) {
         await tx.query(
@@ -740,6 +745,7 @@ export async function rollbackApp(env, {actorId, appId, channel = 'stable', vers
           WHERE release_id = $1`,
         [release.release_id],
       );
+      await pointCatalogMediaToRelease(tx,{appId,releaseId:release.release_id});
       if (from) {
         await tx.query(
           `UPDATE aitab_lite.catalog_releases SET status = 'superseded', updated_at = now()
@@ -864,8 +870,9 @@ export async function consumePreviewTicket(env, {actorId, ticketId, secret}) {
 
   return withClient(env, async (client) => {
     const {rows} = await client.query(
-      `SELECT id, release_id, owner_id, audience, origin, expires_at, consumed_at
-         FROM aitab_lite.preview_tickets WHERE id = $1`,
+      `SELECT t.id,t.release_id,t.owner_id,t.audience,t.origin,t.expires_at,t.consumed_at,
+              r.app_id,r.version FROM aitab_lite.preview_tickets t
+         JOIN aitab_lite.catalog_releases r ON r.release_id=t.release_id WHERE t.id=$1`,
       [ticketId],
     );
     if (!rows.length) throw reject(404, '预览票据不存在', 'PREVIEW_NOT_FOUND');
@@ -890,6 +897,8 @@ export async function consumePreviewTicket(env, {actorId, ticketId, secret}) {
     const row = consumed.rows[0];
     return {
       releaseId: row.release_id,
+      appId: ticket.app_id,
+      version: ticket.version,
       audience: row.audience,
       entryUrl: `${row.origin}${PREVIEW_PATH_PREFIX}${sessionId}/`,
       previewSession: sessionId,

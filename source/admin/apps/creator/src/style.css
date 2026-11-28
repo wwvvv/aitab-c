@@ -30,4 +30,24 @@ h1 { margin: 0; color: #202636; font-size: clamp(28px, 4vw, 36px); line-height: 
 .agreement-content { margin: 28px 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #30394c; font-family: inherit; font-size: 15px; line-height: 1.9; }
 .agreement-page > a { font-weight: 600; }
 footer { padding: 20px; text-align: center; color: #798193; font-size: 12px; }
+.creator-nav, .rule-links { display:flex; gap:12px; flex-wrap:wrap; margin:16px 0 24px; }
+.creator-nav a, .rule-links a { padding:8px 12px; background:#fff; border:1px solid #e4e7ed; border-radius:8px; text-decoration:none; }
+.app-row, .release-summary, .upload-box, .agreement-page { background:#fff; border:1px solid #e4e7ed; border-radius:12px; padding:20px; }
+.app-row { display:flex; align-items:center; gap:14px; margin:12px 0; flex-wrap:wrap; }
+.app-row > strong { flex:1; min-width:120px; }
+.app-row img, .app-icon { width:42px; height:42px; object-fit:cover; border-radius:9px; display:grid; place-items:center; background:#edf1ff; }
+.upload-box { margin:18px 0; display:grid; gap:16px; }
+.form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin:20px 0; }
+.form-grid label { display:grid; gap:8px; color:#46516a; }
+.form-grid label:nth-child(3) { grid-column:1/-1; }
+.field-line { color:#46516a; }
+.release-summary { margin:20px 0; display:grid; gap:12px; overflow-wrap:anywhere; }
+.preview-area { margin:20px 0; padding:18px; background:#fff; border:1px solid #e4e7ed; border-radius:12px; }
+.preview-area img { display:block; width:180px; height:180px; margin-top:14px; }
+.preview-placeholder { margin-top:14px; padding:20px; background:#f4f5f7; color:#697284; }
+.preview-area iframe { display:block; width:100%; min-height:480px; margin-top:16px; border:1px solid #e4e7ed; }
+.content h2 { margin-top:26px; }
+@media(max-width:600px) { .form-grid { grid-template-columns:1fr; } .form-grid label:nth-child(3) { grid-column:auto; } .app-row { align-items:flex-start; } }
+.preview-shell { min-height:100vh; display:grid; place-items:center; background:#f4f5f7; }
+.preview-shell iframe { width:min(1100px,96vw); height:92vh; border:0; background:#fff; }
 @media (max-width: 520px) { .content { margin-top: 38px; } .title-row { flex-direction: column; gap: 10px; } .version-line { align-items: flex-start; } .version-line a { margin-left: 0; width: 100%; } }
