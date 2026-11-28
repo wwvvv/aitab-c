@@ -10,6 +10,8 @@
 
 **F3 浏览器门禁未过：** 在本机真实 Chrome、Edge 的独立配置中，`tools/test-private-runtime-browsers.mjs` 首轮均超时；分段记录显示，在探针父页面 `Referrer-Policy: no-referrer` 下，表单 POST 的目标确为 iframe，但 `Origin` 为 `null`，来源检查在设置 Cookie 前拒绝，未观察到文件及子资源请求。不能据此判断两种浏览器不支持 Cookie。主站 HTML 处理器配置的是 `strict-origin-when-cross-origin`，还需用实际主站文档策略重验；不改 iframe 的 `no-referrer`，不放行 `null`。本机无 Safari 真机回执，不启用可转发的路径单凭据后备。F3、桌面交接及 F4–F9 不标记通过；回退时关闭私有交接入口，保留迁移、发布对象与权限记录。
 
+**按真实主站策略复测（替代上条探针结论）：** 仅将探针父页的响应策略对齐为 `strict-origin-when-cross-origin`；iframe 仍为 `sandbox="allow-scripts"`、`referrerpolicy="no-referrer"`，未放行 `Origin: null`。Chrome 和 Edge 均完成表单交换；导航到私有 HTML 时携带运行 Cookie，但随后请求同一路径下的 `pixel.png` 均未携带匹配的运行 Cookie，探针子资源分别返回 403。两者都不能按当前方案加载完整私有包；这不是 Safari 专属问题。未启用路径单凭据降级，未部署。P8-29 的浏览器私有运行部分未通过，暂停依赖其结果的批次。
+
 ## S6 F2：创作者准入和旧票据（本地验收）
 
 普通成员未签不能上传；签署当前协议即可创建私有草稿，不需要管理员授予。应用邀请只授予使用资格，保留。管理端只支持封禁和撤销。隔离 PostgreSQL 已应用前向迁移 040：实测未签被拒、摘要不符返回 409、签署后生成本人私有草稿、撤销后重签返回 403。本地使用测试文本；正式协议版本和正文未提供，未启用线上签署。

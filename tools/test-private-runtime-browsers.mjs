@@ -18,6 +18,7 @@ for(const bin of bins){
   if(stages.length<12)stages.push({host,step:q.url==='/'?'root':q.url==='/run/bootstrap'?'bootstrap':q.url===path?'document':q.url===path+'pixel.png'?'image':'other',dest:q.headers['sec-fetch-dest'],origin:q.headers.origin});
   s.setHeader('Cache-Control','private, no-store');s.setHeader('Referrer-Policy','no-referrer');
   if(host==='web.aitab.test'&&q.url==='/'){
+   s.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
    s.setHeader('Content-Type','text/html');s.end(`<iframe name="f" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><form method="post" action="https://app.aitab.test:${port}/run/bootstrap" target="f"></form><script>document.forms[0].submit()</script>`);return;
   }
   if(host!=='app.aitab.test'){s.writeHead(404).end();return;}
