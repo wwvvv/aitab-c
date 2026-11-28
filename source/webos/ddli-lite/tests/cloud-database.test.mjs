@@ -10,6 +10,7 @@ import {
   bootstrapFirstAdministrator,validateFirstAdministrator,buildMigrationPoolOptions,runDatabaseCli
 } from '../src/cloud-database.mjs'
 import { LEGACY_V2_CATALOG_SQL,LEGACY_V2_BASE_SHA256,LEGACY_V2_CATALOG_SHA256,validateLegacyV2Catalog } from '../src/legacy-v2-schema.mjs'
+import {testPgPasswordUrl} from './test-pg-credentials.mjs'
 const legacyCatalog=JSON.parse(await readFile(new URL('./fixtures/legacy-v2-catalog.json',import.meta.url),'utf8'))
 
 const migrations=await loadDatabaseMigrations()
@@ -184,7 +185,7 @@ test('administrator validation matches registration username and bcrypt byte lim
   }
 })
 test('management configuration uses named loopback database and verified TLS, without ambient libpq fields',()=>{
-  const config={databaseUrl:'postgres://manager:private-value@127.0.0.1:55444/'+database}
+  const config={databaseUrl:`postgres://manager:${testPgPasswordUrl}@127.0.0.1:55444/${database}`}
   const result=buildMigrationPoolOptions(config,database)
   assert.equal(result.port,55444)
   assert.equal(result.ssl.rejectUnauthorized,true)
@@ -195,7 +196,7 @@ test('management configuration uses named loopback database and verified TLS, wi
     config.databaseUrl+'?sslmode=disable',
     config.databaseUrl.replace('127.0.0.1','example.com'),
     config.databaseUrl.replace(database,'postgres'),
-    config.databaseUrl.replace('private-value',''),
+    config.databaseUrl.replace(testPgPasswordUrl,''),
     config.databaseUrl+'#unsafe'
   ]) assert.throws(()=>buildMigrationPoolOptions({databaseUrl:url},database),{code:'DB_CONFIG_INVALID'})
 })
@@ -205,21 +206,21 @@ test('CLI rejects password argv and redacts driver errors including credentials'
   assert.equal(await runDatabaseCli(['bootstrap-admin','--password','do-not-print'],sink),1)
   assert.equal(errors.join('').includes('do-not-print'),false)
   class FailingPool {
-    async connect(){throw new Error('could not authenticate postgres://manager:do-not-print@127.0.0.1')}
+    async connect(){throw new Error(`could not authenticate postgres://manager:${testPgPasswordUrl}@127.0.0.1`)}
     async end(){}
   }
   assert.equal(await runDatabaseCli(['status','--database',database],{
-    ...sink,Pool:FailingPool,env:{DDLI_LITE_MIGRATION_DATABASE_URL:'postgres://manager:do-not-print@127.0.0.1/'+database}
+    ...sink,Pool:FailingPool,env:{DDLI_LITE_MIGRATION_DATABASE_URL:`postgres://manager:${testPgPasswordUrl}@127.0.0.1/${database}`}
   }),1)
   assert.equal(out.length,0)
   assert.match(errors.at(-1),/DB_OPERATION_FAILED/)
-  assert.equal(errors.join('').includes('do-not-print'),false)
+  assert.equal(errors.join('').includes(testPgPasswordUrl),false)
 })
 test('CLI reads a private configuration file and --help never creates a connection',async()=>{
   const directory=await mkdtemp(join(tmpdir(),'ddli-database-cli-test-'))
   try {
     const file=join(directory,'management.json')
-    await writeFile(file,JSON.stringify({databaseUrl:'postgres://manager:synthetic-test-secret@127.0.0.1/'+database}),{mode:0o600})
+    await writeFile(file,JSON.stringify({databaseUrl:`postgres://manager:${testPgPasswordUrl}@127.0.0.1/${database}`}),{mode:0o600})
     let pool
     class TestPool {constructor(){pool=fakePool();return pool}}
     const out=[],errors=[]
@@ -320,7 +321,7 @@ test('adoption rolls back the ledger and all later migrations if an upgrade step
   assert.equal(pool.released,1)
 })
 test('management TLS identity override verifies its SAN while preserving loopback TCP and CA validation',()=>{
-  const base={databaseUrl:'postgres://manager:synthetic-secret@127.0.0.1:55444/'+database}
+  const base={databaseUrl:`postgres://manager:${testPgPasswordUrl}@127.0.0.1:55444/${database}`}
   const cert={subjectaltname:'DNS:database.example.test',subject:{CN:'unrelated.example.test'}}
   const result=buildMigrationPoolOptions({...base,tlsName:'database.example.test'},database)
   assert.equal(result.host,'127.0.0.1')
@@ -338,7 +339,7 @@ test('the explicit adoption CLI accepts the same private TLS identity configurat
   const out=[],errors=[]
   const result=await runDatabaseCli(['adopt-v2','--database',database,'--owner-role',ownerRole,'--runtime-role',runtimeRole],{
     Pool:LegacyPool,env:{
-      DDLI_LITE_MIGRATION_DATABASE_URL:'postgres://manager:synthetic-secret@127.0.0.1/'+database,
+      DDLI_LITE_MIGRATION_DATABASE_URL:`postgres://manager:${testPgPasswordUrl}@127.0.0.1/${database}`,
       DDLI_LITE_MIGRATION_DB_TLS_NAME:'database.example.test'
     },stdout:x=>out.push(x),stderr:x=>errors.push(x)
   })

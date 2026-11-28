@@ -8,6 +8,7 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {assembleHttpsProbe} from '../scripts/assemble-https-probe.mjs'
 import {createServiceVerifier} from '../src/service-auth.mjs'
+import {testPgPassword} from './test-pg-credentials.mjs'
 
 const execute=promisify(execFile)
 const token='isolated-probe-test-token-never-a-real-secret'
@@ -43,7 +44,7 @@ test('the existing CLI builds an importable minimal probe without copying enviro
  const script=fileURLToPath(new URL('../scripts/assemble-https-probe.mjs',import.meta.url))
  const run=await execute(process.execPath,[script,output],{env:{
   ...process.env,DDLI_PROBE_TOKEN:token,DDLI_SERVICE_KEY:serviceKey,
-  DDLI_LITE_DATABASE_URL:'postgresql://must-not-copy:private@127.0.0.1/ddli_lite_unused'
+  DDLI_LITE_DATABASE_URL:`postgresql://must-not-copy:${encodeURIComponent(testPgPassword)}@127.0.0.1/ddli_lite_unused`
  }})
  assert.deepEqual(JSON.parse(run.stdout),{prepared:true,deployed:false,containsCredentials:false})
  const names=await files(output)

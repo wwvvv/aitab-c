@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {testPgPasswordUrl} from './test-pg-credentials.mjs'
 import {createEgressProbe} from '../scripts/cloud-egress-probe.mjs'
 import {cloudConfig} from '../scripts/makers-region-config.mjs'
 const token='t'.repeat(40),now=Date.now()
@@ -23,7 +24,7 @@ test('request supplied target rejected before TCP',async()=>{
  assert.equal((await createEgressProbe({now:()=>now,observe:async()=>null,tcp:()=>{throw Error()}})(c)).status,400)
 })
 test('TLS target outside dedicated VPS is never connected',async()=>{
- const c=ctx();c.env.DDLI_PROBE_TLS='1';c.env.DDLI_LITE_DATABASE_URL='postgresql://x:y@other.test:15439/ddli_lite_preview'
+ const c=ctx();c.env.DDLI_PROBE_TLS='1';c.env.DDLI_LITE_DATABASE_URL=`postgresql://x:${testPgPasswordUrl}@other.test:15439/ddli_lite_preview`
  const probe=createEgressProbe({now:()=>now,observe:async()=>null,tcp:async()=>({connected:false}),check:()=>{throw Error('should not execute')}})
  assert.equal((await (await probe(c)).json()).database.reason,'PROBE_CONFIG_INVALID')
 })
@@ -32,7 +33,7 @@ test('platform preview query is accepted without permitting visitor targets',asy
  assert.equal((await createEgressProbe({now:()=>now,observe:async()=>null,tcp:async()=>({connected:false})})(c)).status,200)
 })
 test('split base64 CA is restored only inside the TLS checker',async()=>{
- const c=ctx();c.env.DDLI_PROBE_TLS='1';c.env.DDLI_LITE_DATABASE_URL='postgresql://u:p@1.15.106.203:15439/ddli_lite_preview'
+ const c=ctx();c.env.DDLI_PROBE_TLS='1';c.env.DDLI_LITE_DATABASE_URL=`postgresql://u:${testPgPasswordUrl}@1.15.106.203:15439/ddli_lite_preview`
  const pem='-----BEGIN CERTIFICATE-----\nsynthetic-only\n-----END CERTIFICATE-----';const b=Buffer.from(pem).toString('base64');c.env.DDLI_PROBE_CA_0=b.slice(0,20);c.env.DDLI_PROBE_CA_1=b.slice(20)
  let verified=false;const probe=createEgressProbe({now:()=>now,observe:async()=>null,tcp:async()=>({connected:true}),check:async env=>{assert.equal(env.DDLI_LITE_DB_CA,pem);verified=true;return {passed:true}}});assert.equal((await probe(c)).status,200);assert.equal(verified,true)
 })

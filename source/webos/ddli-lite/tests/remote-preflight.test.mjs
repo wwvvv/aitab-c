@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {preflight,validateRemoteConfig,publicAddress} from '../scripts/check-remote-pg.mjs'
-const env={DDLI_LITE_MODE:'makers',DDLI_LITE_ORIGIN:'https://preview.example.org',DDLI_LITE_DATABASE_URL:'postgresql://ddli_runtime:fixture-not-a-secret@pg.example.org:5432/ddli_lite_preview',DDLI_LITE_CSRF_SECRET:'fixture-only-new-secret-'.repeat(3)}
+import {testPgPasswordUrl} from './test-pg-credentials.mjs'
+const env={DDLI_LITE_MODE:'makers',DDLI_LITE_ORIGIN:'https://preview.example.org',DDLI_LITE_DATABASE_URL:`postgresql://ddli_runtime:${testPgPasswordUrl}@pg.example.org:5432/ddli_lite_preview`,DDLI_LITE_CSRF_SECRET:'fixture-only-new-secret-'.repeat(3)}
 test('remote preflight refuses local config and secret reuse before connecting',async()=>{
- for(const url of ['postgresql://user:pass@127.0.0.1/ddli_lite_preview','postgresql://user:pass@10.1.2.3/ddli_lite_preview','postgresql://user:pass@pg.example.org/ddli_lite_local'])assert.throws(()=>validateRemoteConfig({...env,DDLI_LITE_DATABASE_URL:url}))
+ for(const url of [`postgresql://user:${testPgPasswordUrl}@127.0.0.1/ddli_lite_preview`,`postgresql://user:${testPgPasswordUrl}@10.1.2.3/ddli_lite_preview`,`postgresql://user:${testPgPasswordUrl}@pg.example.org/ddli_lite_local`])assert.throws(()=>validateRemoteConfig({...env,DDLI_LITE_DATABASE_URL:url}))
  assert.throws(()=>validateRemoteConfig(env,env),/LOCAL_SECRET_REUSE/)
  assert.throws(()=>validateRemoteConfig({...env,DDLI_LITE_ORIGIN:'https://example.invalid'}),/PLACEHOLDER_CONFIG/)
  for(const ip of ['127.0.0.1','::1','::ffff:127.0.0.1','169.254.169.254','192.168.1.1','100.64.0.1','fd01::1'])assert.equal(publicAddress(ip),false)
@@ -35,7 +36,7 @@ test('remote checker performs only read-only metadata queries and rolls back',as
  assert.ok(f.calls.every(x=>/^(CONNECT|END|BEGIN READ ONLY|ROLLBACK|SELECT)/.test(x)))
 })
 test('API preflight rejects schemas missing widget policy columns',async()=>{
- const api={...env,DDLI_LITE_MODE:'api',DDLI_LITE_DATABASE_URL:'postgresql://ddli_runtime:fixture-not-a-secret@127.0.0.1:15439/ddli_lite_preview',DDLI_SERVICE_KEY:'a'.repeat(64)}
+ const api={...env,DDLI_LITE_MODE:'api',DDLI_LITE_DATABASE_URL:`postgresql://ddli_runtime:${testPgPasswordUrl}@127.0.0.1:15439/ddli_lite_preview`,DDLI_SERVICE_KEY:'a'.repeat(64)}
  assert.equal((await preflight(api,fixture())).passed,true)
  for(const column of ['requires_login','tier']){
   const f=fixture({},column),result=await preflight(api,f)
@@ -49,7 +50,7 @@ test('wrong PG major, disabled TLS and elevated role fail closed',async()=>{
 })
 test('connection errors never expose credentials in report',async()=>{
  const f=fixture();f.Client=class{async connect(){throw Error(env.DDLI_LITE_DATABASE_URL)}async end(){}}
- const r=await preflight(env,f);assert.equal(r.reason,'CONNECTION_OR_SCHEMA_CHECK_FAILED');assert.ok(!JSON.stringify(r).includes('fixture-not-a-secret'))
+ const r=await preflight(env,f);assert.equal(r.reason,'CONNECTION_OR_SCHEMA_CHECK_FAILED');assert.ok(!JSON.stringify(r).includes(testPgPasswordUrl))
 })
 
 test('database-only preflight does not claim Makers Origin validation',async()=>{

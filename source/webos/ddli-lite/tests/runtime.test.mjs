@@ -5,9 +5,10 @@ import { get } from 'node:http'
 import { buildConfig } from '../src/config.mjs'
 import { createRuntime, createMakersHandler } from '../src/runtime.mjs'
 import { startLocalServer } from '../src/local-server.mjs'
+import {testPgPasswordUrl} from './test-pg-credentials.mjs'
 
 const env = () => ({ DDLI_LITE_MODE: 'makers', DDLI_LITE_ORIGIN: 'https://itab.example.invalid',
-  DDLI_LITE_DATABASE_URL: 'postgresql://fixture:fixture-only@db.example.invalid:5432/ddli_lite_fixture',
+  DDLI_LITE_DATABASE_URL: `postgresql://fixture:${testPgPasswordUrl}@db.example.invalid:5432/ddli_lite_fixture`,
   DDLI_LITE_CSRF_SECRET: 'fixture-only-not-deployment-secret-1234567890' })
 const desktop = { schemaVersion: 1, navConfig: [], baseConfig: {} }
 
@@ -205,7 +206,7 @@ test('history disabled performs no history queries; missing schema fails startup
 });
 
 test('history container opt-in is confined to isolated database namespace and exact local origin',()=>{
- const local={...env(),DDLI_LITE_MODE:'local',DDLI_LITE_ORIGIN:'http://127.0.0.1:18149',DDLI_LITE_CONTAINER:'history',DDLI_LITE_DATABASE_URL:'postgresql://fixture:fixture-only@ddlitab-db:5432/ddli_lite_historyui_1793521243063_f470b5'};
+ const local={...env(),DDLI_LITE_MODE:'local',DDLI_LITE_ORIGIN:'http://127.0.0.1:18149',DDLI_LITE_CONTAINER:'history',DDLI_LITE_DATABASE_URL:`postgresql://fixture:${testPgPasswordUrl}@ddlitab-db:5432/ddli_lite_historyui_1793521243063_f470b5`}
  assert.equal(buildConfig(local).container,true);
  for(const overrides of [{DDLI_LITE_ORIGIN:'http://127.0.0.1:18148'},{DDLI_LITE_MODE:'makers'},{DDLI_LITE_CONTAINER:'1'},{DDLI_LITE_DATABASE_URL:local.DDLI_LITE_DATABASE_URL.replace('ddli_lite_historyui_1793521243063_f470b5','ddli_lite_2331')},{DDLI_LITE_DATABASE_URL:local.DDLI_LITE_DATABASE_URL.replace('ddlitab-db','other-db')}])assert.throws(()=>buildConfig({...local,...overrides}));
 });

@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {launchHistoryWeb} from '../../../../tools/history-web-launch.mjs';
 import {ensureCheckedPgRunning} from '../../../../tools/history-pg-ensure.mjs';
+import {testPgPasswordUrl} from './test-pg-credentials.mjs';
 
 const env=()=>({DDLI_LITE_MODE:'local',DDLI_LITE_ORIGIN:'http://127.0.0.1:18149',
- DDLI_LITE_DATABASE_URL:'postgresql://ddlitab_runtime:syntheticsecret@127.0.0.1:15439/ddli_lite_historyui_1793530000000_abcdef',
+ DDLI_LITE_DATABASE_URL:`postgresql://ddlitab_runtime:${testPgPasswordUrl}@127.0.0.1:15439/ddli_lite_historyui_1793530000000_abcdef`,
  DDLI_LITE_CSRF_SECRET:'x'.repeat(32)});
 const existing=()=>({Config:{Labels:{project:'ddlitab-history2331','com.docker.compose.project':'ddlitabhistory2331'}}});
 function fixture({failure,web=existing()}={}){
