@@ -1,3 +1,4 @@
+import {verifyAccessJwt} from './security/access.mjs';
 import {handleRequest} from './runtime.mjs';
 import {applyOriginGateway,entryErrorResponse} from './origin-gateway.mjs';
 import {runtimeResponse} from './runtime/response.mjs';
@@ -8,6 +9,15 @@ export default {
  async fetch(request,env,ctx){
   try{
    const incoming = new URL(request.url);
+   if (incoming.hostname === 'aitab-s5.os-063.workers.dev' || env.ACCESS_JWKS_URL !== undefined) {
+    try {
+     const jwks = new URL(env.ACCESS_JWKS_URL);
+     if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com\/cdn-cgi\/access\/certs$/.test(jwks.href)) throw Error();
+     await verifyAccessJwt({request, env: {ACCESS_TEAM_DOMAIN: jwks.hostname, ACCESS_AUD_TAG: env.ACCESS_AUD_TAG}});
+    } catch {
+     return new Response('Forbidden', {status: 403, headers: {'Cache-Control':'no-store'}});
+    }
+   }
    if (incoming.hostname === 'app.aitab.de' || (env.APP_RUNTIME_DOMAIN && incoming.origin === new URL(env.APP_RUNTIME_DOMAIN).origin)) {
     if (incoming.origin !== runtimeOrigin(env)) throw Error('Runtime host misconfigured');
     // Only a dedicated published-public asset store may serve here. Never

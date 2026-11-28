@@ -30,6 +30,7 @@ async function publicCerts(teamDomain, fetcher = fetch) {
     return certsCache.keys;
   }
   const response = await fetcher(`https://${teamDomain}/cdn-cgi/access/certs`, {
+    redirect: 'manual',
     signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw accessDenied('Access 证书不可获取');
@@ -89,10 +90,10 @@ export async function verifyAccessJwt({request, env, fetcher = fetch}) {
 
   const now = Math.floor(Date.now() / 1000);
   if (typeof claims.exp !== 'number' || claims.exp + CLOCK_SKEW_SECONDS < now) throw accessDenied();
-  if (typeof claims.nbf === 'number' && claims.nbf - CLOCK_SKEW_SECONDS > now) throw accessDenied();
+  if (claims.nbf !== undefined && (typeof claims.nbf !== 'number' || claims.nbf - CLOCK_SKEW_SECONDS > now)) throw accessDenied();
 
   const issuer = String(claims.iss || '');
-  if (!issuer.endsWith(teamDomain) && issuer !== `https://${teamDomain}`) throw accessDenied();
+  if (issuer !== `https://${teamDomain}`) throw accessDenied();
 
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (!audiences.includes(expectedAud)) throw accessDenied();

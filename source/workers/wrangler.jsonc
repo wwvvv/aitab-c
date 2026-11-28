@@ -25,6 +25,8 @@
       "workers_dev": false,
       "preview_urls": false,
       "vars": {
+        "ACCESS_AUD_TAG": "b97ef6fb8a377bc9ee20c02bf99f4085e241ed53690af1012b3e057d807194e1",
+        "ACCESS_JWKS_URL": "https://nameless-voice-58b3.cloudflareaccess.com/cdn-cgi/access/certs",
         "APP_ORIGIN": "https://aitab-s5.os-063.workers.dev",
         "PUBLIC_ASSET_ORIGIN": "",
         "CORS_USER_ORIGINS": ["https://aitab-s5.os-063.workers.dev"],
