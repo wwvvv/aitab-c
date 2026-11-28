@@ -182,6 +182,7 @@ export async function buildItab2331Assets({ directory, inventory, nativeAssets }
   assets.set('/ddli.cn/desktop-icon-map.mjs',Buffer.from('export const nativeIconDefaults='+JSON.stringify(nativeIconDefaults)+';export const nativeIconReplacements='+JSON.stringify(nativeIconReplacements)+';'));
   assets.set('/ddli.cn/memora-license.txt',await readFile(new URL('../../../apps/memora/LICENSE',import.meta.url)));
   assets.set(restoredToolFrameModulePath,await readFile(new URL('./browser/restored-tool-frame.mjs',import.meta.url)));
+  assets.set('/ddli.cn/zip-storage.mjs',await readFile(new URL('./browser/zip-storage.mjs',import.meta.url)));
   assets.set('/ddli.cn/restored-utility-speed.mjs',await readFile(new URL('./browser/restored-utility-speed.mjs',import.meta.url)));
   for(const app of nativeApps){
     for(const [url,file] of nativeAppFiles(app)){

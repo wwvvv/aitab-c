@@ -18,7 +18,7 @@ export function adaptRestoredToolFrames(path,bytes){
  if(path===restoredToolFrameChunkPaths[0]){
   source=replaceUnique(source,'j(n).iframeSrc?(x(),A(d,{key:0,modalClass:"dialog-app",','__aitabFrameIntent(j(n).row,j(n).component,__aitabExternalFrames)&&j(n).visible?(x(),A(d,{key:0,modalClass:"dialog-app",');
   source=replaceUnique(source,'!j(n).iframeSrc&&j(n).visible','!__aitabFrameIntent(j(n).row,j(n).component,__aitabExternalFrames)&&j(n).visible');
-  source=replaceUnique(source,'O(D,{component:j(n).component},null,8,["component"])','O(D,{component:j(n).component,iframeSrc:j(n).iframeSrc},null,8,["component","iframeSrc"])');
+  source=replaceUnique(source,'O(D,{component:j(n).component},null,8,["component"])','O(D,{component:j(n).component,iframeSrc:j(n).iframeSrc,row:j(n).row},null,8,["component","iframeSrc","row"])');
   source=replaceUnique(source,iframeSeam,'const D=__aitabRestoredToolFrame,c={name:"dialogApp"}');
   source=`import __aitabRestoredToolFrame from "${restoredToolFrameModulePath}";\nimport {isAppFrameIntent as __aitabFrameIntent} from "/ddli.cn/app-login-logic.mjs";\nimport {externalIframeComponents as __aitabExternalFrames} from "/ddli.cn/external-iframe-components.mjs";\n`+source;
  }else if(path===restoredToolFrameChunkPaths[1]){

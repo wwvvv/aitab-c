@@ -88,17 +88,18 @@ export default {
   },
   render() {
     const app = this.app;
-    const hue = hueFor(app?.id);
+    const hue = hueFor(app?.id||this.data?.appId);
     const gradBg = `linear-gradient(135deg, hsl(${hue}, 70%, 52%), hsl(${(hue + 30) % 360}, 75%, 42%))`;
-    const fallback = (app?.name || '?').trim().charAt(0).toUpperCase() || '?';
+    const fallback = (app?.name || this.data?.name || '?').trim().charAt(0).toUpperCase() || '?';
+    const iconUrl=app?.icon_url||this.data?.src||'';
 
-    // 桌面直接渲染为充满 .app-item-icon 的原生图片，与标准网址图标行为及样式完全一致
-    if (app?.icon_url && !this.failed) {
+    // Desktop zip launchers retain their public-catalog icon without registering a component per app.
+    if (iconUrl && !this.failed) {
       return h('img', {
         class: 'ddli-app-center-app-card app-item-img w-full h-full',
         'data-app-id': this.data?.appId || '',
-        src: app.icon_url,
-        alt: app.name || '',
+        src: iconUrl,
+        alt: app?.name || this.data?.name || '',
         loading: 'lazy',
         onError: () => { this.failed = true; },
         style: {

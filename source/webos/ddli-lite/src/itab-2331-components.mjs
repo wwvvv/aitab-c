@@ -16,8 +16,9 @@ export function adaptItabDesktopLaunchers(bytes){
   s=once(s,'r.filter(e=>!["release"].includes(e.key)));L(','r.filter(e=>!["release"].includes(e.key))));L(');
   s=once(s,'e.isBatchEditIcon?(V(),j("div",{key:0,class:"icon-item-delete d-flex-center",onMouseup:a[0]', 'e.isBatchEditIcon&&!DDLI_containsProtected(t)?(V(),j("div",{key:0,class:"icon-item-delete d-flex-center",onMouseup:a[0]');
   s=once(s,'e.isBatchEditIcon?(V(),j("div",{key:0,class:"icon-item-delete d-flex-center",onMouseup:a[1]', 'e.isBatchEditIcon&&!DDLI_containsProtected(t.app)?(V(),j("div",{key:0,class:"icon-item-delete d-flex-center",onMouseup:a[1]');
+  s=once(s,'let n=e.component.replace("app-",""),i=`${n}-icon`;','let n=e.component.replace("app-",""),i=`${n}-icon`;if(e.zipAppId&&e.component==="zip-"+e.zipAppId&&/^[a-z][a-z0-9.-]{2,95}$/.test(e.zipAppId)){n="appcenterapp";i="appcenterapp-icon";e.config={...(e.config||{}),appId:e.zipAppId,name:e.name,src:e.src||e.config?.src}}');
   const helper=`const DDLI_desktopDedicated=new Set(${JSON.stringify(dedicatedDesktopLayouts)}),DDLI_desktopIcons=new Set(${JSON.stringify(nativeIconComponents)});
-function DDLI_desktopClick(event,item,original){if(item.id==="ddli-desktop-feedback"){import("/ddli.cn/product-feedback.mjs").then(({openFeedback})=>openFeedback());return}original(event,item)}
+function DDLI_desktopClick(event,item,original){if(item?.zipAppId&&item.component==="zip-"+item.zipAppId&&/^[a-z][a-z0-9.-]{2,95}$/.test(item.zipAppId)){event.stopPropagation();import("/chunks/stocksCache-Bg9B71aN.js").then(({a3:appWindows})=>appWindows.setDialogApp(item));return}if(item.id==="ddli-desktop-feedback"){import("/ddli.cn/product-feedback.mjs").then(({openFeedback})=>openFeedback());return}original(event,item)}
 function DDLI_desktopLauncher(item,active){
  const compact=!item.size||item.size==="mini"||item.size==="1x1";
  const launcher=item.type==="icon"||item.type==="text"||(item.type==="component"&&compact&&(DDLI_desktopIcons.has(item.component)||!DDLI_desktopDedicated.has(item.component)));

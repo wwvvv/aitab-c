@@ -15,7 +15,8 @@ test('desktop and standalone frame renderers fail closed and protect permitted f
 
   const source=await readFile(new URL('../src/browser/restored-tool-frame.mjs',import.meta.url),'utf8');
   const policyUrl=new URL('../src/external-iframe-components.mjs',import.meta.url).href;
-  const code=source.replace(/^import \{W as h\}.*?;\n/,stub+'\n').replace("'/ddli.cn/external-iframe-components.mjs'",JSON.stringify(policyUrl));
+  
+  const code=source.replace(/^import \{W as h\}.*?;\n/,stub+'\n').replace(/^import \{(?:createIdentityApi|createApiClient|zipStorage)\}.*?;\n/gm,'').replace("'/ddli.cn/external-iframe-components.mjs'",JSON.stringify(policyUrl)).replace('export default {','const createIdentityApi=()=>({});const createApiClient=()=>({});const zipStorage=()=>{};\nexport default {');
   const module=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
   for(const iframeSrc of ['https://example.test/','//example.test/','/\\example.test/','/\t/example.test/']){
     const rendered=module.default.render.call({component:'custom',iframeSrc});
@@ -27,9 +28,15 @@ test('desktop and standalone frame renderers fail closed and protect permitted f
   assert.equal(local.tag,'iframe');
   assert.equal(local.props.src,'/lightread/');
   assert.equal(local.props.referrerpolicy,'same-origin');
+  const zip=module.default.render.call({row:{zipAppId:'public-app-id',iframeSrc:'https://evil.example/'},zip:{state:'ready',src:'https://runtime.example/app/1.2.3/',token:'frame-token'}});
+  assert.equal(zip.tag,'iframe');
+  assert.equal(zip.props.src,'https://runtime.example/app/1.2.3/');
+  assert.equal(zip.props.sandbox,'allow-scripts');
 
   const externalCode=source.replace(/^import \{W as h\}.*?;\n/,stub+'\n')
-    .replace(/^import \{resolveAppFrame\}.*?;\r?\n/m,"const resolveAppFrame=()=>({kind:'external',src:'https://allowed.example/'});\n");
+    .replace(/^import \{(?:createIdentityApi|createApiClient|zipStorage)\}.*?;\n/gm,'')
+    .replace(/^import \{resolveAppFrame\}.*?;\r?\n/m,"const resolveAppFrame=()=>({kind:'external',src:'https://allowed.example/'});\n")
+    .replace('export default {','const createIdentityApi=()=>({});const createApiClient=()=>({});const zipStorage=()=>{};\nexport default {');
   const externalModule=await import('data:text/javascript;base64,'+Buffer.from(externalCode).toString('base64'));
   const external=externalModule.default.render.call({component:'custom'});
   assert.equal(external.props.sandbox,'allow-scripts allow-forms');

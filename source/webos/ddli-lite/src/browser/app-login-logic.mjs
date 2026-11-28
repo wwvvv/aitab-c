@@ -4,11 +4,13 @@ const guests=new Set(['reader','readerLegacy','notes','appcenter']);
 const protectedDefaults=new Set(['gallery','pdfConvert']);
 export function isAppFrameIntent(row,component,external=[]){
  const id=component||row?.component;
+ if(row?.zipAppId)return true;
  if(row?.iframeSrc!==undefined&&row.iframeSrc!==null&&row.iframeSrc!=='')return true;
  return (row?.insetType==='iframe'&&id!=='speedtest')||external.includes(id);
 }
 export function appPolicy(row,component,widgets){
  const id=component||row?.component;
+ if(row?.zipAppId)return {kind:'protected'};
  const match=widgets?.find(item=>item.component===id);
  if(protectedDefaults.has(id)||row?.requiresLogin===true||match?.requiresLogin===true)return {kind:'protected'};
  if(!id||guests.has(id)||(match&&match.requiresLogin===false))return {kind:'free'};
@@ -22,7 +24,7 @@ export function createGateController({getApp,loadCatalog,session,update,external
   try {
    const {row,component}=getApp();
    const frameIntent=isAppFrameIntent(row,component,external);
-   if(frameIntent&&!resolveFrame(component||row?.component,row?.iframeSrc)){
+   if(frameIntent&&!row?.zipAppId&&!resolveFrame(component||row?.component,row?.iframeSrc)){
     update({kind:'invalid'});return;
    }
    let policy=appPolicy(row,component,undefined);

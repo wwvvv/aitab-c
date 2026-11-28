@@ -4,7 +4,7 @@ import {W as h} from '/chunks/vendor-vue-Nq1w0RH7.js';
 import {appCenterCatalogState,loadAppCenterCatalog} from '/ddli.cn/app-center-catalog-store.mjs';
 import {appCenterPublicState,loadAppCenterPublicCatalog} from '/ddli.cn/app-center-public-store.mjs';
 import {collectAppCenterIds,collectAppCenterComponents} from '/ddli.cn/app-center-contract.mjs';
-import {useNavConfig,addAppCenterWidget,openAppCenterWidget} from '/ddli.cn/app-center-host.mjs';
+import {useNavConfig,addAppCenterWidget,openAppCenterWidget,activatePublicZip} from '/ddli.cn/app-center-host.mjs';
 import {AppCenterAppIcon} from '/ddli.cn/app-center-app-card.mjs';
 import {buildAppCenterItems,buildPublicAppCenterItems,sortAppCenterItems,itemStats,isItemInstalled,itemCoverGradient,visibleCover} from '/ddli.cn/app-center-listing.mjs';
 import {loadLibrary,getDetail,acquireApp,favoriteApp,rateApp,unrateApp,ensureWidgetPreviewStyles} from '/ddli.cn/app-center-service.mjs';
@@ -347,8 +347,9 @@ export default {
   action(app,addAnother=false,recover=false){
    if(app.source==='public'){
     const owned=this.stats.library?.find(row=>row.appId===app.key);
-    const label=owned?'已获取':'获取';
-    return h('button',{type:'button',class:'ac-action','aria-label':label+' '+app.name,disabled:!!owned||this.ratingBusy||this.statsLoading||!!this.statsError,onClick:e=>{e.stopPropagation();return this.stats.user?this.mutate(app,acquireApp):this.login(app.key);}},label);
+    const runnable=app.visibility==='public'&&app.status==='published';
+    const label=!owned?'获取':!runnable?'暂不可用':this.installedComponents.has('zip-'+app.key)?'打开':'添加到桌面';
+    return h('button',{type:'button',class:'ac-action','aria-label':label+' '+app.name,disabled:(!!owned&&!runnable)||this.ratingBusy||this.statsLoading||!!this.statsError,onClick:e=>{e.stopPropagation();if(owned)return activatePublicZip(app);return this.stats.user?this.mutate(app,acquireApp):this.login(app.key);}},label);
    }
    const detail=this.selectedId===app.key,open=this.isInstalled(app)&&!addAnother;
    const label=open?'打开':addAnother?'再添加一个':'添加';

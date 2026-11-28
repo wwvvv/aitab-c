@@ -31,6 +31,11 @@ test('frame intent includes saved sources, iframe icons and source-less legacy c
  assert.equal(isAppFrameIntent({},'xiayigejiaqi',legacy),true);
  assert.equal(isAppFrameIntent({url:'https://example.test/'},'',legacy),false);
 });
+test('public zip desktop rows are protected frame intents, never iframe sources',()=>{
+ const row={component:'publicZipApp',zipAppId:'public-app-id',iframeSrc:'https://evil.example/'};
+ assert.equal(isAppFrameIntent(row,row.component,[]),true);
+ assert.equal(appPolicy(row,row.component,[]).kind,'protected');
+});
 test('unapproved frames fail before catalog and login; approved frames retain login policy',async()=>{
  let state,catalogCalls=0,sessionCalls=0,widgets=[];
  const legacy=['xiayigejiaqi'];
@@ -57,6 +62,12 @@ test('desktop and standalone adapters route frame intent to the protected render
  const standalone=adaptItabStandaloneGate(adaptRestoredToolFrames('/chunks/app-BFeJIycl.js',await readFile(new URL('app-BFeJIycl.js',root)))).toString();
  assert.match(standalone,/__aitabFrameIntent\(C\.value,E\.value\|\|C\.value\?\.component,__aitabExternalFrames\)\?__aitabH\(__aitabRestoredToolFrame/);
  assert.match(standalone,/iframeSrc:C\.value\?\.iframeSrc/);
+ assert.match(desktop,/row:j\(n\)\.row/);
+ const frame=await readFile(new URL('../src/browser/restored-tool-frame.mjs',import.meta.url),'utf8');
+ assert.match(frame,/event\.source!==this\.\$refs\.zipFrame\?\.contentWindow\|\|event\.origin!=='null'/);
+ assert.match(frame,/method:'aitab\.init'/);
+ assert.match(frame,/frameToken/);
+ assert.match(frame,/identity\.user\.userId,appId/);
 });
 test('gate follows verified cookie identity and discards stale requests',async()=>{
  let user=null,updates=[],release;

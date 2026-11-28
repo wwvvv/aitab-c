@@ -25,6 +25,16 @@ function canAdd(navConfig) {
   return true;
 }
 
+export function activatePublicZip(app){
+  if(app?.source!=='public'||app.visibility!=='public'||app.status!=='published'||!/^[a-z][a-z0-9.-]{2,95}$/.test(app.key))return false;
+  const component='zip-'+app.key,nav=useNavConfig().value;
+  const saved=findAppCenterWidget(nav,component,activeGroupId.value);
+  if(saved?.zipAppId===app.key){appWindows.setDialogApp(saved);return true;}
+  if(!canAdd(nav))return false;
+  addToDesk({name:app.name,component,zipAppId:app.key,type:'component',insetType:'iframe',size:'1x1',config:{appId:app.key,name:app.name,src:app.icon},src:/^\/(?!\/)/.test(app.icon||'')?app.icon:''});
+  return true;
+}
+
 export function openAppCenterWidget(row) {
   const saved = findAppCenterWidget(useNavConfig().value, row?.component, activeGroupId.value);
   const trusted = appCenterCatalogState.widgets.find(widget=>widget.component===row?.component);

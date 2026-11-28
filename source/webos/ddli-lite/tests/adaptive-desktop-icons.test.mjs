@@ -12,6 +12,7 @@ test('desktop and preview consumers render adaptive icons and preserve dedicated
  import {SourceTextModule,SyntheticModule} from 'node:vm';
  import {az as defineAsyncComponent} from ${chunk('vendor-vue-Nq1w0RH7.js')};
  import {adaptNativeAppRegistry} from ${file('../src/itab-2331-native-apps.mjs')};
+ import {adaptItabDesktopLaunchers} from ${file('../src/itab-2331-components.mjs')};
  import {nativeIconDefaults,nativeIconReplacements,nativeIconUrl} from ${file('../src/app-icons.mjs')};
  import {getAppCenterApp} from ${file('../src/app-center-contract.mjs')};
  const browser=new URL(${JSON.stringify(new URL('../src/browser/',import.meta.url).href)});
@@ -73,6 +74,7 @@ test('desktop and preview consumers render adaptive icons and preserve dedicated
  assert.equal(nativeIconUrl('weather','https://example.org/custom.svg'),'https://example.org/custom.svg');
  const source=await readFile(chunkUrl('main-Cgoff0cd.js'));
  const adapted=adaptNativeAppRegistry('/chunks/main-Cgoff0cd.js',source).toString();
+ const launcher=adaptItabDesktopLaunchers(Buffer.from(adapted)).toString();
  const preview=adaptNativeAppRegistry('/chunks/widget-icon-item-B0VcAN_r.js',await readFile(chunkUrl('widget-icon-item-B0VcAN_r.js'))).toString();
  assert.ok(preview.includes('d({key:0,size:a.size},i.$attrs,{data:{...a.row,...i.$attrs.data}})'));
  assert.ok(!preview.includes('d({key:0,size:a.size},i.$attrs)'));
@@ -93,6 +95,12 @@ test('desktop and preview consumers render adaptive icons and preserve dedicated
  const centerFallback=centerCard.render.call(centerInstance);
  assert.equal(centerFallback.type,'div');assert.deepEqual(centerFallback.children,['S']);
  assert.match(centerFallback.props.style.background,/^linear-gradient\\(135deg, hsl\\(/);
+ const zipInstance=setup(centerCard,{size:'1x1',data:{appId:'public-app',name:'Desktop Count',src:'/icons/count.svg'}});
+ const zipIcon=centerCard.render.call(zipInstance);
+ assert.equal(zipIcon.props.src,'/icons/count.svg');
+ assert.equal(zipIcon.props.alt,'Desktop Count');
+ zipIcon.props.onError();
+ assert.deepEqual(centerCard.render.call(zipInstance).children,['D']);
  assert.deepEqual(mount(centerCard,{size:'2x4',data:{appId:'ghost'}}).children,['?']);
  function factory(id){
   const key=JSON.stringify(prefix+id+'/icon/icon.vue')+':';
