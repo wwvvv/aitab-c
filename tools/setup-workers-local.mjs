@@ -14,7 +14,7 @@ const exists=async url=>{try{await stat(url);return true;}catch(e){if(e.code==='
 const configFile=new URL('wrangler.local.jsonc',privateDir),existing=await exists(configFile);
 const template=JSON.parse(await readFile(new URL('source/workers/wrangler.jsonc',root),'utf8'));
 const config=existing?JSON.parse(await readFile(configFile,'utf8')):template;
-const origin=new URL(values.origin||config.vars.APP_ORIGIN);
+const origin=new URL(values.origin||(!existing?'http://127.0.0.1:8787':config.vars.APP_ORIGIN));
 if(origin.protocol!=='http:'||!['127.0.0.1','localhost'].includes(origin.hostname)||origin.username||origin.password||origin.pathname!=='/'||origin.search||origin.hash)throw Error('A loopback HTTP origin is required');
 if(existing&&values.origin&&origin.origin!==config.vars.APP_ORIGIN)throw Error('Existing origin is preserved; use a new runtime directory');
 if(values['p1-isolated']&&(origin.hostname!=='127.0.0.1'||existing&&config.vars.P1_ISOLATED!=='1'))throw Error('P1 requires a new isolated 127.0.0.1 configuration');
@@ -23,7 +23,8 @@ if(!existing){
  config.main=relativePath('source/workers/src/index.mjs');config.assets.directory=relativePath('artifacts/workers/public');
  config.vars.APP_ORIGIN=origin.origin;
  config.vars.APP_RUNTIME_DOMAIN=`http://127.0.0.1:${port+1}`;
- config.dev={...config.dev,port};
+ config.vars.CORS_USER_ORIGINS=[origin.origin];
+ config.vars.CORS_ADMIN_ORIGINS=[`http://127.0.0.1:${port+2}`];
  if(values['p1-isolated'])config.vars.P1_ISOLATED='1';
  delete config.ai;
  await writeFile(configFile,JSON.stringify(config,null,2)+'\n',{mode:0o600,flag:'wx'});
@@ -34,6 +35,9 @@ if(existing){
  if(!config.hyperdrive?.some(binding=>binding.binding==='HYPERDRIVE_DIRECT')){
   config.hyperdrive=[...(config.hyperdrive||[]),...template.hyperdrive];changed=true;
  }
+ if(!Array.isArray(config.vars.CORS_USER_ORIGINS)||config.vars.CORS_USER_ORIGINS.length!==1||config.vars.CORS_USER_ORIGINS[0]!==config.vars.APP_ORIGIN){config.vars.CORS_USER_ORIGINS=[config.vars.APP_ORIGIN];changed=true;}
+ const adminOrigin=`http://127.0.0.1:${Number(new URL(config.vars.APP_ORIGIN).port||80)+2}`;
+ if(!Array.isArray(config.vars.CORS_ADMIN_ORIGINS)||config.vars.CORS_ADMIN_ORIGINS.length!==1||config.vars.CORS_ADMIN_ORIGINS[0]!==adminOrigin){config.vars.CORS_ADMIN_ORIGINS=[adminOrigin];changed=true;}
  if(changed)await writeFile(configFile,JSON.stringify(config,null,2)+'\n',{mode:0o600});
 }
 const composeFile=new URL('compose.port.yaml',privateDir);

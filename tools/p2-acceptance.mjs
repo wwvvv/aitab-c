@@ -2,7 +2,7 @@
 // connection budget. Runs against the local isolated environment; touches only
 // the disposable PostgreSQL container it is told about.
 //
-// Usage: node tools/p2-acceptance.mjs [--base http://127.0.0.1:18287] [--container aitab-v3-pg]
+// Usage: node tools/p2-acceptance.mjs --base http://127.0.0.1:19287 --container aitab-p215-368ab616 --db aitab_p215
 import {spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
 
@@ -16,6 +16,9 @@ const base = arg('base', 'http://127.0.0.1:18287');
 const container = arg('container', 'aitab-v3-pg');
 const db = arg('db', 'aitab_v3');
 const origin = base;
+const localAdminOrigin = new URL(base);
+localAdminOrigin.port = String(Number(localAdminOrigin.port || 80) + 2);
+const adminOrigin = localAdminOrigin.origin;
 
 const results = [];
 const record = (id, name, ok, detail) => {
@@ -141,32 +144,34 @@ try {
       headers: {Origin: o, 'Access-Control-Request-Method': 'POST'},
       signal: AbortSignal.timeout(10000),
     });
-    return {status: res.status, allow: res.headers.get('access-control-allow-origin')};
+    return {status: res.status, allow: res.headers.get('access-control-allow-origin'),
+      credentials: res.headers.get('access-control-allow-credentials')};
   };
 
-  const userOrigins = ['https://aitab.de', 'https://web.aitab.de', 'https://creator.aitab.de'];
-  const userOk = [];
-  for (const o of userOrigins) {
-    const r = await preflight('/api/v1/auth/login', o);
-    userOk.push(`${o}=${r.allow || 'none'}`);
-  }
+  const userOrigin = base;
+  const localUser = await preflight('/api/v1/auth/login', userOrigin);
+  const localAdminDenied = await preflight('/api/v1/auth/login', adminOrigin);
   const userRejected = [];
-  for (const o of ['https://open.aitab.de', 'https://evil.example', 'null']) {
-    const r = await preflight('/api/v1/auth/login', o);
-    userRejected.push(`${o}=${r.allow || 'none'}`);
+  for (const o of ['https://aitab.de', 'https://web.aitab.de', 'https://open.aitab.de', 'https://evil.example', 'null']) {
+    userRejected.push({origin: o, ...(await preflight('/api/v1/auth/login', o))});
   }
-  record('P2-15b', '用户 API CORS 白名单',
-    userOk.every((s) => s.includes('=https://')) && userRejected.every((s) => s.endsWith('=none')),
-    `允许 [${userOk.join(', ')}] / 拒绝 [${userRejected.join(', ')}]`);
+  const userOk = localUser.allow === userOrigin && localUser.credentials === 'true';
+  const userDenied = userRejected.every((r) => r.allow === null && r.credentials === null)
+    && localAdminDenied.allow === null && localAdminDenied.credentials === null;
+  record('P2-15b', '本地用户 API CORS 精确白名单',
+    userOk && userDenied,
+    `允许 ${userOrigin} (ACAC=${localUser.credentials || 'none'}); 拒绝 admin=${localAdminDenied.allow || 'none'}, 其他=${userRejected.map((r) => `${r.origin}=${r.allow || 'none'}`).join(', ')}`);
 
-  const adminAllowed = await preflight('/open/api/v1/ping', 'https://open.aitab.de');
-  const adminRejected = await preflight('/open/api/v1/ping', 'https://web.aitab.de');
-  record('P2-15c', '管理 API 仅 open 域',
-    adminAllowed.allow === 'https://open.aitab.de' && adminRejected.allow === null,
-    `open=${adminAllowed.allow || 'none'}，web=${adminRejected.allow || 'none'}`);
+  const adminAllowed = await preflight('/open/api/v1/ping', adminOrigin);
+  const adminUserDenied = await preflight('/open/api/v1/ping', userOrigin);
+  const adminOtherDenied = await preflight('/open/api/v1/ping', 'https://open.aitab.de');
+  record('P2-15c', '管理 API 仅本地管理来源',
+    adminAllowed.allow === adminOrigin && adminAllowed.credentials === 'true'
+      && [adminUserDenied, adminOtherDenied].every((r) => r.allow === null && r.credentials === null),
+    `允许 ${adminOrigin} (ACAC=${adminAllowed.credentials || 'none'}); 拒绝 user=${adminUserDenied.allow || 'none'}, production=${adminOtherDenied.allow || 'none'}`);
 
   const wildcard = await preflight('/api/v1/auth/login', '*');
-  record('P2-15d', '通配 Origin 被拒', wildcard.allow === null, `allow=${wildcard.allow || 'none'}`);
+  record('P2-15d', '通配 Origin 被拒', wildcard.allow === null && wildcard.credentials === null, `allow=${wildcard.allow || 'none'}，credentials=${wildcard.credentials || 'none'}`);
 
   const noOrigin = await fetch(`${base}/api/v1/auth/login`, {
     method: 'POST',

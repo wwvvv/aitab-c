@@ -14,10 +14,10 @@
 
 | 入口 | 允许的 Origin |
 |---|---|
-| 用户 API（`web.aitab.de/api/*`、`/auth/*`） | `https://aitab.de`、`https://web.aitab.de`、`https://creator.aitab.de` |
+| 用户 API（`web.aitab.de/api/*`、`/auth/*`） | 仅 `https://web.aitab.de` |
 | 管理 API（`open.aitab.de/api/*`） | 仅 `https://open.aitab.de` |
 
-- 完整字符串比对，大小写与末尾斜杠归一化后比较。
+- 用户和管理名单分别读取 `CORS_USER_ORIGINS`、`CORS_ADMIN_ORIGINS`；未配置即拒绝。与规范形式的 Origin 完整字符串比对，不接受大小写别名、末尾斜杠、通配或 `null`。
 - `Access-Control-Allow-Origin` 只回显上述精确值；不使用 `*`，不反射请求头里的 Origin。
 - 未知 Origin 不输出 CORS 响应头，由浏览器侧阻断。
 - `Access-Control-Allow-Credentials: true` 仅对白名单内 Origin 输出，且必须配合精确 Origin 值。

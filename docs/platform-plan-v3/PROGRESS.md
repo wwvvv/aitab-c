@@ -41,6 +41,15 @@
 - **停止项：P2-15（来源白名单）。** 在本地执行当前 Worker 的预检处理器，使用旧独立 Creator 来源：`env.s5.vars` 不返回允许来源或允许凭据头；不设 `CORS_USER_ORIGINS` 的默认配置却对该来源同时返回 `Access-Control-Allow-Origin` 和 `Access-Control-Allow-Credentials: true`。两组 HTTP 均为 204，差异在授权头而非状态码。根因是 `source/workers/src/security/cors.mjs` 默认用户集合仍含旧来源；未据此推断线上数据泄露。按安全边界停止条件，不修改处理器、部署、执行迁移或进入下一批。
 - **未覆盖与回退点。** P8-01–43 未作本轮验收；未写云端或数据库，无服务回退。建议先把原属 F2 的默认白名单收紧提到 F1 前，保留 S5 显式配置和管理端隔离，复测 P2-15 后再继续。
 
+**P2-15：passed。负例为本地回执，线上验证了测试站来源用户接口放行、管理接口拒绝。**
+
+- `cors.mjs` 仅从两项显式数组读取规范形式的精确 Origin；无配置、旧独立创作者来源、`null`、`*`、通配子域或跨角色均无来源和凭据授权头。正式配置仅 web（用户）与 open（管理）；`env.s5` 未改。本地生成器分别配置两个回环来源，不把管理权限授予桌面来源。
+- `node tools/p2-acceptance.mjs` 在独立回环 Worker、独立 PostgreSQL 和固定端口上 22/22 通过（含 P2-15a–e 和真实停库/恢复）。首次临时端口在容器重启后改变，导致两条恢复检查失败；固定映射后整套通过。未停启原有数据库。释放本地 Worker 对资源目录的占用后，`node tools/build-workers.mjs` 通过。Worker 与桌面全量 818 项，809 通过，9 项均为此前登记的 B 类，0 跳过。
+- 复用已验证发布副本，仅同步 `cors.mjs`；控制面核对后已发布至受 Access 保护的 `aitab-s5`。浏览器在 S5 `/healthz` 显示 JSON；从该文档分别用浏览器请求接口和页面内 fetch 尝试 OPTIONS，两次均未取得可读回执。不能据此断言 Worker 返回了 403、拒绝头或允许头，也不能将旧启动时的健康页算作发布后预检。未修改 Access 策略或正式入口；回退点是本次发布前的 S5 部署版本。
+- **凭据事件：** 排查本地启动环境时误将私密开发变量读入工具输出，涉及 CSRF 密钥、数据库连接凭据、R2 凭据与支付测试密钥。这里不记录值。未确认接收范围或远端有效性；本批未使用这些值做验收、未擅自轮换。维护者需核对作用域，按仍有效的凭据安排轮换。
+- **首页线上回执（Access 已登录）：** 从桌面首页发出原生 `OPTIONS`，`/api/v1/auth/login` 返回 204，`Access-Control-Allow-Origin` 精确为 `https://aitab-s5.os-063.workers.dev`，`Access-Control-Allow-Credentials: true`；`/open/api/v1/ping` 同为 204，两头均不存在，符合 S5 管理名单为空。对旧创作者、`null`、`*` 及正式域来源尝试指定 `Origin` 时，页面请求失败；网络事件也不能证明目标收到指定的来源。其中 `null` 向量看到 204 回显测试站来源，没有验证线上接收的 Origin 为 `null`。这些向量不计线上通过或业务失败，不据此回退。不读取 Cookie 或导出登录凭据。
+- 补充：匿名 curl 携旧创作者来源、`null`、`https://evil.example` 向登录接口发出 OPTIONS，均收到 403，未获可归因于 Worker 的预检响应。不将这三条计作 Worker 负例。
+
 ### 原部署方案（历史）
 
 S4 已确认通过。S5 只验证一个测试主站：浏览器 → 受保护的 workers.dev → Worker → 禁用缓存的 Hyperdrive → TCP VPC Service → 独立 Tunnel → HD-HL 测试库。沿用已选方案 B，不开放公网 5432，不碰生产域、DNS、WAF、Access 策略、旧库或旧 Tunnel。本方案只依据本地源码与既有记录；未登录 Cloudflare、未 SSH，账户能力、费用及服务器现状均未复核。

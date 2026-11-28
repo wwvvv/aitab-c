@@ -58,7 +58,7 @@ v3.0 MVP 验收范围：P0–P8。P9–P12 为后续版本，状态 `deferred`�
 | P2-12 | 数据库不可达 | 断开 HD-HL 后登录、支付、邀请领取均返回「服务暂不可用」，无任何成功响应；只读目录按缓存标注或无缓存降级。 | passed |
 | P2-13 | 健康检查四层 | Worker 存活、Hyperdrive 连通、PostgreSQL 可查询、隧道存活（若启用）四层分别注入故障，每层失败均被检出并标记整体不可用。 | passed |
 | P2-14 | 事务与超时规则 | 代码扫描确认无会话级 advisory lock、无事务内外部调用、SET LOCAL 仅在事务内；六项超时参数与文档一致并在库中可查。 | passed |
-| P2-15 | CORS 与 CSRF | 用户 API 仅接受 aitab.de、web.aitab.de、creator.aitab.de，管理 API 仅接受 open.aitab.de；通配与 Origin 反射 0 命中；非 GET 请求缺 Origin 或双提交 token 时被拒绝。 | passed |
+| P2-15 | CORS 与 CSRF | 按环境与接口精确授权；正式用户仅 web.aitab.de，管理仅 open.aitab.de；未配置、跨角色、通配、null 不返回来源或凭据头；写请求校验 Origin 和适用的 CSRF 令牌。 | passed |
 
 ## P3 · 应用中心、应用库、分享与邀请
 

@@ -1306,7 +1306,7 @@
       "id": "P2-15",
       "stage": "P2",
       "title": "CORS 与 CSRF",
-      "expected": "用户 API 仅接受 aitab.de、web.aitab.de、creator.aitab.de，管理 API 仅接受 open.aitab.de；通配与 Origin 反射 0 命中；非 GET 请求缺 Origin 或双提交 token 时被拒绝。",
+      "expected": "按环境与接口精确授权；正式用户仅 web.aitab.de，管理仅 open.aitab.de；未配置、跨角色、通配、null 不返回来源或凭据头；写请求校验 Origin 和适用的 CSRF 令牌。",
       "status": "passed",
       "evidence": [
         "records/P2_REPORT.md#13-cors-与-csrfp2-15"

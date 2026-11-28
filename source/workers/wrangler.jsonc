@@ -18,7 +18,13 @@
     {"binding": "PUBLIC_FILES", "bucket_name": "ddli-public", "remote": false},
     {"binding": "PRIVATE_FILES", "bucket_name": "ddli-private", "remote": false}
   ],
-  "vars": {"APP_ORIGIN": "http://127.0.0.1:8787", "PUBLIC_ASSET_ORIGIN": "", "WORKERS_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"},
+  "vars": {
+    "APP_ORIGIN": "http://127.0.0.1:8787",
+    "PUBLIC_ASSET_ORIGIN": "",
+    "WORKERS_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "CORS_USER_ORIGINS": ["https://web.aitab.de"],
+    "CORS_ADMIN_ORIGINS": ["https://open.aitab.de"]
+  },
   "env": {
     "s5": {
       "name": "aitab-s5",

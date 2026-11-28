@@ -7,7 +7,7 @@ import {createPgApi} from '../src/pg/router.mjs';
 import {csrfFor} from '../../webos/ddli-api/src/lib/contracts.mjs';
 import {hashPassword} from '../src/security/argon2.mjs';
 
-const ENV = {APP_ORIGIN: 'https://aitab.de'};
+const ENV = {APP_ORIGIN: 'https://aitab.de', CORS_USER_ORIGINS: ['https://aitab.de']};
 const CSRF = 'csrf-secret-for-identity-tests-'.repeat(2);
 const PASSWORD = 'Identity-test-password';
 const AVATAR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
@@ -194,7 +194,7 @@ const cookieFor = (response, name = SESSION_COOKIE) =>
 const tokenOf = (response, name = SESSION_COOKIE) => cookieFor(response, name).split(';')[0].slice(name.length + 1);
 
 test('local HTTP keeps the legacy cookie name for issuance, reads, rejects alternates, and logout', async () => {
-  const localEnv = {APP_ORIGIN: 'http://localhost:8787'};
+  const localEnv = {APP_ORIGIN: 'http://localhost:8787', CORS_USER_ORIGINS: ['http://localhost:8787']};
   const db = fakeDatabase({registrationOpen: true, members: [member('one', 'one')]});
   const identity = createIdentity({env: localEnv, csrfSecret: CSRF, withClientImpl: db.withClient});
   const response = await identity.register(jsonRequest('/api/v1/auth/register', {
@@ -456,7 +456,7 @@ test('the platform router serves registration anonymously and enforces session, 
     method: 'PATCH', body: {nickname: '越权', userId: 'two'},
   })).status, 400);
 
-  const localApi = createPgApi({env: {APP_ORIGIN: 'http://localhost:8787'}, csrfSecret: CSRF, withClientImpl: db.withClient});
+  const localApi = createPgApi({env: {APP_ORIGIN: 'http://localhost:8787', CORS_USER_ORIGINS: ['http://localhost:8787']}, csrfSecret: CSRF, withClientImpl: db.withClient});
   assert.equal((await localApi(new Request('http://localhost:8787/api/v1/me/profile', {
     headers: {Cookie: `${LOCAL_SESSION_COOKIE}=${token}`, Origin: 'http://localhost:8787'},
   }))).status, 200);

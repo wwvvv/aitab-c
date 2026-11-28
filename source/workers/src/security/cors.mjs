@@ -3,48 +3,19 @@
 // Allowed origins are exact strings. No wildcard, no reflection of the request
 // Origin header. An unknown origin gets no CORS header at all, so the browser
 // blocks the response.
-const USER_ORIGINS = new Set([
-  'https://aitab.de',
-  'https://web.aitab.de',
-  'https://creator.aitab.de',
-]);
-
-const ADMIN_ORIGINS = new Set(['https://open.aitab.de']);
-
 const PREFLIGHT_MAX_AGE = 600;
 
-// Local development runs on a loopback origin; it is added only when APP_ORIGIN
-// is itself loopback, so a deployed environment can never inherit it.
-function localOrigin(env) {
-  const origin = env?.APP_ORIGIN;
-  if (typeof origin !== 'string') return null;
-  try {
-    const url = new URL(origin);
-    if (url.protocol !== 'http:') return null;
-    if (!['127.0.0.1', 'localhost'].includes(url.hostname)) return null;
-    return url.origin;
-  } catch {
-    return null;
-  }
-}
-
 export function allowedOrigins(env, scope = 'user') {
-  const configured = scope === 'admin' ? env?.CORS_ADMIN_ORIGINS : env?.CORS_USER_ORIGINS;
-  if (configured !== undefined) {
-    const result = new Set();
-    if (!Array.isArray(configured)) return result;
-    for (const value of configured) {
-      if (typeof value !== 'string' || !URL.canParse(value)) continue;
-      const url = new URL(value);
-      if (url.protocol === 'https:' && url.origin === value && !url.hostname.includes('*')) result.add(value);
-    }
-    return result;
+  const result = new Set();
+  const configured = scope === 'admin' ? env?.CORS_ADMIN_ORIGINS : scope === 'user' ? env?.CORS_USER_ORIGINS : undefined;
+  if (!Array.isArray(configured)) return result;
+  for (const value of configured) {
+    if (typeof value !== 'string' || value.includes('*') || !URL.canParse(value)) continue;
+    const url = new URL(value);
+    const loopback = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    if (value === url.origin && (url.protocol === 'https:' || loopback)) result.add(value);
   }
-  const base = scope === 'admin' ? ADMIN_ORIGINS : USER_ORIGINS;
-  const set = new Set(base);
-  const local = localOrigin(env);
-  if (local) set.add(local);
-  return set;
+  return result;
 }
 
 export function isAllowedOrigin(env, origin, scope = 'user') {
@@ -58,8 +29,7 @@ export function corsHeaders(env, request, scope = 'user') {
   const origin = request.headers.get('Origin');
   const headers = new Headers({Vary: 'Origin', 'Cache-Control': 'no-store'});
   if (!isAllowedOrigin(env, origin, scope)) return headers;
-  const normalised = new URL(origin).origin;
-  headers.set('Access-Control-Allow-Origin', normalised);
+  headers.set('Access-Control-Allow-Origin', origin);
   headers.set('Access-Control-Allow-Credentials', 'true');
   headers.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
   headers.set('Access-Control-Allow-Headers', 'Content-Type,X-CSRF-Token,Idempotency-Key');
@@ -120,6 +90,8 @@ export function withCors(env, request, scope, handler) {
   return Promise.resolve(handler()).then((response) => {
     if (!(response instanceof Response)) return response;
     const merged = new Headers(response.headers);
+    merged.delete('Access-Control-Allow-Origin');
+    merged.delete('Access-Control-Allow-Credentials');
     for (const [key, value] of headers) merged.set(key, value);
     return new Response(response.body, {status: response.status, statusText: response.statusText, headers: merged});
   });

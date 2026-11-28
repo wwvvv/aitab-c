@@ -14,7 +14,7 @@ const SUBJECT = 'access-subject-1';
 const SECRET = 'admin-csrf-test-secret-'.repeat(2);
 const CSRF = csrfFor(SUBJECT, SECRET);
 const ORIGIN = 'https://open.aitab.de';
-const ENV = {ACCESS_TEAM_DOMAIN: 'aitab.cloudflareaccess.com', ACCESS_AUD_TAG: 'aud', APP_ORIGIN: ORIGIN};
+const ENV = {ACCESS_TEAM_DOMAIN: 'aitab.cloudflareaccess.com', ACCESS_AUD_TAG: 'aud', APP_ORIGIN: ORIGIN, CORS_ADMIN_ORIGINS: [ORIGIN]};
 const ADMIN = {id: 'admin-1', username: 'admin', email: 'admin@aitab.de', roles: ['platform_admin']};
 const PATH = '/open/api/v1/settings/registration';
 

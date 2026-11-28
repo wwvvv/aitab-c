@@ -266,11 +266,11 @@ P2-10 原文要求「用网盘备份在隔离主机完成还原，报告含实�
 
 模块：`source/workers/src/security/cors.mjs`。
 
-| 请求 | 结果 |
+| 请求（正式配置契约；本批执行结果见 `PROGRESS.md`） | 预期 |
 |---|---|
-| 用户 API + `https://aitab.de` | 回显该值 |
+| 用户 API + 官网来源 | 无来源或凭据授权头 |
 | 用户 API + `https://web.aitab.de` | 回显该值 |
-| 用户 API + `https://creator.aitab.de` | 回显该值 |
+| 用户 API + 已下线独立创作者来源 | 无来源或凭据授权头 |
 | 用户 API + `https://open.aitab.de` | 无 CORS 头 |
 | 用户 API + `https://evil.example` | 无 CORS 头 |
 | 用户 API + `null` | 无 CORS 头 |
@@ -285,7 +285,7 @@ P2-10 原文要求「用网盘备份在隔离主机完成还原，报告含实�
 
 CSRF：非 GET/HEAD 校验 `Origin` 命中白名单 + `Sec-Fetch-Site` 为 `same-origin`/`same-site` + 双提交 `X-CSRF-Token`。登录与注册在会话建立前豁免 token，但仍校验 Origin（实测无 Origin 的 POST 403）。
 
-本地回环 Origin 仅在 `APP_ORIGIN` 本身是回环地址时加入白名单，部署环境不会继承。
+本地开发使用显式回环来源；仅设置 `APP_ORIGIN` 不授予 CORS 权限。测试站独立配置，用户名单仅测试主机，管理名单为空。
 
 ## 14. 可复跑脚本
 
