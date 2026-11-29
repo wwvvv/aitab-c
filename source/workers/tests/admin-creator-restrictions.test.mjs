@@ -110,3 +110,12 @@ test('restriction writes require admin CSRF, same-origin request, and platform R
   assert.equal((await response.json()).error.code, 'ACCESS_DENIED');
   assert.equal(denied.calls.restrictions.length, 0);
 });
+
+test('publish, rollback, role and restriction mutations require CSRF before dispatch',async()=>{
+  for(const [method,path] of [['POST','releases/sample/publish'],['POST','apps/sample/rollback'],['POST','roles'],['DELETE','roles'],['POST','creators/ban'],['POST','creators/unban']]){
+    const {handler,calls}=setup();
+    const response=await handler(new Request(`${ORIGIN}/open/api/v1/${path}`,{method,headers:{Origin:ORIGIN,'Cf-Access-Jwt-Assertion':ACCESS,'Content-Type':'application/json'},body:'{}'}));
+    assert.equal(response.status,403,`${method} ${path}`);
+    assert.deepEqual(calls.operations,[]);
+  }
+});

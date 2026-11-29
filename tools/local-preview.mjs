@@ -26,6 +26,10 @@ if (action === 'up') {
   generated.AITAB_LOCAL_REVIEWER_EMAIL = `qa-review-${randomBytes(6).toString('hex')}@example.invalid`;
   try { await writeFile(secretFile,Object.entries(generated).map(([k,v])=>`${k}=${v}\n`).join(''),{flag:'wx',mode:0o600}); }
   catch(error) {if(error.code!=='EEXIST')throw error;}
+  const prior=parseEnv(await readFile(secretFile,'utf8'));
+  if(!prior.AITAB_LOCAL_ADMIN_PASSWORD&&!prior.AITAB_LOCAL_ADMIN_EMAIL){
+    await writeFile(secretFile,`\nAITAB_LOCAL_ADMIN_EMAIL=qa-admin-${randomBytes(6).toString('hex')}@example.invalid\nAITAB_LOCAL_ADMIN_PASSWORD=${secret()}\n`,{flag:'a'});
+  }
 }
 const secrets = parseEnv(await readFile(secretFile,'utf8'));
 const compose = (...args) => run('docker',['compose','--env-file',secretFile,'-p','aitab-local-preview','-f','source/container/local-preview/docker-compose.yml',...args],{env:{...process.env,...secrets},capture:args[0]==='ps'});

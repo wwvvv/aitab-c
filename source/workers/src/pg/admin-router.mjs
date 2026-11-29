@@ -88,8 +88,13 @@ const ROUTES = [
     const {rows:[counts]}=await client.query(`SELECT
       (SELECT count(*)::int FROM aitab_lite.catalog_releases WHERE status IN ('submitted','in_review')) AS pending,
       (SELECT count(DISTINCT app_id)::int FROM aitab_lite.catalog_releases WHERE status='published') AS published`);
-    const {rows:events}=await client.query(`SELECT action,resource_id AS target,result,created_at AS time FROM aitab_lite.audit_events
-      WHERE actor_id=$1 AND action NOT IN ('admin.session.read','admin.dashboard.read') ORDER BY id DESC LIMIT 20`,[ctx.actor.id]);
+    const {rows:events}=await client.query(`SELECT action,target,result,time FROM (
+      SELECT action,resource_id AS target,result,created_at AS time FROM aitab_lite.audit_events
+      WHERE actor_id=$1 AND resource_type IN ('member','creator')
+      UNION ALL
+      SELECT action,app_id || ' ' || COALESCE(detail->>'version','') AS target,'allow' AS result,created_at AS time
+      FROM aitab_lite.publication_events WHERE actor_id=$1
+    ) recent ORDER BY time DESC,action,target LIMIT 20`,[ctx.actor.id]);
     return {...counts,events};
   })],
 
@@ -126,6 +131,8 @@ const ROUTES = [
   // restrict it; these routes intentionally expose no activation operation.
   ['POST', '/open/api/v1/creators/ban', 'admin.creator.restrict',
     async (ctx) => creatorRestriction(ctx, 'ban')],
+  ['POST', '/open/api/v1/creators/unban', 'admin.creator.restrict',
+    async (ctx) => creatorRestriction(ctx, 'unban')],
 
   ['POST', '/open/api/v1/creators/revoke', 'admin.creator.restrict',
     async (ctx) => creatorRestriction(ctx, 'revoke')],

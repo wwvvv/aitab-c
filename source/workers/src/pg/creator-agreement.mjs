@@ -101,13 +101,18 @@ export async function hashCreatorAgreement(content) {
   return createHash('sha256').update(content, 'utf8').digest('hex');
 }
 export async function restrictCreator(env, {memberId, action, actorId, requestId, reason}) {
-  if (!['ban', 'revoke'].includes(action) || !memberId || !actorId) throw reject(400, '请求参数不正确', 'BAD_REQUEST');
+  if (!['ban', 'unban', 'revoke'].includes(action) || !memberId || !actorId) throw reject(400, '请求参数不正确', 'BAD_REQUEST');
   return using(env, async (client) => {
     await client.query('BEGIN');
     try {
-      const result = await client.query(`INSERT INTO aitab_lite.creator_qualification(member_id,restricted,restricted_at,restricted_by,restriction_reason)
+      const result = action==='unban' ? await client.query(`UPDATE aitab_lite.creator_qualification q
+        SET restricted=false,restricted_at=NULL,restricted_by=NULL,restriction_reason=NULL
+        WHERE member_id=$1 AND restricted AND (SELECT action FROM aitab_lite.audit_events
+          WHERE resource_type='creator' AND resource_id=q.member_id AND action IN ('creator.ban','creator.revoke') ORDER BY id DESC LIMIT 1)='creator.ban'
+        RETURNING member_id,restricted,restricted_at`,[memberId]) : await client.query(`INSERT INTO aitab_lite.creator_qualification(member_id,restricted,restricted_at,restricted_by,restriction_reason)
         VALUES ($1,true,now(),$2,$3) ON CONFLICT(member_id) DO UPDATE SET restricted=true,restricted_at=now(),restricted_by=EXCLUDED.restricted_by,restriction_reason=EXCLUDED.restriction_reason
         RETURNING member_id,restricted,restricted_at`, [memberId, actorId, String(reason || action).slice(0,500)]);
+      if(!result.rowCount)throw reject(409,'该成员没有可解除的封禁','CREATOR_NOT_BANNED');
       await client.query(`INSERT INTO aitab_lite.audit_events
         (actor_id,actor_role,action,resource_type,resource_id,request_id,result,detail)
         VALUES ($1,'platform_admin',$2,'creator',$3,$4,'allow',$5::jsonb)`,

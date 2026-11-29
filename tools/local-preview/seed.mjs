@@ -22,6 +22,8 @@ try {
   }
   await client.query('INSERT INTO aitab_lite.members(id,email,nickname) VALUES($1,$2,$3) ON CONFLICT(id) DO NOTHING',[reviewerId,email,'本地审核员']);
   await client.query("INSERT INTO aitab_lite.admin_roles(member_id,role) VALUES($1,'app_reviewer') ON CONFLICT DO NOTHING",[reviewerId]);
+  await client.query("INSERT INTO aitab_lite.members(id,email,nickname) VALUES('local-preview-platform-admin',$1,'本地平台管理员') ON CONFLICT(id) DO NOTHING",[process.env.AITAB_LOCAL_ADMIN_EMAIL]);
+  await client.query("INSERT INTO aitab_lite.admin_roles(member_id,role) VALUES('local-preview-platform-admin','platform_admin') ON CONFLICT DO NOTHING");
   // Only this new local database receives a signable fixture; draft-0 stays immutable.
   await client.query("UPDATE aitab_lite.creator_agreement_version SET active=false WHERE version='draft-0' AND active");
   await client.query("INSERT INTO aitab_lite.creator_agreement_version(version,content,active) VALUES('preview-local','本地预览测试协议，仅供此测试库使用。',true) ON CONFLICT(version) DO NOTHING");

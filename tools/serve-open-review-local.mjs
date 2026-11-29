@@ -20,7 +20,12 @@ if(!/^qa-review-[a-f0-9]+@example\.invalid$/.test(email||'')||!password||passwor
 const pg=docker?new URL(JSON.parse(await readFile(path.join(local,'wrangler.local.jsonc'),'utf8')).hyperdrive[0].localConnectionString):new URL(process.env.AITAB_DRAFT_TEST_DATABASE_URL);
 if(pg.protocol!=='postgresql:'||pg.hostname!==(docker?'postgres':'127.0.0.1')||pg.pathname!==(docker?'/aitab_local_preview':'/aitab_s6_draftcheck')||(docker&&!pg.password))throw Error('Dedicated local database required');
 if(path.resolve(process.env.NODE_EXTRA_CA_CERTS??'')!==path.join(tlsDir,'cert.pem'))throw Error('Local certificate trust required');
-const passwordDigest=createHash('sha256').update(password).digest();
+const accounts=new Map([[email,createHash('sha256').update(password).digest()]]);
+if(docker){
+  const admin=process.env.AITAB_LOCAL_ADMIN_EMAIL, secret=process.env.AITAB_LOCAL_ADMIN_PASSWORD;
+  if(!/^qa-admin-[a-f0-9]+@example\.invalid$/.test(admin||'')||!secret||secret.length<32)throw Error('Dedicated local administrator required');
+  accounts.set(admin,createHash('sha256').update(secret).digest());
+}
 const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
 const aud=randomBytes(32).toString('base64url'),kid=randomBytes(16).toString('hex');
 const jwks=JSON.stringify({keys:[{...publicKey.export({format:'jwk'}),kid,alg:'RS256',use:'sig'}]});
@@ -40,8 +45,8 @@ const env={...proxy.env,HYPERDRIVE_DIRECT:{connectionString:pg.href},APP_ORIGIN:
   if(!file.startsWith(dist+path.sep))return new Response(null,{status:404});
   try{if(!(await realpath(file)).startsWith(await realpath(dist)+path.sep))return new Response(null,{status:404});return new Response(request.method==='HEAD'?null:await readFile(file),{headers:{'Content-Type':mimes[path.extname(file)]||'application/octet-stream'}});}catch{return new Response(null,{status:404});}
 }}};
-let session='',expires=0;
-function assertion(){const now=Math.floor(Date.now()/1000);const encode=x=>Buffer.from(JSON.stringify(x)).toString('base64url');const data=encode({alg:'RS256',kid})+'.'+encode({iss:'https://'+team,aud:[aud],sub:email,email,iat:now,nbf:now,exp:now+60});return data+'.'+sign('RSA-SHA256',Buffer.from(data),privateKey).toString('base64url');}
+const sessions=new Map();
+function assertion(email){const now=Math.floor(Date.now()/1000);const encode=x=>Buffer.from(JSON.stringify(x)).toString('base64url');const data=encode({alg:'RS256',kid})+'.'+encode({iss:'https://'+team,aud:[aud],sub:email,email,iat:now,nbf:now,exp:now+60});return data+'.'+sign('RSA-SHA256',Buffer.from(data),privateKey).toString('base64url');}
 const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   try{
@@ -52,11 +57,16 @@ const server=http.createServer(async(req,res)=>{
     const chunks=[];let size=0;for await(const ch of req){size+=ch.length;if(size>65536){res.writeHead(413).end();return;}chunks.push(ch);}const body=Buffer.concat(chunks);
     if(req.url==='/local-login'&&req.method==='POST'){
       const form=new URLSearchParams(body.toString());
-      if(req.headers.origin!==origin||form.get('email')!==email||!timingSafeEqual(passwordDigest,createHash('sha256').update(form.get('password')||'').digest())){res.writeHead(403).end();return;}
-      session=randomBytes(32).toString('base64url');expires=Date.now()+15*60000;res.writeHead(303,{'Set-Cookie':`open_qa=${session}; Path=/; HttpOnly; SameSite=Strict; Max-Age=900`,Location:'/dashboard/'}).end();return;
+      const identity=form.get('email'), digest=accounts.get(identity);
+      if(req.headers.origin!==origin||!digest||!timingSafeEqual(digest,createHash('sha256').update(form.get('password')||'').digest())){res.writeHead(403).end();return;}
+      for(const [id,s] of sessions)if(Date.now()>=s.expires)sessions.delete(id);
+      const session=randomBytes(32).toString('base64url');sessions.set(session,{identity,expires:Date.now()+15*60000});
+      res.writeHead(303,{'Set-Cookie':`open_qa=${session}; Path=/; HttpOnly; SameSite=Strict; Max-Age=900`,Location:'/dashboard/'}).end();return;
     }
     const headers=new Headers();for(const name of ['origin','content-type','sec-fetch-site','x-csrf-token'])if(typeof req.headers[name]==='string')headers.set(name,req.headers[name]);
-    if(session&&Date.now()<expires&&req.headers.cookie?.split(';').some(x=>x.trim()==='open_qa='+session))headers.set('Cf-Access-Jwt-Assertion',assertion());
+    const cookie=req.headers.cookie?.split(';').map(item=>item.trim()).find(item=>item.startsWith('open_qa='));
+    const session=sessions.get(cookie?.slice('open_qa='.length));
+    if(session&&Date.now()<session.expires)headers.set('Cf-Access-Jwt-Assertion',assertion(session.identity));
     const result=await open.fetch(new Request(origin+req.url,{method:req.method,headers,...(body.length?{body}: {})}),env);
     res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));
   }catch{res.writeHead(500).end();}
