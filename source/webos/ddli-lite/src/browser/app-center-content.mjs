@@ -491,6 +491,10 @@ export default {
    }
    const home=!query&&this.category==='all';
    if(home)return h('div',{class:'ac-scroll'},[this.featuredSection(),this.section('全部应用',this.filtered),this.moreButton()]);
+   if(this.category==='game'&&(!query||'令人发疯的2020 2020game.io'.includes(query.toLowerCase()))){
+    const external=h('article',{class:'ac-list-item'},[h('span',{class:'ac-name'},'令人发疯的2020'),h('a',{class:'ac-action',href:'https://2020game.io/',target:'_blank',rel:'noopener noreferrer','aria-label':'打开 令人发疯的2020'},'打开')]);
+    return h('div',{class:'ac-scroll'},[this.section('游戏',this.filtered),h('div',{class:'ac-list'},[external]),this.moreButton()]);
+   }
    if(!this.filtered.length)return h('div',{class:'ac-scroll'},[h('div',{class:'ac-empty'},[query?'没有找到应用':this.publicItems.length?'当前分类暂无应用':'暂无可浏览的应用',query?h('button',{type:'button',class:'ac-action',onClick:()=>{this.query='';this.showSuggestions=false;}},'清空搜索'):null])]);
    return h('div',{class:'ac-scroll'},[!query?this.rankingSection():null,this.section(query?'“'+query+'”':labels.get(this.category),this.filtered),this.moreButton()]);
   },

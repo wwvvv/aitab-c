@@ -21,3 +21,5 @@
 3 个发布包的可再构建源码在 `source/vendor/preview-games/`。仅本地预览构建生成 ZIP，种子使用已有上传、包检查、送审、审核、发布服务。原始 2048 出自 Gabriele Cirulli，切积木为 Menja，圣诞小游戏为 Santa’s Helper。运行应用从 `/api/v1/catalog/apps?kind=game` 读取，使用独立运行域和 `sandbox="allow-scripts"`。
 
 本地浏览器从游戏分类获取、添加并逐个从桌面打开。截图 `runtime/local-preview-shots/games-catalog.png`、`game-2048.png`、`game-cut.png`、`game-tangguo.png`。构建扫描 5,344 个文件，上游域名匹配 0。全量测试 892 项、883 通过，同名 9 项历史失败。
+
+本轮从桌面「添加图标」进入应用中心，在「游戏」分类看到了三个已发布的 ZIP 游戏和「令人发疯的2020」外链。点击「打开 切积木」后，在游戏内选择「开始游戏」，用鼠标拖动切块，界面显示「得分: 20」「粉碎积木数量: 2」。截图在 `runtime/local-preview-shots/game-2020-category.png` 和 `runtime/local-preview-shots/game-cut-score.png`。
