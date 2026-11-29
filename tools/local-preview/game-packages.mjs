@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {buildZip} from '../p8-package.mjs';
 import {assertInspectable,inspectPackage} from '../../source/workers/src/packages/inspect.mjs';
 const {transform}=createRequire(new URL('../../source/workers/package.json',import.meta.url))('esbuild');
-export const previewGames=[['2048','2048'],['cut','切积木'],['tangguo','圣诞老人过悬崖']];
+export const previewGames=[['2048','2048'],['cut','切积木'],['tangguo','圣诞老人过悬崖'],['dino','恐龙快跑']];
 
 export async function buildPreviewGames(destination){
  await mkdir(destination,{recursive:true});
