@@ -9,7 +9,7 @@ const origin='http://127.0.0.1:18139';
 const read=async name=>JSON.parse(await readFile(new URL(`../assets/${name}-snapshot.json`,import.meta.url)));
 const seed=catalogSeedRows({},await read('widget'),{websites:await read('website'),wallpapers:await read('wallpaper')});
 const catalogData={widgets:seed.widgets,websites:seed.websites,wallpapers:seed.wallpapers};
-const env={ASSETS:{fetch:async request=>{
+const env={CORS_USER_ORIGINS:[origin],ASSETS:{fetch:async request=>{
  assert.equal(new URL(request.url).pathname,'/__worker/public-catalog.json');
  return Response.json(catalogData);
 }}};

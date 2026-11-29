@@ -1,19 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPublic } from '../src/public.mjs'
-test('disposable browser origin requires an explicit local-test flag',async()=>{
-  for(const [origin,allowTestOrigin,status]of [
-    ['http://127.0.0.1:18139',false,503],['http://127.0.0.1:18139',true,200],
-    ['http://127.0.0.1:18140',true,503],['http://localhost:18139',true,503],
-    ['http://127.0.0.1:18138',false,200],['https://web.ddli.cn',false,200],
-    ['http://127.0.0.1:18148',false,200],['http://127.0.0.1:18149',false,200],
-    ['http://127.0.0.1:18150',false,503],['http://localhost:18149',false,503],
+test('public adapter requires the exact configured HTTPS or loopback origin',async()=>{
+  const allowedOrigins=['http://localhost:19442','https://web.aitab.de'];
+  for(const [origin,status]of [
+    ['http://localhost:19442',200],['http://127.0.0.1:19442',503],
+    ['https://web.aitab.de',200],['https://other.example',503],
+    ['http://localhost:19443',503],
   ]) {
-    const api=createPublic({origin,allowTestOrigin,fetchImpl:async()=>new Response('<div data-url="/pic/pc/a.webp"></div>')})
+    const api=createPublic({origin,allowedOrigins,fetchImpl:async()=>new Response('<div data-url="/pic/pc/a.webp"></div>')})
     assert.equal((await api.handle(new Request(origin+'/compat/status'))).status,status)
     assert.equal((await api.handle(new Request(origin+'/wallpaper/alcy'))).status,status)
   }
-  const origin='http://127.0.0.1:18139',api=createPublic({origin,allowTestOrigin:true})
+  const origin='http://localhost:19442',api=createPublic({origin,allowedOrigins})
   const response=await api.handle(new Request(origin+'/stat/updateSearchEngien',{method:'POST',
     headers:{origin:'https://foreign.test','content-type':'application/json'},body:JSON.stringify({key:'baidu',useTotal:1})}))
   assert.equal(response.status,403)

@@ -6,9 +6,7 @@ import {createPublicCatalog} from './public-catalog.mjs';
 const externalCatalogPaths=new Set(['/wallhaven/category','/wallpaper/unsplash','/wallpaper/unsplash/category','/wallpaper/wallhaven']);
 
 export function createPublicReads({origin,fetchImpl=globalThis.fetch,catalog,env}){
- const local=new URL(origin).hostname==='127.0.0.1';
- const adapterOrigin=local?'http://127.0.0.1:18139':origin;
- const api=createPublic({origin:adapterOrigin,fetchImpl,weather:createWeather({fetchImpl}),allowTestOrigin:local});
+ const api=createPublic({origin,allowedOrigins:env.CORS_USER_ORIGINS??[],fetchImpl,weather:createWeather({fetchImpl})});
  return async request=>{
   const url=new URL(request.url);
   if(externalCatalogPaths.has(url.pathname))return Response.json({code:503,msg:'公开目录暂不可用'},{status:503,headers:{'Cache-Control':'no-store'}});

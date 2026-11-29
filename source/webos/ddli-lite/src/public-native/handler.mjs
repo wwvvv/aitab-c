@@ -1,11 +1,11 @@
 // Web Request/Response adapter shared by unit tests and generated Next handlers.
 // Public read requests never inherit browser cookies, tokens or forwarding headers.
-export function createPublicHandler({native,origin,target,managementMode='payload',providerMode='native',maxConcurrent=32,allowTestOrigin=false}) {
+export function createPublicHandler({native,origin,allowedOrigins,target,managementMode='payload',providerMode='native',maxConcurrent=32}) {
   if(!Number.isSafeInteger(maxConcurrent)||maxConcurrent<1||maxConcurrent>64)throw Error('PUBLIC_CONCURRENCY_CONFIGURATION')
   const wallpaperStats=new Set(['/wallpaper/use','/wallpaper/video/use'])
   const paths=new Set([...native.paths,'/compat/status',...wallpaperStats,'/stat/updateSearchEngien'])
   let configured=false
-  try {const url=new URL(origin);configured=url.origin===origin&&!url.username&&!url.password&&(url.protocol==='https:'||origin==='http://127.0.0.1:18138'||origin==='http://127.0.0.1:18148'||origin==='http://127.0.0.1:18149'||allowTestOrigin===true&&origin==='http://127.0.0.1:18139')} catch {}
+  try {const url=new URL(origin);configured=Array.isArray(allowedOrigins)&&allowedOrigins.includes(origin)&&url.origin===origin&&(url.protocol==='https:'||(url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)))} catch {}
   let active=0
   return async request=>{
     const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'}

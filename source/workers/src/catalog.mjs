@@ -83,10 +83,7 @@ export function createCatalogServices({db,origin,auth,csrfSecret,cookieName,allo
   },
   async deleteApp(token,key){const {kind,id}=applicationKey(key);await change(token,db.prepare('DELETE FROM '+(kind==='native'?'public_widgets':'app_center_apps')+' WHERE id=? RETURNING id').bind(id));return {key};}
  };
- const configured=new URL(origin),local=allowLocal&&configured.origin===origin&&configured.protocol==='http:'&&['localhost','127.0.0.1'].includes(configured.hostname);
- const adapterOrigin=local?'http://127.0.0.1:18139':origin;
- const adapter=createPublic({origin:adapterOrigin,allowTestOrigin:local,websites,wallpapers,widgets,weather,fetchImpl});
- const publicApi=local?{...adapter,handle(request){const url=new URL(request.url);const headers=new Headers(request.headers);if(headers.has('origin'))headers.set('origin',headers.get('origin')===origin?adapterOrigin:'null');return adapter.handle(new Request(adapterOrigin+url.pathname+url.search,new Request(request,{headers})));}}:adapter;
+ const publicApi=createPublic({origin,allowedOrigins:allowLocal?[origin]:['https://web.aitab.de'],websites,wallpapers,widgets,weather,fetchImpl});
  const appCenterHandler=createAppCenterHandler({stats,applications,origin,csrfSecret,cookieName,allowLocal});
  return {publicApi,appCenterHandler,admin};
 }

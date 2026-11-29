@@ -18,6 +18,7 @@ services:
     pull_policy: never
     init: true
     working_dir: /work
+    networks: [default, egress]
     depends_on:
       postgres:
         condition: service_healthy
@@ -64,6 +65,7 @@ networks:
   default:
     internal: true
   ingress: {}
+  egress: {}
 volumes:
   pgdata: {}
   previewstate: {}

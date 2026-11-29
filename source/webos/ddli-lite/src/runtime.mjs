@@ -37,7 +37,7 @@ export async function createRuntime({ env, Pool = pg.Pool, initialDesktop, notes
     }
     const template=createTemplate(initialDesktop)
     const siteTemplate=createSiteTemplate({fallback:template,createTemplate,readDefault:async()=>{const row=(await pool.query('SELECT default_desktop FROM aitab_lite.site_settings WHERE singleton')).rows[0];return row?.default_desktop??null}})
-    const publicApi=createPublic({origin:config.origin,allowTestOrigin:config.mode==='local'&&config.origin==='http://127.0.0.1:18139',websites:createWebsites({pool}),wallpapers:createWallpapers({pool}),widgets:createWidgets({pool}),weather:createWeather()})
+    const publicApi=createPublic({origin:config.origin,allowedOrigins:config.mode==='local'?[config.origin]:['https://web.aitab.de'],websites:createWebsites({pool}),wallpapers:createWallpapers({pool}),widgets:createWidgets({pool}),weather:createWeather()})
     const route=request=>{
       const path=new URL(request.url).pathname
       if(templatePaths.has(path))return siteTemplate.handle(request)

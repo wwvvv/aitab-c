@@ -1,6 +1,6 @@
 # AiTab 本地人工预览
 
-从仓库根目录运行。需要本机 Docker Desktop、Node 24、按锁文件安装好的 `source/workers` 和 `source/admin` 工作区依赖，以及本地镜像 `aitab-v3-workers:local`、`postgres:18.6-alpine` 和 `node:24-bookworm-slim`。启动不拉镜像，不执行云端命令。PG 与业务 Node 只接内部网络；另一个无凭据、只读的端口转发容器负责在宿主回环地址接入三个端口。
+从仓库根目录运行。需要本机 Docker Desktop、Node 24、按锁文件安装好的 `source/workers` 和 `source/admin` 工作区依赖，以及本地镜像 `aitab-v3-workers:local`、`postgres:18.6-alpine` 和 `node:24-bookworm-slim`。启动不拉镜像，不执行云端命令。PG 只接内部网络；业务 Node 另接出站网络供公开小组件取数；无凭据的入口容器只发布宿主回环端口。
 
 | 操作 | 命令 |
 |---|---|
@@ -26,6 +26,6 @@
 | 创作者 | `preview_creator` | `PREVIEW_CREATOR_PASSWORD` |
 | open 审核员 | `AITAB_LOCAL_REVIEWER_EMAIL` 字段 | `AITAB_LOCAL_REVIEWER_PASSWORD` |
 
-桌面和 Creator 共用登录会话，切换角色先退出，或使用两个浏览器配置文件。open 使用独立的本地登录与签名验证，不能拿创作者会话代替。不要将 `localhost` 和 `127.0.0.1` 互换：来源白名单、Cookie 与 iframe 有意区分。PG、JWKS 均不对宿主发布端口。业务访问由本地 Worker、PG、模拟 R2 提供；没有 D1 绑定、真实 AI 或外部天气等联网服务。
+桌面和 Creator 共用登录会话，切换角色先退出，或使用两个浏览器配置文件。open 使用独立的本地登录与签名验证。不要将 `localhost` 和 `127.0.0.1` 互换。PG、JWKS 均不对宿主发布端口，没有 D1 或真实 AI 绑定。阅读器、相册和图床目前已下线；天气、热搜等公开小组件需要 Worker 出网，上游故障时可能暂不可用。
 
 配置：`source/container/local-preview/docker-compose.yml`。截图目录：`runtime/local-preview-shots/`（仅本地）。

@@ -5,7 +5,7 @@ import {parseWidgetQuery} from './widget-contract.mjs'
 import {parseWallpaperQuery} from './wallpaper-contract.mjs'
 import {createDegrade} from './degrade.mjs'
 import {createAlcyWallpapers} from './alcy-wallpapers.mjs'
-export function createPublic({origin,fetchImpl=globalThis.fetch,allowTestOrigin=false,websites,wallpapers,widgets,weather}){
+export function createPublic({origin,allowedOrigins=[origin],fetchImpl=globalThis.fetch,websites,wallpapers,widgets,weather}){
   const original=createNativePublic({fetchImpl})
   const toLocal=path=>path.startsWith('/itab/')?'/aitab/'+path.slice(6):path
   const toUpstream=path=>path.startsWith('/aitab/')?'/itab/'+path.slice(7):path
@@ -26,5 +26,5 @@ export function createPublic({origin,fetchImpl=globalThis.fetch,allowTestOrigin=
     },
     get:(path,query)=>path==='/wallpaper/alcy'?alcy.get(query):weather&&weather.paths.has(path)?weather.get(path,query):widgets&&path==='/widget/list'?widgets.listPublic(query):widgets&&path==='/widget/random'?widgets.random():websites&&path==='/website/list'?websites.listPublic(query):wallpapers&&path==='/wallpaper/list'?wallpapers.listPublic(query):wallpapers&&path==='/wallpaper/main-category'?wallpapers.categories():wallpapers&&path==='/wallpaper/random'?wallpapers.random():guarded.get(path,query)}
   return {degrade:guarded,paths:new Set([...native.paths,'/compat/status','/wallpaper/use','/wallpaper/video/use','/stat/updateSearchEngien']),
-    handle:createPublicHandler({native,origin,target:'makers',allowTestOrigin})}
+    handle:createPublicHandler({native,origin,allowedOrigins,target:'makers'})}
 }
