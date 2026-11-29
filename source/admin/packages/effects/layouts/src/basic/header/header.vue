@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, useSlots } from 'vue';
+import { computed, defineAsyncComponent, useSlots } from 'vue';
 
 import { useRefresh } from '@vben/hooks';
 import { LockKeyhole, LogOut, RotateCw } from '@vben/icons';
@@ -19,12 +19,13 @@ import { useMagicKeys, whenever } from '@vueuse/core';
 import {
   GlobalSearch,
   LanguageToggle,
-  LockScreenModal,
   Notification,
-  PreferencesButton,
   ThemeToggle,
   TimezoneButton,
 } from '../../widgets';
+
+const LockScreenModal = defineAsyncComponent(() => import('../../widgets/lock-screen/lock-screen-modal.vue'));
+const PreferencesButton = defineAsyncComponent(() => import('../../widgets/preferences/preferences-button.vue'));
 
 interface Props {
   /**

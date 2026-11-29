@@ -1,0 +1,16 @@
+import { defineAsyncComponent } from 'vue';
+import { globalShareState } from '@vben/common-ui';
+import { initSetupVbenForm } from '@aitab/ui/form';
+import Button from 'ant-design-vue/es/button';
+
+globalShareState.setComponents({
+  Input: defineAsyncComponent(() => import('ant-design-vue/es/input')),
+  Textarea: defineAsyncComponent(() => import('ant-design-vue/es/input/TextArea')),
+  Select: defineAsyncComponent(() => import('ant-design-vue/es/select')),
+  Checkbox: defineAsyncComponent(() => import('ant-design-vue/es/checkbox')),
+  Button,
+  PrimaryButton: Button,
+});
+initSetupVbenForm();
+
+export { useVbenForm } from '@aitab/ui/form';

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {Page} from '@vben/common-ui';
-import {Alert, Spin} from 'ant-design-vue';
+import {defineAsyncComponent} from 'vue';
+const Alert=defineAsyncComponent(()=>import('ant-design-vue/es/alert'));
+const Spin=defineAsyncComponent(()=>import('ant-design-vue/es/spin'));
 defineProps<{title:string;error?:string;notice?:string;loading?:boolean}>();
 </script>
 <template>

@@ -5,7 +5,7 @@ import {useCreator} from '../useCreator';
 import {platform} from '../session';
 import {useVbenForm} from '@aitab/ui/form';
 import {useRoute} from 'vue-router';
-import {Button} from 'ant-design-vue';
+import Button from 'ant-design-vue/es/button';
 import {StatusTag,formatBytes} from '@aitab/ui';
 import {record,message,type Release} from '../models';
 const {agreement, csrf, busy, error, notice, loading, call, initialize} = useCreator();

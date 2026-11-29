@@ -3,7 +3,7 @@ import type { SetupContext } from 'vue';
 
 import type { MenuRecordRaw } from '@vben/types';
 
-import { computed, useSlots, watch } from 'vue';
+import { computed, defineAsyncComponent, useSlots, watch } from 'vue';
 
 import { useRefresh } from '@vben/hooks';
 import { $t, i18n } from '@vben/locales';
@@ -19,7 +19,7 @@ import { VbenAdminLayout } from '@vben-core/layout-ui';
 import { VbenBackTop, VbenLogo } from '@vben-core/shadcn-ui';
 import { ELEMENT_ID_LAYOUT_SCROLL } from '@vben-core/shared/constants';
 
-import { Breadcrumb, CheckUpdates, Preferences } from '../widgets';
+import Breadcrumb from '../widgets/breadcrumb.vue';
 import { LayoutContent, LayoutContentSpinner } from './content';
 import { Copyright } from './copyright';
 import { LayoutFooter } from './footer';
@@ -33,6 +33,9 @@ import {
 } from './menu';
 import { LayoutTabbar } from './tabbar';
 import { useLayoutScroll } from './use-layout-scroll';
+
+const CheckUpdates = defineAsyncComponent(async () => (await import('../widgets/check-updates')).CheckUpdates);
+const Preferences = defineAsyncComponent(() => import('../widgets/preferences/preferences.vue'));
 
 defineOptions({ name: 'BasicLayout' });
 

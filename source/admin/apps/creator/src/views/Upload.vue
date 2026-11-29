@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import {ref} from 'vue';
+import {defineAsyncComponent,ref} from 'vue';
 import CreatorPage from '../CreatorPage.vue';
 import {useCreator} from '../useCreator';
 import {platform} from '../session';
 import {useVbenForm} from '@aitab/ui/form';
 import {useRoute,useRouter} from 'vue-router';
-import {Button,Upload,Progress} from 'ant-design-vue';
+import Button from 'ant-design-vue/es/button';
+const Upload=defineAsyncComponent(()=>import('ant-design-vue/es/upload'));
+const Progress=defineAsyncComponent(()=>import('ant-design-vue/es/progress'));
 import {diagnosticList,message,record,toRelease,type AppItem,type Diagnostic,type Release} from '../models';
 import { MAX_PACKAGE_BYTES, PACKAGE_SIZE_LABEL } from '../../../../../workers/src/packages/size.mjs';
 const {agreement, csrf, busy, error, notice, loading, call, initialize} = useCreator();
@@ -26,7 +28,7 @@ const [Profile,profile]=useVbenForm({schema:[
   catch(e){error.value=message(e,'保存失败');}
 }});
 initialize(async()=>{app.value=await platform<AppItem>(`/creator/apps/${encodeURIComponent(appId)}`);releases.value=(await platform<{items:Release[]}>(`/creator/apps/${encodeURIComponent(appId)}/releases`)).items;void profile.setValues(app.value);});
-function chooseZip(value:File){if(value.size>MAX_PACKAGE_BYTES){error.value=`包体积不能超过 ${PACKAGE_SIZE_LABEL}`;file.value=null;return Upload.LIST_IGNORE;}file.value=value;error.value='';return false;}
+async function chooseZip(value:File){if(value.size>MAX_PACKAGE_BYTES){error.value=`包体积不能超过 ${PACKAGE_SIZE_LABEL}`;file.value=null;return (await import('ant-design-vue/es/upload')).default.LIST_IGNORE;}file.value=value;error.value='';return false;}
 function chooseImage(slot:'icon'|'cover',value:File){void uploadImage(slot,value);return false;}
   function putUpload(url: string, method: string, headers: Record<string, string>, data: File, onProgress: (fraction: number) => void) {
     return new Promise<void>((resolve, reject) => {
