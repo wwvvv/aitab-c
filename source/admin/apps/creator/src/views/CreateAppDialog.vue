@@ -3,11 +3,11 @@ import { ref } from 'vue';
 import Modal from 'ant-design-vue/es/modal';
 import Alert from 'ant-design-vue/es/alert';
 import { message } from '../models';
+import { useVbenForm } from '../form';
 
 const open = defineModel<boolean>('open', { required: true });
 const props = defineProps<{ save: (name: string, appId: string) => Promise<void> }>();
-import { useVbenForm } from '@aitab/ui/form';
-const { useVbenForm } = await import('../form');
+const error = ref('');
 const [CreateForm] = useVbenForm({
   schema: [
     { fieldName: 'name', label: '应用名称', component: 'Input', rules: 'required', componentProps: { maxlength: 120 } },
