@@ -1,19 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdir,mkdtemp,readFile,readdir,writeFile,rm} from 'node:fs/promises'
+import {mkdir,readFile,readdir,writeFile} from 'node:fs/promises'
 import path from 'node:path'
-import {fileURLToPath} from 'node:url'
 import {createHash,randomUUID} from 'node:crypto'
 import {prepareItab2331} from '../../../../tools/prepare-itab-2331.mjs'
 import {assembleMakers} from '../scripts/assemble-makers.mjs'
 import {sourceUrl,mirrorableUrl} from '../src/itab-icons.mjs'
 import {publicPaths} from '../src/cloud-routes.mjs'
+import {tempDirectory} from './temp-directory.mjs'
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
-test('verified 2.3.31 candidate preserves icons and headers with unavailable client pages',async()=>{
- const artifacts=fileURLToPath(new URL('../../../../artifacts/',import.meta.url))
- const work=await mkdtemp(path.join(artifacts,'makers-icons-test-'))
- try {
- const stage=await prepareItab2331('native-2331-icons-'+randomUUID())
+test('verified 2.3.31 candidate preserves icons and headers with unavailable client pages',async t=>{
+ const work=await tempDirectory(t,'native-2331-icons-')
+ const stage=await prepareItab2331('native-2331-icons-'+randomUUID(),{outputParent:work})
  const native=JSON.parse(await readFile(path.join(stage.output,'native-delivery.json'),'utf8'))
  let reference
  for(const item of native.files){
@@ -80,7 +78,4 @@ test('verified 2.3.31 candidate preserves icons and headers with unavailable cli
   assert.equal(mime[0].value,'text/javascript; charset=utf-8',rule.source)
  }
  for(const item of manifest.files){const bytes=await readFile(path.join(output,item.path));assert.equal(sha(bytes),item.sha256)}
- } finally {
-  await rm(work,{recursive:true,force:true})
- }
 })

@@ -153,15 +153,17 @@ test('default preparation still rejects a changed baseline input before creating
   await assert.rejects(prepareLiteNative(f.root, 'http://127.0.0.1:18138', { currentSources: 'true' }), /EXPLICIT_CURRENT_SOURCES_REQUIRED/)
 })
 
-test('2.3.31 build includes verified component transport independently of legacy environment flags', async () => {
+test('2.3.31 build includes verified component transport independently of legacy environment flags', async t => {
   const file=new URL('../../../vendor/itab-2.3.31'+componentTransportModulePath,import.meta.url)
   const original=await readFile(file),saved=process.env.DDLI_LITE_COMPONENTS
+  const {tempDirectory}=await import('./temp-directory.mjs')
+  const outputParent=await tempDirectory(t,'native-2331-env-')
   let off,on
   try {
     process.env.DDLI_LITE_COMPONENTS='0'
-    off=await prepareItab2331('native-2331-env-off-'+randomUUID())
+    off=await prepareItab2331('native-2331-env-off-'+randomUUID(),{outputParent})
     process.env.DDLI_LITE_COMPONENTS='1'
-    on=await prepareItab2331('native-2331-env-on-'+randomUUID())
+    on=await prepareItab2331('native-2331-env-on-'+randomUUID(),{outputParent})
   } finally {if(saved===undefined)delete process.env.DDLI_LITE_COMPONENTS;else process.env.DDLI_LITE_COMPONENTS=saved}
   assert.deepEqual(off.files,on.files,'Ambient legacy flags must not change exported bytes')
   for(const output of [off,on]){

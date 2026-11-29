@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir, realpath, lstat, readdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
+import {tmpdir} from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadNativeDelivery, loadInitialDesktop } from '../src/native.mjs'
 import {loadItab2331Delivery} from '../src/itab-2331-delivery.mjs'
@@ -49,10 +50,12 @@ export async function assembleMakers({nativeStage,defaultsFile,origin,output,loc
   // not against a self-reported output manifest alone.
   if(current){
     const artifacts=path.resolve(workspace,'../artifacts'),out=path.resolve(output)
-    if(!stage.startsWith(artifacts+path.sep)||!out.startsWith(artifacts+path.sep)||
-      await realpath(path.dirname(out))!==path.dirname(out))reject('PROJECT_ARTIFACT_PATH_REQUIRED')
     const defaultsPath=path.resolve(defaultsFile)
-    if(!defaultsPath.startsWith(artifacts+path.sep)&&!defaultsPath.startsWith(workspace+path.sep))reject('PROJECT_DEFAULTS_PATH_REQUIRED')
+    const tempRoot=path.dirname(stage)
+    const allowedTemp=local&&path.dirname(tempRoot)===await realpath(tmpdir())&&path.dirname(out)===tempRoot&&path.dirname(defaultsPath)===tempRoot
+    if((!allowedTemp&&(!stage.startsWith(artifacts+path.sep)||!out.startsWith(artifacts+path.sep)))||
+      await realpath(path.dirname(out))!==path.dirname(out))reject('PROJECT_ARTIFACT_PATH_REQUIRED')
+    if(!allowedTemp&&!defaultsPath.startsWith(artifacts+path.sep)&&!defaultsPath.startsWith(workspace+path.sep))reject('PROJECT_DEFAULTS_PATH_REQUIRED')
     const inventory=JSON.parse(await readFile(path.join(artifacts,'itab-2.3.31/original-inventory.json'),'utf8'))
     await loadItab2331Delivery({directory:stage,sourceDirectory:path.join(workspace,'vendor/itab-2.3.31'),inventory,origin})
   }else await loadNativeDelivery({directory:stage,origin})

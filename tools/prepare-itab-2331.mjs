@@ -7,13 +7,13 @@ import {buildItab2331Assets,isItab2331PublicAsset} from '../source/webos/ddli-li
 import {ITAB_2331_INVENTORY_SHA256} from '../source/webos/ddli-lite/src/itab-2331-inventory.mjs';
 const root=path.resolve(fileURLToPath(new URL('../',import.meta.url)));
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-export async function prepareItab2331(name) {
+export async function prepareItab2331(name, {outputParent = path.join(root,'artifacts')} = {}) {
   if(typeof name!=='string'||!/^native-2331-[a-z0-9-]{1,60}$/.test(name))throw Error('INVALID_EXPORT_NAME');
   const directory=path.join(root,'source/vendor/itab-2.3.31');
   const inventory=JSON.parse(await readFile(path.join(root,'artifacts/itab-2.3.31/original-inventory.json'),'utf8'));
   // Verify and adapt the full original before creating any output directory.
   const assets=await buildItab2331Assets({directory,inventory});
-  const parent=path.join(root,'artifacts');
+  const parent=path.resolve(outputParent);
   if(await realpath(parent)!==parent)throw Error('INDIRECT_OUTPUT');
   const output=path.join(parent,name);
   await mkdir(output); // Existing output is never overwritten or removed.

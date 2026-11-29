@@ -6,9 +6,11 @@ import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {prepareItab2331} from '../../../../tools/prepare-itab-2331.mjs';
 import {loadItab2331Delivery} from '../src/itab-2331-delivery.mjs';
+import {tempDirectory} from './temp-directory.mjs';
 const root=new URL('../../../../',import.meta.url);
-test('export reader serves native bytes and rejects changed, forged, missing, duplicate and extra files',async()=>{
-  const result=await prepareItab2331('native-2331-reader-'+randomUUID());
+test('export reader serves native bytes and rejects changed, forged, missing, duplicate and extra files',async t=>{
+  const outputParent=await tempDirectory(t,'native-2331-reader-');
+  const result=await prepareItab2331('native-2331-reader-'+randomUUID(),{outputParent});
   const options={directory:result.output,sourceDirectory:fileURLToPath(new URL('source/vendor/itab-2.3.31',root)),
     inventory:JSON.parse(await readFile(new URL('artifacts/itab-2.3.31/original-inventory.json',root),'utf8')),origin:'http://127.0.0.1:18148'};
   const handle=await loadItab2331Delivery(options);

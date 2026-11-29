@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
+import {readFile,writeFile,stat} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import path from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
@@ -8,11 +8,12 @@ import {spawnSync} from 'node:child_process';
 import {prepareItab2331} from '../../../../tools/prepare-itab-2331.mjs';
 import {buildAdminAssets} from '../src/admin-assets.mjs';
 import {assembleMakers} from '../scripts/assemble-makers.mjs';
+import {tempDirectory} from './temp-directory.mjs';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-test('Makers assembles real 2.3.31 exports locally without legacy boot files and rejects forged inputs',async()=>{
+test('Makers assembles real 2.3.31 exports locally without legacy boot files and rejects forged inputs',async t=>{
  const root=fileURLToPath(new URL('../../../../',import.meta.url));
- const work=path.join(root,'artifacts','makers-2331-'+randomUUID());await mkdir(work);
- const stage=await prepareItab2331('native-2331-makers-'+randomUUID());
+ const work=await tempDirectory(t,'native-2331-makers-');
+ const stage=await prepareItab2331('native-2331-makers-'+randomUUID(),{outputParent:work});
  const defaultsFile=path.join(work,'fixture-defaults.json');
  await writeFile(defaultsFile,JSON.stringify({navConfig:[],baseConfig:{},unionConfig:[]}));
  const output=path.join(work,'candidate'),options={nativeStage:stage.output,defaultsFile,origin:'http://127.0.0.1:18148',output,localCheck:true};

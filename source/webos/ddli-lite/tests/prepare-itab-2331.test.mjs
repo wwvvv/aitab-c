@@ -8,10 +8,12 @@ import {buildItab2331Assets,isItab2331PublicAsset} from '../src/itab-2331.mjs';
 import {fileURLToPath} from 'node:url';
 import {nativeIconComponents} from '../src/app-icons.mjs';
 import {appCoverUrl} from '../src/app-cover-art.mjs';
+import {tempDirectory} from './temp-directory.mjs';
 const root=new URL('../../../../',import.meta.url);
-test('real 2.3.31 export closes over runtime bytes, excludes private routes and refuses overwrite',async()=>{
+test('real 2.3.31 export closes over runtime bytes, excludes private routes and refuses overwrite',async t=>{
+  const outputParent=await tempDirectory(t,'native-2331-test-');
   const name='native-2331-test-'+randomUUID();
-  const result=await prepareItab2331(name);
+  const result=await prepareItab2331(name,{outputParent});
   const inventory=JSON.parse(await readFile(new URL('artifacts/itab-2.3.31/original-inventory.json',root),'utf8'));
   const assets=await buildItab2331Assets({directory:fileURLToPath(new URL('source/vendor/itab-2.3.31',root)),inventory});
   for(const url of ['/chunks/app-BFeJIycl.js','/chunks/recordingBar-VEGyB64p.js','/ddli.cn/app-login-gate.mjs','/ddli.cn/app-center-content.mjs']){
@@ -45,6 +47,6 @@ test('real 2.3.31 export closes over runtime bytes, excludes private routes and 
   assert.ok(expected.includes('public/ddli.cn/session-client.mjs'));
   assert.ok(!expected.includes('public/manifest.json'));
   assert.ok(!expected.includes('public/background.js'));
-  await assert.rejects(prepareItab2331(name),{code:'EEXIST'});
-  for(const bad of ['../outside','native-2331-../outside','native-2331-X',''])await assert.rejects(prepareItab2331(bad),/INVALID_EXPORT_NAME/);
+  await assert.rejects(prepareItab2331(name,{outputParent}),{code:'EEXIST'});
+  for(const bad of ['../outside','native-2331-../outside','native-2331-X',''])await assert.rejects(prepareItab2331(bad,{outputParent}),/INVALID_EXPORT_NAME/);
 });
