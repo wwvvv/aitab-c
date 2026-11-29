@@ -125,7 +125,7 @@ await writeFile(path.join(stage,'public-catalog.json'),bundledCatalog);
 await writeFile(path.join(stage,'default-desktop.json'),bundledDesktop);
 await writeFile(path.join(stage,'public/ddli.cn/default-layout.json'),bundledDesktop);
 // Native widget previews and desktop placement share this build-time trusted list.
-const nativeCatalog={widgets:rows.widgets.map(({id,original,categories,recommended})=>({...original,_id:id,categorys:categories,recommended}))};
+const nativeCatalog={widgets:rows.widgets.map(({id,original,categories,recommended,requires_login,tier})=>({...original,_id:id,categorys:categories,recommended,requiresLogin:requires_login,tier}))};
 await writeFile(path.join(stage,'public/ddli.cn/app-center-native-catalog.json'),localize(JSON.stringify(nativeCatalog)));
 await writeFile(path.join(stage,'public/ddli.cn/app-icons.mjs'),await readFile(path.join(root,'source/webos/ddli-lite/src/app-icons.mjs')));
 // The worker maps outgoing JSON with this table; it has no file system of its own.

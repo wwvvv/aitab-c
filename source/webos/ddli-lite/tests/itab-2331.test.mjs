@@ -7,6 +7,22 @@ import {frameSources} from '../src/external-iframe-components.mjs';
 const root = new URL('../../../../', import.meta.url);
 const inventory = JSON.parse(await readFile(new URL('artifacts/itab-2.3.31/original-inventory.json', root), 'utf8'));
 const options = { directory:fileURLToPath(new URL('source/vendor/itab-2.3.31', root)), inventory, origin:'http://127.0.0.1:18138' };
+test('desktop documents preload their upstream entry and execute only the prepared site bootstrap',async()=>{
+  const serve=await loadItab2331(options);
+  for(const page of ['newtab','index','app']){
+    const original=await readFile(new URL(`source/vendor/itab-2.3.31/${page}.html`,root),'utf8');
+    const entry=[...original.matchAll(/<script type="module" crossorigin src="([^"]+)"/g)].at(-1)[1];
+    const html=await serve(new Request(`${options.origin}/${page}.html`)).text();
+    const scripts=[...html.matchAll(/<script\b[^>]*\btype="module"[^>]*>/g)].map(([tag])=>tag.match(/\bsrc="([^"]+)"/)?.[1]);
+    assert.deepEqual(scripts,[`/ddli.cn/start/${page}.mjs`]);
+    assert.ok(html.includes(`<link rel="modulepreload" href="${entry}">`));
+    const startup=await serve(new Request(options.origin+scripts[0])).text();
+    const imports=[...startup.matchAll(/await import\("(\/chunks\/[^"]+)"\)/g)];
+    assert.deepEqual(imports.map(m=>m[1]),[entry]);
+    const prepare=startup.indexOf('await prepare()');
+    assert.ok(prepare>=0&&prepare<imports[0].index);
+  }
+});
 test('real 2.3.31 assets: startup, methods and route isolation', async () => {
   const handle = await loadItab2331(options);
   const get = (p, method='GET') => handle(new Request(options.origin+p,{method}));

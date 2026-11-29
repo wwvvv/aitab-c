@@ -49,3 +49,14 @@ test('cache key is deterministic and only permits explicitly mapped query keys',
  await run('/api/getWeather?lang=en&city=Paris');await run('/api/getWeather?city=Paris&lang=en');
  assert.equal(reads,1);
 }));
+test('empty rankings and business errors are retried; only a populated ranking is shared',async()=>withCache(async()=>{
+ const key=request('/api/top/list?id=weibo&size=10');
+ const replies=[{code:200,data:[]},{code:503,data:[{title:'stale'}]},{code:200,data:[{title:'fresh'}]}];
+ let calls=0;
+ const fetcher=()=>Response.json(replies[calls++]);
+ for(const expected of [...replies,replies[2]]){
+  const result=await cachedPublicProxy(key,{},fetcher);
+  assert.deepEqual(await result.json(),expected);
+ }
+ assert.equal(calls,3);
+}));

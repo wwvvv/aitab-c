@@ -1,5 +1,26 @@
 # AiTab v3.0 实施进度
 
+## 本地桌面跟进（2026-11-29）
+
+桌面热搜请求 `/api/top/list`。下表使用原组件的 `size=20`，在转发函数内读取真实上游响应，再分别从本地 Worker 匿名访问和带 Cookie 跳过共享缓存访问。三次读取的参数未被过滤。长度是返回数组的实际条数。
+
+|来源|请求参数|上游 HTTP / code / 长度|Worker 匿名 / 跳过缓存长度|
+|---|---|---|---|
+|微博|`id=KqndgxeLl9&size=20`|200 / 200 / 40|40 / 40|
+|抖音|`id=DpQvNABoNE&size=20`|200 / 200 / 40|40 / 40|
+|百度|`id=Jb0vmloB1G&size=20`|200 / 200 / 40|40 / 40|
+
+改用 `size=10` 时三源均返回 code 200、10 条。13:24 微博截图显示空榜，13:26 百度已有数据；当时缺少对应请求的原始响应和缓存命中记录，无法把微博那次空榜归因到上游或缓存。组件切换榜单会先显示本地列表或空数组，随后读取网络结果，只把非空数组写入浏览器缓存；过去 Worker 会缓存 HTTP 200 的空数组。新策略跳过业务错误、无效 JSON 和空列表。
+
+测试计数按历史命令核对：
+
+- 879 → 873：此前未跟踪的 `source/workers/tests/pg-smoke.test.mjs` 有 6 个诊断用例，移入本地 `runtime/s3-s4-leftovers/`，文件仍在；历史记录中这 6 项通过。
+- 873 → 886：`source/webos/ddli-lite/tests/outbound-assets.test.mjs` +3，`source/workers/tests/icon-map.test.mjs` +1、`public-proxy-policy.test.mjs` +6、`public-reads.test.mjs` +3。`public.test.mjs` 替换原点校验用例，数量不变。
+- 886 → 889：命令增加 `tools/test-desktop-media.mjs` 的 3 项。仅运行 Worker 和桌面测试目录得 882/873/9；扩展命令还含 `tools/test-aitab-check.mjs` 3 项和 `tools/test-creator-guide.mjs` 1 项，合计多 7 项。独立运行的发布资源测试未计入。
+- `49afffb` 删掉了一个既有测试内部的多脚本顺序断言，没有删除该测试。本轮新增三页面唯一模块入口、预加载目标及身份准备顺序的回归用例，同时增加空榜/业务错误重试测试。全量 891 项，882 项通过，失败名称仍为原 9 项。
+
+壁纸和日历原先点击即关闭，原因是构建的原生目录漏了 `requiresLogin` 字段，窗口按未知应用关闭。恢复目录行原有的布尔值后，真实浏览器打开了壁纸库和日历详情。运行时天气 SVG 已有本地镜像，原代理仍去上游取图导致 502；现优先返回经过查表的本地图像。用媒体工具箱实际转换并下载了 14,700 B 的 MP3。截图在 `runtime/local-preview-shots/followup-{desktop,wallpaper,calendar,media-export}.png`，桌面截图等待天气、热搜和所有可见图片完成加载。
+
 ### 本地预览：桌面小组件与代理
 
 - 第一批 `fc8815690d`：预览仅允许配置的 `http://localhost:19442`；业务 Node 可出网，PG 仍仅在内部网络。桌面天气（含坐标）、热搜、Bing、随机壁纸均返回 200；热搜样例返回空列表。全量 873 项，864 通过，仅原有 9 项 B 类失败。

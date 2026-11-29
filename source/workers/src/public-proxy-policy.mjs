@@ -56,6 +56,13 @@ export async function cachedPublicProxy(request,env,fetcher,policy=CACHEABLE){
  const ttl=Math.min(CACHE_MAX,Math.max(CACHE_MIN,Number(env.PUBLIC_PROXY_CACHE_TTL)||120));
  const headers=new Headers(response.headers);
  if(headers.has('Set-Cookie')||/\bprivate\b/i.test(headers.get('Cache-Control')||''))return response;
+ if(/\bjson\b/i.test(headers.get('Content-Type')||'')){
+  let body;
+  try{body=await response.clone().json()}catch{return response}
+  if(body?.code!==undefined&&body.code!==200)return response;
+  if([body,body?.data,body?.list,body?.data?.list].some(list=>Array.isArray(list)&&list.length===0))return response;
+  if(new URL(key.url).pathname==='/api/top/list'&&!(body?.code===200&&Array.isArray(body.data)))return response;
+ }
  headers.set('Cache-Control',`public, max-age=${ttl}`);
  const stored=new Response(response.clone().body,{status:response.status,statusText:response.statusText,headers});
  await cache.put(key,stored);return response;

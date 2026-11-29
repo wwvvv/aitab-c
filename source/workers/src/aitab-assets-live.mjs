@@ -41,7 +41,7 @@ export function liveAssetTarget(requestUrl,proxy) {
   return target.href
 }
 
-export function createLiveAssets({fetchImpl = fetch,proxy} = {}) {
+export function createLiveAssets({fetchImpl = fetch,proxy,findMirror} = {}) {
   return async request => {
     const headers = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
       'Content-Security-Policy': "sandbox; frame-ancestors 'none'", 'X-Frame-Options': 'DENY' }
@@ -53,6 +53,8 @@ export function createLiveAssets({fetchImpl = fetch,proxy} = {}) {
     if (brand) return new Response(null, { status: 302, headers: { ...headers, Location: brand, 'Cache-Control': 'public, max-age=604800' } })
     const target = liveAssetTarget(request.url,proxy)
     if (!target) return new Response(null, { status: 404, headers })
+    const mirror=await findMirror?.(target);
+    if(mirror)return new Response(null,{status:302,headers:{...headers,Location:mirror,'Cache-Control':'no-store'}});
     // Live media must not enter a shared cache.
     let upstream
     try {

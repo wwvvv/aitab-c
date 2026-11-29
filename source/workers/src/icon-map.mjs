@@ -22,6 +22,10 @@ async function mapsFor(env){
  maps={forward,backward};mapsCache.set(binding,maps);return maps;
 }
 const canonical = url => url.replace(/^http:/, 'https:');
+export async function mirroredAssetPath(target,env){
+ const name=(await mapsFor(env)).forward.get(target);
+ return name?prefix+name:null;
+}
 
 // A mirrored copy of the exact address wins; a copy of the same file without its
 // resize query is used next, keeping that query after the local address. Anything

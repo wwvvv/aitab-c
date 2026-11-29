@@ -7,6 +7,7 @@ import {createTemplate,templatePaths} from '../../webos/ddli-lite/src/template.m
 import {createRestoredTranslateHandler} from '../../webos/ddli-lite/src/itab-2331-restored-utilities.mjs';
 import {serveRuntimeAsset} from './runtime-assets.mjs';
 import {createLiveAssets,isLiveAssetPath} from './aitab-assets-live.mjs';
+import {mirroredAssetPath} from './icon-map.mjs';
 import {createBingAssets,isBingAssetPath} from './bing-assets.mjs';
 import {healthReport} from './health.mjs';
 import {createPgApi} from './pg/router.mjs';
@@ -86,7 +87,7 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  if(isLiveAssetPath(path)){
   const denied=await authorizePublicProxy(cacheRequest,env,base.origin);
   if(denied)return denied;
-  return createLiveAssets({proxy:env.PUBLIC_PROXY})(request);
+  return createLiveAssets({proxy:env.PUBLIC_PROXY,findMirror:target=>mirroredAssetPath(target,env)})(request);
  }
  if(isBingAssetPath(path)){
   const denied=await authorizePublicProxy(cacheRequest,env,base.origin);
