@@ -5,6 +5,7 @@ import path from 'node:path';
 import {removeInstallVersionCheck,rewriteLocalMediaParameters} from '../source/webos/ddli-lite/src/itab-2331-outbound.mjs';
 import {checkPublicWidgetOutput} from './check-public-widget-output.mjs';
 import {dedupeDesktopChunks} from './dedupe-desktop-chunks.mjs';
+import {optimizeObservedDesktopMedia,addFontDisplaySwap} from './desktop-media.mjs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {buildItab2331Assets,isItab2331PublicAsset} from '../source/webos/ddli-lite/src/itab-2331.mjs';
@@ -50,6 +51,8 @@ const analyticsHost=['https://www.google-analytics.com/g/collect','/ddli.cn/anal
 // is rewritten wherever the front end would build a request from data.
 const bingPicture=[/https?:\/\/cn\.bing\.com\/(?:\/?)th([?#])/g,'/bing-assets/th$1'];
 // Addresses the front end assembles from data are not part of the entry bundle.
+const {assets:mediaAssets,report:mediaReport}=await optimizeObservedDesktopMedia(new Map([...icons.files].map(([name,data])=>['/aitab-assets/'+name,data])));
+const mediaNames=new Map(mediaReport.map(v=>[path.basename(v.source),path.basename(v.output)]));
 // Rewrite every shipped text asset, then leave the manifest and hashes untouched.
 async function localizeShipped(dir){
  for(const entry of await readdir(dir,{withFileTypes:true})){
@@ -59,7 +62,7 @@ async function localizeShipped(dir){
   if(!/\.(?:js|mjs|css|html|webmanifest|json|svg|map)$/i.test(entry.name))continue;
   const text=await readFile(file,'utf8');
   const chunkText=dir.endsWith(path.sep+'chunks')?removeInstallVersionCheck(entry.name,text):text;
-  const next=toLive(rewriteLocalMediaParameters(entry.name,chunkText))
+  const next=toLive(rewriteLocalMediaParameters(entry.name,chunkText)).replace(/[a-f0-9]{32}\.(?:jpg|png)/g,name=>mediaNames.get(name)??name)
    .replaceAll(paletteAlias[0],paletteAlias[1])
    .split(analyticsHost[0]).join(analyticsHost[1])
    .replace(bingPicture[0],bingPicture[1])
@@ -82,8 +85,8 @@ for(const [name,bytes] of built){
  if(next!==text)assets.set(name,Buffer.from(next));
 }
 await mkdir(path.join(stage,'public'),{recursive:true});
-for(const [name,bytes] of icons.files){
- const target=path.join(stage,'public/aitab-assets',name);await mkdir(path.dirname(target),{recursive:true});await writeFile(target,bytes);
+for(const [name,bytes] of mediaAssets){
+ const target=path.join(stage,'public',name);await mkdir(path.dirname(target),{recursive:true});await writeFile(target,bytes);
 }
 const largeAssets={};
 for(const [url,bytes] of assets){
@@ -141,6 +144,9 @@ await bundle({entryPoints:[fileURLToPath(new URL('./aitab-check.mjs',import.meta
 await syncPackageSizeDocs();
 await buildCreatorGuide(root,path.dirname(checker));
 await writeFile(path.join(stage,'public/_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n/admin/*\n  Cache-Control: no-store\n');
+const fontCss=path.join(stage,'public/webfont/index.css');
+await writeFile(fontCss,addFontDisplaySwap(await readFile(fontCss,'utf8')));
+console.log('Desktop WebP:',JSON.stringify(mediaReport));
 await localizeShipped(stage);
 console.log('Desktop duplicate chunks:',await dedupeDesktopChunks(path.join(stage,'public')));
 await writeFile(path.join(stage,'build.json'),JSON.stringify({builtAt:new Date().toISOString(),sourceVersion:'2.3.31',product:'AiTab',version:productVersion,widgets:rows.widgets.length,webApps:rows.apps.length,websites:rows.websites?.length||0,wallpapers:rows.wallpapers?.length||0,assets:assets.size},null,2));
