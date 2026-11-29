@@ -7,14 +7,14 @@
   "sourceFiles": 280,
   "documentation": "docs/upstream/memora",
   "aitabPort": {
-    "runtime": "Cloudflare Workers / D1",
+    "runtime": "Cloudflare Workers / PostgreSQL",
     "frontend": "source/apps/memora/web",
     "frontendBuild": "node tools/build-memora-web.mjs",
-    "frontendReuse": ["MasonryRoot", "MasonryStableWall", "MasonryLazyItem", "MasonryItem", "MasonryItemPhoto", "MasonryItemHeader", "PhotoViewer", "PhotoProgressiveImage", "PhotoGalleryThumbnail", "album card transforms and motion styling from pages/albums/index.vue"],
-    "backend": "source/workers/src/gallery*.mjs",
-    "storage": "AiTab managed ImgBed",
-    "scope": ["masonry", "photo preview", "albums", "search", "favorites", "batch management"],
-    "excludedFeatures": ["HEIC conversion", "Live Photo processing", "maps", "EXIF panel", "photo reactions", "photo sharing", "public gallery", "Go service", "site administration"]
+    "frontendReuse": ["MasonryRoot", "MasonryStableWall", "MasonryLazyItem", "MasonryItem", "MasonryItemPhoto", "MasonryItemHeader", "PhotoViewer", "PhotoProgressiveImage", "PhotoGalleryThumbnail"],
+    "backend": "source/workers/src/pg/files-service.mjs",
+    "storage": "AiTab private files and references",
+    "scope": ["masonry", "thumbnail and original upload", "private photo preview"],
+    "excludedFeatures": ["named albums", "photo grouping", "favorites", "search", "batch management", "HEIC conversion", "Live Photo processing", "maps", "EXIF panel", "photo reactions", "photo sharing", "public gallery", "Go service", "site administration"]
   },
   "excluded": [
     "deployment files",

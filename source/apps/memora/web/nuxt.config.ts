@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import pkg from './package.json'
 import type { AnalyticsConfig } from './shared/types/config'
 import i18n, { dayjsLocales } from './i18n/i18n.options'
@@ -11,6 +12,9 @@ export default defineNuxtConfig({
   // DevTools is useful while developing but adds work to every build and is
   // not needed by the generated static frontend.
   devtools: { enabled: false },
+  alias: {
+    '#aitab-platform-files': process.env.AITAB_PLATFORM_FILES || fileURLToPath(new URL('../../../webos/ddli-lite/src/browser/platform-files.mjs', import.meta.url)),
+  },
 
   modules: [
     'reka-ui/nuxt',
@@ -62,7 +66,6 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       aitabMode: process.env.NUXT_PUBLIC_AITAB_MODE === 'true',
-      aitabOrigin: process.env.NUXT_PUBLIC_AITAB_ORIGIN || '',
       // Release builds inject MEMORA_VERSION from GitHub Actions. Keep the
       // package value only as a local-development fallback.
       VERSION: process.env.MEMORA_VERSION || pkg.version,

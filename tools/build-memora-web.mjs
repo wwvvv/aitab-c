@@ -11,7 +11,12 @@ const output = path.resolve(process.env.AITAB_MEMORA_OUTPUT || path.join(artifac
 await mkdir(artifacts, { recursive: true });
 const work = await mkdtemp(path.join(artifacts, '.memora-build-'));
 const project = path.join(work, 'web');
-const env = { ...process.env, NUXT_PUBLIC_AITAB_MODE: 'true', NUXT_APP_BASE_URL: '/memora/' };
+const env = {
+  ...process.env,
+  NUXT_PUBLIC_AITAB_MODE: 'true',
+  NUXT_APP_BASE_URL: '/memora/',
+  AITAB_PLATFORM_FILES: path.join(root, 'source/webos/ddli-lite/src/browser/platform-files.mjs'),
+};
 let completed = false;
 function pnpm(args) {
   const windows = process.platform === 'win32';
@@ -40,7 +45,7 @@ try {
   ];
   const changed = [
     'app/app.vue', 'app/components/OriginalApp.vue', 'app/components/AitabApp.vue',
-    'app/components/AitabAlbums.vue', 'app/utils/aitab-gallery.mjs',
+    'app/utils/aitab-gallery.mjs', 'nuxt.config.ts',
     'app/components/masonry/Root.vue', 'app/components/masonry/item/Photo.vue',
     'app/components/masonry/item/Header.vue', 'app/components/photo/Viewer.vue',
     'app/middleware/setup.global.ts',
@@ -52,8 +57,6 @@ try {
   await writeFile(path.join(stage, 'provenance.json'), JSON.stringify({
     repository: upstream.repository, revision: upstream.revision,
     compiledReusedSources: await hashes(reused), adaptersAndChangedSources: await hashes(changed),
-    adaptedAlbumSource: await hashes(['app/pages/albums/index.vue']),
-    albumReuse: 'AitabAlbums.vue adapts the stacked-card transforms and styling from app/pages/albums/index.vue; the upstream page itself is not rendered.',
     excludedFeatures: upstream.aitabPort.excludedFeatures,
   }, null, 2) + '\n');
   await mkdir(path.dirname(output), {recursive:true});
