@@ -1,0 +1,36 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "aitab",
+  "account_id": "<CLOUDFLARE_ACCOUNT_ID>",
+  "main": "src/index.mjs",
+  "build": {"command": "node ../../tools/check-production-config.mjs"},
+  "compatibility_date": "2026-11-13",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {"pattern": "web.aitab.de/*", "zone_name": "aitab.de"},
+    {"pattern": "open.aitab.de/*", "zone_name": "aitab.de"},
+    {"pattern": "app.aitab.de/*", "zone_name": "aitab.de"}
+  ],
+  "assets": {"directory": "../../artifacts/workers/public", "binding": "ASSETS", "html_handling": "none", "run_worker_first": true},
+  "hyperdrive": [{"binding": "HYPERDRIVE_DIRECT", "id": "<HYPERDRIVE_CONFIG_ID>"}],
+  "r2_buckets": [
+    {"binding": "PUBLIC_FILES", "bucket_name": "<PUBLIC_FILES_BUCKET>"},
+    {"binding": "PRIVATE_FILES", "bucket_name": "<PRIVATE_FILES_BUCKET>"}
+  ],
+  "ratelimits": [
+    {"name": "RUNTIME_RATE_LIMITER", "namespace_id": "1", "simple": {"limit": 1500, "period": 10}},
+    {"name": "PUBLIC_PROXY_LIMITER", "namespace_id": "2", "simple": {"limit": 60, "period": 10}}
+  ],
+  "vars": {
+    "APP_ORIGIN": "https://web.aitab.de",
+    "APP_RUNTIME_DOMAIN": "https://app.aitab.de",
+    "OPEN_REVIEW_ORIGIN": "https://open.aitab.de",
+    "CORS_USER_ORIGINS": ["https://web.aitab.de"],
+    "CORS_ADMIN_ORIGINS": ["https://open.aitab.de"],
+    "ACCESS_TEAM_DOMAIN": "<ACCESS_TEAM_DOMAIN>",
+    "ACCESS_AUD_TAG": "<ACCESS_AUD_TAG>",
+    "PUBLIC_PROXY": {"api": "https://base.itab.link", "files": "https://files.itab.link", "params": {"symbols": "secids", "variant": "x-oss-process"}}
+  }
+}

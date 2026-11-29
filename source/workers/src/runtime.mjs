@@ -11,7 +11,6 @@ import {mirroredAssetPath} from './icon-map.mjs';
 import {createBingAssets,isBingAssetPath} from './bing-assets.mjs';
 import {healthReport} from './health.mjs';
 import {createPgApi} from './pg/router.mjs';
-import {createAdminApi} from './pg/admin-router.mjs';
 import {createPublicReads} from './public-reads.mjs';
 import {createPublicCatalog} from './public-catalog.mjs';
 
@@ -118,10 +117,6 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  }
  // Platform API entries. Every response carries exact-origin CORS headers and
  // every mutating request must pass Origin + Sec-Fetch-Site + double-submit token.
- // The management surface is separate: Access verification runs before RBAC.
- if(path.startsWith('/open/api/v1/')){
-  return createAdminApi({env,csrfSecret:env.CSRF_SECRET})(request);
- }
  if(path.startsWith('/api/v1/')){
   return createPgApi({env,csrfSecret:env.CSRF_SECRET})(request);
  }

@@ -1,4 +1,5 @@
 import {verifyAccessJwt} from './security/access.mjs';
+import openWorker from './open.mjs';
 import {handleRequest} from './runtime.mjs';
 import {applyOriginGateway,entryErrorResponse} from './origin-gateway.mjs';
 import {injectPackageSdk,runtimeResponse} from './runtime/response.mjs';
@@ -17,15 +18,21 @@ export default {
    const incoming = new URL(request.url);
    isRuntime=incoming.hostname==='app.aitab.de';
    if(!isRuntime&&env.APP_RUNTIME_DOMAIN)isRuntime=incoming.origin===new URL(env.APP_RUNTIME_DOMAIN).origin;
-   if (incoming.hostname === 'aitab-s5.os-063.workers.dev' || env.ACCESS_JWKS_URL !== undefined) {
+   if (env.ACCESS_JWKS_URL !== undefined) return new Response(null,{status:403,headers:isRuntime?runtimeErrorHeaders:{'Cache-Control':'no-store'}});
+   if (incoming.hostname === 'aitab-s5.os-063.workers.dev') {
     try {
-     const jwks = new URL(env.ACCESS_JWKS_URL);
-     if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com\/cdn-cgi\/access\/certs$/.test(jwks.href)) throw Error();
-     await verifyAccessJwt({request, env: {ACCESS_TEAM_DOMAIN: jwks.hostname, ACCESS_AUD_TAG: env.ACCESS_AUD_TAG}});
+     await verifyAccessJwt({request,env});
     } catch {
      return new Response('Forbidden', {status:403,headers:isRuntime?runtimeErrorHeaders:{'Cache-Control':'no-store'}});
     }
    }
+   const management=/^\/(?:dashboard|open\/api\/v1)(?:\/|$)/.test(incoming.pathname);
+   if(incoming.origin==='https://open.aitab.de'){
+    if(incoming.pathname==='/')return Response.redirect(new URL('/dashboard/',incoming),302);
+    if(management)return openWorker.fetch(request,env);
+    return new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});
+   }
+   if(management)return new Response(null,{status:404,headers:isRuntime?runtimeErrorHeaders:{'Cache-Control':'no-store'}});
    if (isRuntime) {
     if (incoming.origin !== runtimeOrigin(env)) throw Error('Runtime host misconfigured');
     if(incoming.pathname.startsWith('/run/')) return new Response(null,{status:403,headers:runtimeErrorHeaders});
