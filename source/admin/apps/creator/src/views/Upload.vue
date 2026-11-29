@@ -21,7 +21,7 @@ const [Profile,profile]=useVbenForm({schema:[
   {fieldName:'kind',label:'分类',component:'Select',componentProps:{options:[{label:'应用',value:'app'},{label:'游戏',value:'game'}]}},
   {fieldName:'summary',label:'简介',component:'Input',componentProps:{maxlength:400}},
   {fieldName:'description',label:'详情',component:'Textarea',componentProps:{maxlength:20000}},
-  {fieldName:'tags',label:'标签',component:'Select',componentProps:{mode:'tags'}},
+  {fieldName:'tags',label:'标签',component:'Select',componentProps:{mode:'tags',style:{width:'100%'},tokenSeparators:[',','，']}},
   {fieldName:'visibility',label:'可见范围',component:'Select',componentProps:{options:options(['public','invitation','private'])}},
 ],submitButtonOptions:{content:'保存应用资料'},handleSubmit:async values=>{
   try {await call(`/creator/apps/${encodeURIComponent(appId)}`,'PUT',values);notice.value='应用资料已保存';}
