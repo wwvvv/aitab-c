@@ -118,7 +118,11 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  // Platform API entries. Every response carries exact-origin CORS headers and
  // every mutating request must pass Origin + Sec-Fetch-Site + double-submit token.
  if(path.startsWith('/api/v1/')){
-  return createPgApi({env,csrfSecret:env.CSRF_SECRET})(request);
+  const response=await createPgApi({env,csrfSecret:env.CSRF_SECRET})(request);
+  if(path!=='/api/v1/auth/session'&&!/^\/api\/v1\/(?:files|uploads)(?:\/|$)/.test(path))return response;
+  const headers=new Headers(response.headers);
+  headers.set('Cache-Control','private, no-store');
+  return new Response(response.body,{status:response.status,headers});
  }
  if(path==='/translate/text'){
   const denied=await authorizePublicProxy(cacheRequest,env,base.origin);
@@ -141,12 +145,19 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
   const result=await cachedPublicProxy(cacheRequest,env,()=>adapter(request));
   if(result)return result;
  }
- const retiredClient=/^\/(admin|memora|lightread)(\/.*)?$/.exec(path);
- if(retiredClient){
-  const tail=retiredClient[2]||'';
-  if(tail==='')return Response.redirect(origin+`/${retiredClient[1]}/`,308);
-  if(tail==='/')url.pathname=`/${retiredClient[1]}/index.html`;
-  else if(tail!=='/index.html')return json(404,'请求不存在');
+ if(path==='/admin')return Response.redirect(origin+'/admin/',308);
+ if(path==='/admin/')url.pathname='/admin/index.html';
+ else if(path.startsWith('/admin/')&&path!=='/admin/index.html')return json(404,'请求不存在');
+ const embeddedApp=/^\/(lightread|memora)(\/.*)?$/.exec(path);
+ let embeddedDocument=false;
+ if(embeddedApp){
+  const [,app,tail]=embeddedApp;
+  if(!tail)return Response.redirect(origin+`/${app}/${url.search}`,308);
+  if(request.method!=='GET'&&request.method!=='HEAD')return json(405,'请求方法不正确');
+  if(tail==='/'||tail==='/index.html'){
+   url.pathname=`/${app}/index.html`;
+   embeddedDocument=true;
+  }else if(app==='memora'&&!/^\/(?:_nuxt\/|fonts\/|[^/]+$)/.test(tail)||/\.html?$/i.test(tail))return json(404,'请求不存在');
  }
  if(path==='/creator')return Response.redirect(origin+'/creator/',308);
  if(path==='/creator/')url.pathname='/creator/index.html';
@@ -155,18 +166,22 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  const assetRequest=new Request(url,request);
  const desktopDocument=['/newtab.html','/index.html','/app.html'].includes(url.pathname);
  const creatorDocument=url.pathname==='/creator/index.html';
- if(desktopDocument||creatorDocument){
+ if(desktopDocument||creatorDocument||embeddedDocument){
   assetRequest.headers.delete('If-None-Match');
   assetRequest.headers.delete('If-Modified-Since');
  }
  let served=await env.ASSETS.fetch(assetRequest);
- if((desktopDocument||creatorDocument)&&served.ok){
+ if((desktopDocument||creatorDocument||embeddedDocument)&&served.ok){
   const headers=new Headers(served.headers);
-  headers.delete('ETag');headers.delete('Last-Modified');headers.set('Cache-Control',creatorDocument?'private, no-store':'private, no-cache');
+  headers.delete('ETag');headers.delete('Last-Modified');headers.set('Cache-Control',creatorDocument||embeddedDocument?'private, no-store':'private, no-cache');
   served=new Response(served.body,{status:served.status,headers});
  }else if(served.status===200&&(/^\/(?:chunks|aitab-assets|webfont)\/sha256-[a-f0-9]{64}\.(?:js|webp|woff2?)$/.test(path)||/^\/creator\/assets\/sha256-[a-f0-9]{64}\.(?:js|css|svg|woff2?)$/.test(path))){
   const headers=new Headers(served.headers);
   headers.set('Cache-Control','public, max-age=31536000, immutable');
+  served=new Response(served.body,{status:served.status,headers});
+ }else if(path==='/lightread/sw.js'){
+  const headers=new Headers(served.headers);
+  headers.set('Cache-Control','no-store');
   served=new Response(served.body,{status:served.status,headers});
  }else if(path.startsWith('/creator/assets/')){
   const headers=new Headers(served.headers);

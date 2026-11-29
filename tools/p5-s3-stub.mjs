@@ -16,7 +16,9 @@
 // Usage: node tools/p5-s3-stub.mjs --port 19000 --vars runtime/workers/.dev.vars [--cors-origin http://localhost:5173]
 import {createServer} from 'node:http';
 import {createHash, createHmac, randomUUID} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync} from 'node:fs';
+import path from 'node:path';
+import {deserialize, serialize} from 'node:v8';
 
 const argv = process.argv.slice(2);
 const arg = (name, fallback) => {
@@ -27,6 +29,9 @@ const arg = (name, fallback) => {
 const port = Number(arg('port', '19000'));
 const varsPath = arg('vars', 'runtime/workers/.dev.vars');
 const corsOrigin = arg('cors-origin', '');
+const preview = argv.includes('--local-preview');
+const directory = preview ? arg('objects', '') : '';
+if (preview && (corsOrigin !== 'http://localhost:19442' || !directory)) throw Error('Invalid local preview storage configuration');
 
 
 function loadVars(path) {
@@ -50,7 +55,7 @@ function loadVars(path) {
   return out;
 }
 
-const vars = loadVars(varsPath);
+const vars = preview ? process.env : loadVars(varsPath);
 const accessKeyId = vars.R2_ACCESS_KEY_ID || '';
 const secretKey = vars.R2_SECRET_ACCESS_KEY || '';
 const bucket = vars.R2_UPLOAD_BUCKET || 'aitab-uploads';
@@ -61,6 +66,27 @@ const uploads = new Map();   // uploadId -> {key, contentType, parts: Map, hashe
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const md5 = (value) => createHash('md5').update(value).digest('hex');
 const b64hex = (value) => Buffer.from(String(value), 'base64').toString('hex');
+
+if (directory) mkdirSync(directory, {recursive:true});
+const objectPath = key => path.join(directory, sha256(key));
+function storeObject(key, value) {
+  if (!directory) return objects.set(key, value);
+  const file = objectPath(key), pending = `${file}.${randomUUID()}.part`;
+  writeFileSync(pending, serialize(value), {flag:'wx',mode:0o600});
+  renameSync(pending, file);
+}
+function loadObject(key) {
+  if (!directory) return objects.get(key);
+  const file = objectPath(key);
+  if (existsSync(file)) return deserialize(readFileSync(file));
+}
+function removeObject(key) {
+  if (!directory) return objects.delete(key);
+  const file = objectPath(key);
+  if (!existsSync(file)) return false;
+  unlinkSync(file);
+  return true;
+}
 
 // RFC 3986, matching what a signing client must produce.
 const enc = (value) => encodeURIComponent(value).replace(/[!*'()]/g, (c) =>
@@ -189,6 +215,8 @@ function consume(req, tap) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${port}`);
   const origin = req.headers.origin;
+  if (preview && url.pathname.startsWith('/__test/')) return send(res, 404);
+  if (preview && origin && (origin !== corsOrigin || !['OPTIONS','PUT'].includes(req.method))) return send(res, 403);
   if (corsOrigin && origin === corsOrigin && req.method === 'OPTIONS' &&
       !url.pathname.startsWith('/__test/')) {
     if (req.headers['access-control-request-method'] !== 'PUT') return send(res, 403);
@@ -200,7 +228,7 @@ const server = createServer(async (req, res) => {
       'Vary': 'Origin',
     });
   }
-  const corsHeaders = corsOrigin && origin === corsOrigin && !url.pathname.startsWith('/__test/')
+  const corsHeaders = corsOrigin && origin === corsOrigin && (!preview || req.method === 'PUT') && !url.pathname.startsWith('/__test/')
     ? {'Access-Control-Allow-Origin': corsOrigin, 'Vary': 'Origin'}
     : {};
   const reply = (status, body = '', headers = {}) =>
@@ -301,7 +329,7 @@ const server = createServer(async (req, res) => {
         `<Error><Code>BadDigest</Code><Message>declared ${b64hex(declared)} != ${whole}</Message></Error>`);
     }
     const etag = `${md5(ordered.map(([n, p]) => `${n}:${p.etag}`).join(','))}-${ordered.length}`;
-    objects.set(upload.key, {
+    storeObject(upload.key, {
       size: total,
       contentType: upload.contentType,
       sha256: whole,
@@ -332,7 +360,7 @@ const server = createServer(async (req, res) => {
           `<Error><Code>BadDigest</Code><Message>declared ${expected} != ${body.sha256}</Message></Error>`);
       }
     }
-    objects.set(key, {
+    storeObject(key, {
       size: body.size,
       contentType: String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase(),
       sha256: body.sha256,
@@ -343,7 +371,7 @@ const server = createServer(async (req, res) => {
   }
 
   if (req.method === 'HEAD') {
-    const object = objects.get(key);
+    const object = loadObject(key);
     if (!object) return reply(404);
     return reply(200, '', {
       'Content-Length': String(object.size),
@@ -358,7 +386,7 @@ const server = createServer(async (req, res) => {
   // player seeks into a video, so the stand-in answers 206 with a real slice
   // rather than the whole object or an empty body.
   if (req.method === 'GET') {
-    const object = objects.get(key);
+    const object = loadObject(key);
     if (!object) return reply(404, '<Error><Code>NoSuchKey</Code></Error>');
     const total = object.size;
     const base = {
@@ -402,14 +430,14 @@ const server = createServer(async (req, res) => {
   }
 
   if (req.method === 'DELETE') {
-    const existed = objects.delete(key);
+    const existed = removeObject(key);
     return reply(existed ? 204 : 404);
   }
 
   return reply(405, '<Error><Code>MethodNotAllowed</Code></Error>');
 });
 
-const host = corsOrigin ? '127.0.0.1' : '0.0.0.0';
+const host = corsOrigin && !preview ? '127.0.0.1' : '0.0.0.0';
 server.listen(port, host, () => {
   console.log(JSON.stringify({
     listening: `http://${host}:${port}`,

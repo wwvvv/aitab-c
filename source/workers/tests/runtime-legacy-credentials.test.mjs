@@ -68,9 +68,9 @@ test('old API routes hard 404 for all methods and never query D1', async () => {
     }
   }
 });
-test('obsolete client prefixes redirect bare aliases and serve canonical index only', async () => {
+test('obsolete admin prefix redirects its bare alias and serves canonical index only', async () => {
   const {env} = environment();
-  for (const prefix of ['/admin', '/memora', '/lightread']) {
+  for (const prefix of ['/admin']) {
     const bare = await handleRequest(request(prefix), env, {});
     assert.equal(bare.status, 308, prefix);
     assert.match(bare.headers.get('Location'), new RegExp(`${prefix}/$`));
@@ -82,6 +82,50 @@ test('obsolete client prefixes redirect bare aliases and serve canonical index o
       const response = await handleRequest(request(path), env, {});
       assert.equal(response.status, 404, path);
     }
+  }
+});
+
+test('embedded apps revalidate documents against the network and stream exact static paths', async () => {
+  const {env} = environment();
+  const types = new Map([
+    ['/lightread/assets/reader.js','text/javascript'], ['/lightread/assets/reader.css','text/css'],
+    ['/lightread/assets/reader.wasm','application/wasm'], ['/lightread/assets/ui.woff2','font/woff2'],
+    ['/lightread/manifest.webmanifest','application/manifest+json'], ['/memora/_nuxt/gallery.js','text/javascript'],
+    ['/memora/favicon.svg','image/svg+xml'],
+  ]);
+  env.ASSETS.fetch = async req => {
+    const file = new URL(req.url).pathname;
+    if (file.endsWith('/index.html')) {
+      assert.equal(req.headers.has('If-None-Match'), false);
+      assert.equal(req.headers.has('If-Modified-Since'), false);
+      return new Response('document', {headers:{ETag:'old','Last-Modified':'yesterday'}});
+    }
+    return types.has(file) ? new Response('asset',{headers:{'Content-Type':types.get(file)}}) : new Response(null,{status:404});
+  };
+  for (const prefix of ['/lightread','/memora']) {
+    const redirect = await handleRequest(request(prefix+'?desktop=1'),env,{});
+    assert.equal(redirect.status,308);
+    assert.equal(redirect.headers.get('location'),ORIGIN+prefix+'/?desktop=1');
+    for (const name of ['/','/index.html']) {
+      const response = await handleRequest(request(prefix+name,{headers:{'If-None-Match':'old','If-Modified-Since':'yesterday'}}),env,{});
+      assert.equal(response.status,200);
+      assert.equal(response.headers.get('cache-control'),'private, no-store');
+      assert.equal(response.headers.has('etag'),false);
+      assert.equal(response.headers.has('last-modified'),false);
+    }
+  }
+  for (const [path, type] of types) {
+    const response = await handleRequest(request(path),env,{});
+    assert.equal(response.headers.get('content-type'),type);
+  }
+  for (const path of ['/lightread/assets/missing.js','/memora/_nuxt/missing.css','/memora/dashboard/index.html']) {
+    const response = await handleRequest(request(path),env,{});
+    assert.equal(response.status,404);
+  }
+  for (const path of ['/api/v1/auth/session','/api/v1/files','/api/v1/files/missing/content']) {
+    const response = await handleRequest(request(path),env,{});
+    assert.equal(response.status,401);
+    assert.equal(response.headers.get('cache-control'),'private, no-store');
   }
 });
 test('worker snapshot JSON is available only through internal asset bindings',async()=>{

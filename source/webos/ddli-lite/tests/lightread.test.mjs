@@ -25,8 +25,8 @@ test('LightRead native shell launches static page without legacy bridge requests
  assert.doesNotMatch(content+host+api,/['"`]\/dtab\//);
  assert.match(api,/阅读暂不可用/);
 });
-test('LightRead PWA worker and navigation are limited to its subdirectory',async()=>{
- const config=await readFile(new URL('vite.config.ts',upstream),'utf8');assert.match(config,/ddliBase = '\/lightread\/'/);assert.match(config,/scope: ddliBase/);assert.match(config,/navigateFallbackAllowlist/);assert.match(config,/display: ddli \? 'fullscreen'/);
+test('LightRead embedded worker retires offline HTML while keeping its own manifest scope',async()=>{
+ const config=await readFile(new URL('vite.config.ts',upstream),'utf8');assert.match(config,/ddliBase = '\/lightread\/'/);assert.match(config,/scope: ddliBase/);assert.match(config,/selfDestroying: ddli \|\|/);assert.match(config,/navigateFallback: null/);assert.match(config,/display: ddli \? 'fullscreen'/);
 });
 test('LightRead bridge preserves legacy storage and restricts host messages',async()=>{
  const bridge=await readFile(new URL('src/ddli/index.ts',upstream),'utf8');assert.doesNotMatch(bridge,/\/dtab\/reader|indexedDB\.deleteDatabase|clearPersonalCache/);assert.match(bridge,/event\.origin\s*!==\s*location\.origin/);assert.match(bridge,/event\.source\s*!==\s*window\.parent/);assert.match(bridge,/settings\.usageStats = false/);

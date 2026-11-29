@@ -27,6 +27,8 @@ services:
       CI: 'true'
       WRANGLER_SEND_METRICS: 'false'
       CLOUDFLARE_CF_FETCH_ENABLED: 'false'
+      R2_ACCESS_KEY_ID: ${AITAB_PREVIEW_S3_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${AITAB_PREVIEW_S3_SECRET:-}
     command: [node, tools/local-preview/serve.mjs]
     volumes:
       - ../../../tools:/work/tools:ro
@@ -36,14 +38,32 @@ services:
       - ../../webos/ddli-lite/src:/work/source/webos/ddli-lite/src:ro
       - ../../webos/ddli-api/src/lib:/work/source/webos/ddli-api/src/lib:ro
       - ../../webos/itab-probe/native-apps-contract.mjs:/work/source/webos/itab-probe/native-apps-contract.mjs:ro
-      - ../../../artifacts/local-preview-web:/work/artifacts/local-preview-web:ro
-      - ../../../artifacts/local-preview-web:/work/artifacts/workers:ro
+      - ${AITAB_PREVIEW_ASSETS:-../../../artifacts/local-preview-web}:/work/artifacts/local-preview-web:ro
+      - ${AITAB_PREVIEW_ASSETS:-../../../artifacts/local-preview-web}:/work/artifacts/workers:ro
       - previewstate:/work/runtime/local-preview
     healthcheck:
       test: [CMD, node, tools/local-preview/health.mjs]
       interval: 4s
       timeout: 6s
       retries: 45
+  s3stub:
+    image: node:24-bookworm-slim
+    pull_policy: never
+    init: true
+    network_mode: service:node
+    environment:
+      R2_ACCESS_KEY_ID: ${AITAB_PREVIEW_S3_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${AITAB_PREVIEW_S3_SECRET:-}
+      R2_UPLOAD_BUCKET: aitab-preview-files
+    command: [node, /p5-s3-stub.mjs, --local-preview, --port, '19000', --cors-origin, 'http://localhost:19442', --objects, /objects]
+    volumes:
+      - ../../../tools/p5-s3-stub.mjs:/p5-s3-stub.mjs:ro
+      - s3objects:/objects
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:19000/', {method:'OPTIONS', headers:{Origin:'http://localhost:19442','Access-Control-Request-Method':'PUT'}}).then(r=>{if(r.status!==204)process.exit(1)})"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
   ingress:
     image: node:24-bookworm-slim
     pull_policy: never
@@ -61,6 +81,7 @@ services:
       - '127.0.0.1:19442:19442'
       - '127.0.0.1:19443:19443'
       - '127.0.0.1:19444:19444'
+      - '127.0.0.1:19000:19000'
 networks:
   default:
     internal: true
@@ -69,3 +90,4 @@ networks:
 volumes:
   pgdata: {}
   previewstate: {}
+  s3objects: {}

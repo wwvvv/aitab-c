@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const source = path.join(root, 'source/apps/memora/web');
 const artifacts = path.join(root, 'artifacts');
-const output = path.join(artifacts, 'memora-web');
+const output = path.resolve(process.env.AITAB_MEMORA_OUTPUT || path.join(artifacts, 'memora-web'));
 await mkdir(artifacts, { recursive: true });
 const work = await mkdtemp(path.join(artifacts, '.memora-build-'));
 const project = path.join(work, 'web');
@@ -56,10 +56,11 @@ try {
     albumReuse: 'AitabAlbums.vue adapts the stacked-card transforms and styling from app/pages/albums/index.vue; the upstream page itself is not rendered.',
     excludedFeatures: upstream.aitabPort.excludedFeatures,
   }, null, 2) + '\n');
+  await mkdir(path.dirname(output), {recursive:true});
   try { await rename(output, `${output}-previous-${Date.now()}`); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   await rename(stage, output);
-  console.log('Generated artifacts/memora-web');
+  console.log(`Generated ${path.relative(root,output)}`);
   completed = true;
 } finally {
   if (completed) await rm(work, { recursive: true, force: true });

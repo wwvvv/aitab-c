@@ -2,6 +2,7 @@ import {buildCreatorGuide} from './build-creator-guide.mjs';
 import {buildPreviewGames} from './local-preview/game-packages.mjs';
 import {syncPackageSizeDocs} from './sync-package-size-docs.mjs';
 import {readFile,writeFile,mkdir,rename,readdir} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
 import path from 'node:path';
 import {removeInstallVersionCheck,rewriteLocalMediaParameters} from '../source/webos/ddli-lite/src/itab-2331-outbound.mjs';
 import {checkPublicWidgetOutput} from './check-public-widget-output.mjs';
@@ -24,6 +25,14 @@ await import('./build-brand.mjs');
 const {build:bundle}=createRequire(new URL('../source/workers/package.json',import.meta.url))('esbuild');
 const creatorRequire=createRequire(new URL('../source/admin/apps/creator/package.json',import.meta.url));
 const root=fileURLToPath(new URL('../',import.meta.url)),out=path.resolve(root,process.env.AITAB_WORKERS_OUTPUT||'artifacts/workers'),stage=out+'-build-'+Date.now();
+const localPreview=path.basename(out)==='local-preview-web';
+function buildClient(script, key, client){
+ return new Promise((resolve,reject)=>{
+  const child=spawn(process.execPath,[path.join(root,'tools',script)],{env:{...process.env,[key]:path.join(stage,'public',client)},stdio:'inherit'});
+  child.once('error',reject);
+  child.once('exit',code=>code===0 ? resolve() : reject(Error(`${client} build failed (${code})`)));
+ });
+}
 const json=async p=>JSON.parse(await readFile(path.join(root,p),'utf8'));
 const directory=path.join(root,'source/vendor/itab-2.3.31');
 async function inventoryFiles(dir,prefix=''){
@@ -102,12 +111,16 @@ for(const [url,bytes] of assets){
  }
  const target=path.join(stage,'public',url.slice(1));await mkdir(path.dirname(target),{recursive:true});await writeFile(target,bytes);
 }
-// These legacy clients have no platform API yet; do not publish their bundles.
-for(const [dir,title] of [['admin','管理端'],['lightread','阅读器'],['memora','相册']]){
+// Cloud builds keep the existing client placeholders until release is approved.
+for(const [dir,title] of [['admin','管理端'],...(!localPreview ? [['lightread','阅读器'],['memora','相册']] : [])]){
  const target=path.join(stage,'public',dir);
  await mkdir(target,{recursive:true});
  await writeFile(path.join(target,'index.html'),`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>${title}</title><main><h1>${title}</h1><p>暂不可用</p></main></html>`);
 }
+if(localPreview)await Promise.all([
+ buildClient('build-lightread.mjs','AITAB_LIGHTREAD_OUTPUT','lightread'),
+ buildClient('build-memora-web.mjs','AITAB_MEMORA_OUTPUT','memora'),
+]);
 const snapshot=await json('source/workers/assets/widget-snapshot.json');
 const extra={
  websites:await json('source/workers/assets/website-snapshot.json'),
@@ -147,7 +160,7 @@ await mkdir(path.dirname(checker), {recursive: true});
 await bundle({entryPoints:[fileURLToPath(new URL('./aitab-check.mjs',import.meta.url))],outfile:checker,bundle:true,platform:'node',format:'esm',target:'node24',legalComments:'none'});
 await syncPackageSizeDocs();
 await buildCreatorGuide(root,path.dirname(checker));
-if(path.basename(out)==='local-preview-web')await buildPreviewGames(path.join(stage,'preview-games'));
+if(localPreview)await buildPreviewGames(path.join(stage,'preview-games'));
 await writeFile(path.join(stage,'public/_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n/admin/*\n  Cache-Control: no-store\n');
 const {fingerprintCreator}=await import('./fingerprint-creator.mjs');
 const fontCss=path.join(stage,'public/webfont/index.css');

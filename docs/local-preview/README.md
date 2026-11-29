@@ -35,6 +35,8 @@ Creator 的 HTML（含 `/creator/index.html` 和 `/creator/preview/:id`）使用
 
 壁纸上游 `t.alcy.cc` 的取舍待 Aco 决定。
 
+LightRead 和 Memora 的静态资源由本地预览构建生成。单次文件上传走本地 `127.0.0.1:19000` 的签名 PUT，浏览器来源限定为 `http://localhost:19442`。测试对象保存在独立 Docker 卷。生产 R2 桶的直传 CORS 上线前要配。
+
 ### Creator 会话隔离复验
 
 启动本地 Docker 预览后，从仓库根目录运行 `node tools/test-local-creator-isolation.mjs`。脚本用 `source/admin` 已安装的 Playwright 和本机 Chrome 启动独立浏览器会话，通过桌面表单登录 `preview_creator`。口令从本地预览配置读取，Cookie 仅保存在内存中。脚本用同一个 Cookie 请求桌面会话接口和两个管理入口，关闭重定向，不携带 Access JWT 或管理会话。按请求顺序只输出状态码 `200`、`403`、`403`，校验失败以非零状态退出。
