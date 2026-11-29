@@ -41,9 +41,11 @@ export async function prepare(){
  }
  await waitForLoginTransition();
  prepareSiteSettings();
- const [{default:database},{appStoreNotes:notesTable},{clearPersonalCache}]=await Promise.all([
-  import('/chunks/indexdb-WNwWzq2q.js'),import('/chunks/indexdbAppStore-DQsLbYMY.js'),import('./personal-cache.mjs')]);
- const user=await prepareNativeSession({clearCache:()=>clearPersonalCache({storage:localStorage,database,notesTable})});
+ const {default:database}=await import('/chunks/indexdb-WNwWzq2q.js');
+ const user=await prepareNativeSession({clearCache:async()=>{
+  const [{appStoreNotes:notesTable},{clearPersonalCache}]=await Promise.all([import('/chunks/indexdbAppStore-DQsLbYMY.js'),import('./personal-cache.mjs')]);
+  return clearPersonalCache({storage:localStorage,database,notesTable});
+ }});
  identityGuard.bind(user);watchIdentity();
  if(!user)await seedGuestTemplate({storage:localStorage});
  else if(!await startLayout(user.userId)){

@@ -18,10 +18,6 @@ test('real 2.3.31 assets: startup, methods and route isolation', async () => {
   const startup=await get('/ddli.cn/start/newtab.mjs').text();
   assert.ok(startup.indexOf('await prepare()') < startup.indexOf('await import('));
   assert.match(startup, /main-Cgoff0cd/);
-  const original=await readFile(new URL('source/vendor/itab-2.3.31/newtab.html',root),'utf8');
-  const scripts=[...original.matchAll(/<script type="module" crossorigin src="([^"]+)"><\/script>/g)].map(m=>m[1]);
-  let previous=-1;
-  for(const src of scripts){const position=startup.indexOf('await import('+JSON.stringify(src)+')');assert.ok(position>previous,src);previous=position;}
   const icon=await get('/icon/icon_192.png');assert.equal(icon.status,200);assert.equal(icon.headers.get('content-type'),'image/png');
   assert.equal(get('/chunks/main-Cgoff0cd.js').status,200);
   assert.match(get('/chunks/main-Cgoff0cd.js').headers.get('content-type'), /javascript/);

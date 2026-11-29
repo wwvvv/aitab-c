@@ -252,9 +252,18 @@ export async function buildItab2331Assets({ directory, inventory, nativeAssets }
       .replace('<link rel="mask-icon" href="logo/logo.svg" color="#00aba9">','<link rel="mask-icon" href="/favicon-mask.svg" color="#5B7CFA">');
     requireValid(modules.length>0);
     const entry='/ddli.cn/start'+name.replace('.html','.mjs');
-    assets.set(entry,Buffer.from('import {prepare} from "/ddli.cn/startup.mjs";\nimport {installWindowViewport} from "/ddli.cn/window-viewport.mjs";\ninstallWindowViewport();\ntry{const user=await prepare();\n'+modules.map(src=>'await import('+JSON.stringify(src)+');').join('\n')+'\nconst {resumeAppAfterLogin}=await import("/ddli.cn/app-login-gate.mjs");await resumeAppAfterLogin(user);\nconst {restoreAppCenterLogin}=await import("/ddli.cn/app-center-login.mjs");await restoreAppCenterLogin();\n}catch(error){console.error(error);document.body.textContent="页面加载未完成，请刷新重试。";}'));
+    const startup=modules.at(-1);
+    // The entry module's ESM imports load its own dependencies. The upstream HTML also
+    // listed them as scripts; replaying that list serially delayed the first render.
+    assets.set(entry,Buffer.from(`import {prepare} from "/ddli.cn/startup.mjs";
+import {installWindowViewport} from "/ddli.cn/window-viewport.mjs";
+installWindowViewport();
+try{const user=await prepare();await import(${JSON.stringify(startup)});
+if(sessionStorage.getItem('ddli-open-app-after-login')){const {resumeAppAfterLogin}=await import("/ddli.cn/app-login-gate.mjs");await resumeAppAfterLogin(user);}
+if(new URL(location.href).searchParams.has('appCenterDetail')){const {restoreAppCenterLogin}=await import("/ddli.cn/app-center-login.mjs");await restoreAppCenterLogin();}
+}catch(error){console.error(error);document.body.textContent="页面加载未完成，请刷新重试。";}`));
     requireValid(html.split('<head>').length===2);
-    html=html.replace('<head>',`<head><meta http-equiv="Content-Security-Policy" content="${framePolicy}"><script src="/ddli.cn/web-compat.js"></script><link rel="stylesheet" href="/ddli.cn/desktop-sidebar.css"><script type="module" src="${entry}"></script>`);
+    html=html.replace('<head>',`<head><meta http-equiv="Content-Security-Policy" content="${framePolicy}"><link rel="modulepreload" href="${startup}"><script src="/ddli.cn/web-compat.js"></script><link rel="stylesheet" href="/ddli.cn/desktop-sidebar.css"><script type="module" src="${entry}"></script>`);
     html=html.replace('</head>','<link rel="stylesheet" href="/assets/create_login-BZuh3O-3.css"><link rel="stylesheet" href="/assets/d-tabs-x-Bm-clECi.css"><link rel="stylesheet" href="/assets/d-button-CwmpYApa.css"><link rel="stylesheet" href="/ddli.cn/app-visual.css"><link rel="stylesheet" href="/ddli.cn/desktop-notices.css"></head>');
     assets.set(name,Buffer.from(html));
   }
