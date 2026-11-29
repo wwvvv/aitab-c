@@ -34,3 +34,9 @@
 |flattenFlappybird|从原游戏地址取得 11 张缺失的游玩素材，使用原版标志制作封面，去掉失效的分享控件。14 个 WAV 全部转码为 WebM/Opus。候选 ZIP 的 14 个错误均为 `FILE_TYPE_NOT_ALLOWED`，当前包格式没有音频扩展名，不上架。|
 
 三个待适配的 ZIP 保存在本机 `runtime/game-retries/`。其余远程依赖游戏保持表中状态。重新执行检查得到 minesweeper 2 项 `INLINE_EVENT`；resolvemath 9 项外链、1 项内联脚本和 3 项内联事件；shudu 28 项外链、2 项内联事件和 1 项扫描上限；trim-frvr 71 项外链、1 项内联脚本和 1 项内联事件。
+
+`game.dino` 的 `game.js` 来自原 dino 发行页的 `assets/index-ccddc525.js`。本地原件为 `runtime/game-intake/dino/assets/index-ccddc525.js`。独立游戏模块与发行文件中的连续代码逐字一致，包末增加了 `di("#dino-container")` 启动调用。许可证：未找到。留存的发行文件和游戏模块均未附该模块的授权声明。
+
+本地实玩截图 `runtime/local-preview-shots/batch6/dino-obstacle.png` 中，恐龙正在跑动，右侧出现仙人掌，得分为 00008。
+
+`three.min.js` 的 `onResize` / `onUpdate` 检查判定与包格式是否接收音频文件均待 Aco 决定。
