@@ -139,6 +139,7 @@ export async function buildItab2331Assets({ directory, inventory, nativeAssets }
   assets.set(assetWebsiteModulePath,adaptItabAssetWebsite(assets.get(assetWebsiteModulePath)));
   assets.set(assetWallpaperModulePath,adaptItabAssetWallpaper(assets.get(assetWallpaperModulePath)));
   assets.set('/ddli.cn/native-asset-upload.mjs',await readFile(new URL('./browser/native-asset-upload.mjs',import.meta.url)));
+  assets.set('/ddli.cn/platform-files.mjs',await readFile(new URL('./browser/platform-files.mjs',import.meta.url)));
   validateNativeApps(nativeApps);
   assets.set(desktopIconFile[0],await readFile(new URL(desktopIconFile[1],import.meta.url)));
   for(const name of nativeAppRegistryPaths)assets.set(name,adaptNativeAppRegistry(name,assets.get(name)));
