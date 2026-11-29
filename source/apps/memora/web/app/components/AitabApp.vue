@@ -113,8 +113,8 @@ onBeforeUnmount(() => {
       <MasonryRoot :photos="photos" @open-viewer="viewerIndex = $event; viewerOpen = true">
         <template #actions>
           <div class="pointer-events-auto flex items-center gap-1">
-            <UButton color="neutral" variant="ghost" label="刷新" :disabled="busy || status === 'pending'" @click="reload" />
-            <UButton as="label" for="aitab-photo-upload" color="neutral" variant="ghost" :label="busy ? '上传中…' : '上传'" :disabled="busy || status === 'pending'" class="cursor-pointer" />
+            <UButton color="neutral" variant="ghost" class="aitab-gallery-action" label="刷新" :disabled="busy || status === 'pending'" @click="reload" />
+            <UButton as="label" for="aitab-photo-upload" color="neutral" variant="ghost" class="aitab-gallery-action cursor-pointer" :label="busy ? '上传中…' : '上传'" :disabled="busy || status === 'pending'" />
             <input id="aitab-photo-upload" type="file" class="hidden" accept="image/jpeg,image/png,image/webp,image/gif" multiple :disabled="busy || status === 'pending'" @change="upload">
           </div>
         </template>
@@ -123,3 +123,21 @@ onBeforeUnmount(() => {
     </PhotosProvider>
   </UApp>
 </template>
+
+<style scoped>
+.aitab-gallery-action {
+  color: var(--aitab-topbar-text);
+  background: var(--aitab-topbar-bg);
+}
+
+.aitab-gallery-action:hover,
+.aitab-gallery-action:focus-visible {
+  background: var(--aitab-topbar-action-hover);
+}
+
+.aitab-gallery-action:is(:disabled, [aria-disabled="true"], [disabled]) {
+  color: var(--aitab-topbar-muted);
+  opacity: 1;
+  cursor: default;
+}
+</style>

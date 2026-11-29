@@ -82,7 +82,7 @@ const openLogin = () => hosted ? window.location.assign(config.public.aitabOrigi
 </script>
 
 <template>
-  <header class="masonry-topbar">
+  <header class="masonry-topbar" :class="{ 'masonry-topbar--hosted': hosted }">
     <div class="masonry-topbar__inner">
       <div
         class="masonry-topbar__identity"
@@ -94,10 +94,10 @@ const openLogin = () => hosted ? window.location.assign(config.public.aitabOrigi
           :alt="$t('ui.photo.avatarAlt')"
         />
         <div class="min-w-0 leading-tight">
-          <h1 class="truncate text-sm font-semibold text-neutral-900 dark:text-white">
-            {{ hosted ? 'AiTab相册' : getSetting("app:title") }}
+          <h1 class="masonry-topbar__title truncate text-sm font-semibold text-neutral-900 dark:text-white">
+            {{ hosted ? 'AiTab 相册' : getSetting("app:title") }}
           </h1>
-          <p class="truncate text-[11px] text-neutral-500 dark:text-white/55">
+          <p class="masonry-topbar__count truncate text-[11px] text-neutral-500 dark:text-white/55">
             {{ stats.total }}{{ photoCountLabel }}
             <span v-if="!hosted && getSetting('app:author')" class="masonry-topbar__author">
               · @{{ getSetting("app:author") }}
@@ -281,8 +281,31 @@ const openLogin = () => hosted ? window.location.assign(config.public.aitabOrigi
 </template>
 
 <style scoped>
-/* Hosted chrome rules live in the global stylesheet: a scoped :global()
-   wrapper drops the descendant part of the selector when compiled. */
+.masonry-topbar--hosted {
+  --aitab-topbar-bg: #f5f5f5;
+  --aitab-topbar-text: #171717;
+  --aitab-topbar-muted: #525252;
+  --aitab-topbar-action-hover: #e5e5e5;
+  background: var(--aitab-topbar-bg);
+}
+
+.dark .masonry-topbar--hosted {
+  --aitab-topbar-bg: #262626;
+  --aitab-topbar-text: #fafafa;
+  --aitab-topbar-muted: #c9c9c9;
+  --aitab-topbar-action-hover: #404040;
+}
+
+.masonry-topbar--hosted .masonry-topbar__title,
+.masonry-topbar--hosted .masonry-topbar__date {
+  color: var(--aitab-topbar-text);
+}
+
+.masonry-topbar--hosted .masonry-topbar__count,
+.masonry-topbar--hosted .masonry-topbar__location {
+  color: var(--aitab-topbar-muted);
+}
+
 .masonry-topbar {
   position: fixed;
   inset: 0 0 auto;
@@ -291,7 +314,7 @@ const openLogin = () => hosted ? window.location.assign(config.public.aitabOrigi
   padding: 0.3rem 0.75rem;
 }
 
-.masonry-topbar::before {
+.masonry-topbar:not(.masonry-topbar--hosted)::before {
   position: absolute;
   inset: 0 0 auto;
   z-index: 0;
@@ -444,7 +467,7 @@ const openLogin = () => hosted ? window.location.assign(config.public.aitabOrigi
   box-shadow: 0 5px 18px rgb(0 0 0 / 18%);
 }
 
-.dark .masonry-topbar {
+.dark .masonry-topbar:not(.masonry-topbar--hosted) {
   background: transparent;
 }
 
