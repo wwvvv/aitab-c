@@ -203,6 +203,7 @@ export async function buildItab2331Assets({ directory, inventory, nativeAssets }
     for(const [from,to] of Object.entries(app.legacyUrls??{})){requireValid(assets.has(to)&&!assets.has(from));assets.set(from,assets.get(to));}
   }
   assets.set('/ddli.cn/api-client.mjs', await readFile(new URL('./browser/api-client.mjs', import.meta.url)));
+  assets.set('/ddli.cn/creator-return.mjs', await readFile(new URL('./browser/creator-return.mjs', import.meta.url)));
   for (const name of ['session-client.mjs','identity-api.mjs','native-bridge.mjs','cloud-sync.mjs','sync-local.mjs','web-compat.js','personal-cache.mjs','startup.mjs','registration.mjs','identity-guard.mjs','save-scheduler.mjs','desktop-reset.mjs','history-controller.mjs','history-ui.mjs','account-profile.mjs','login-selection.mjs','app-login-gate.mjs','app-login-logic.mjs']) assets.set('/ddli.cn/' + name, await readFile(new URL('./browser/' + name, import.meta.url)));
   assets.set('/ddli.cn/layout-sync.mjs',await readFile(new URL('./browser/layout-sync.mjs',import.meta.url)));
   assets.set('/ddli.cn/product-feedback.mjs',await readFile(new URL('./browser/product-feedback.mjs',import.meta.url)));
@@ -260,7 +261,7 @@ import {installWindowViewport} from "/ddli.cn/window-viewport.mjs";
 installWindowViewport();
 try{const user=await prepare();await import(${JSON.stringify(startup)});
 if(new URL(location.href).searchParams.get('login')==='creator'){
- if(user){const dest=sessionStorage.getItem('aitab-creator-return')||'/creator/';sessionStorage.removeItem('aitab-creator-return');const url=new URL(dest,location.origin);location.replace(url.origin===location.origin&&url.pathname.startsWith('/creator/')?url.href:'/creator/');}
+ if(user){const {resumeCreatorLogin}=await import('/ddli.cn/creator-return.mjs');resumeCreatorLogin(location,sessionStorage);}
  else {const {default:open}=await import('/chunks/create_login-dQijezXJ.js');open('login');}
 }
 if(sessionStorage.getItem('ddli-open-app-after-login')){const {resumeAppAfterLogin}=await import("/ddli.cn/app-login-gate.mjs");await resumeAppAfterLogin(user);}
