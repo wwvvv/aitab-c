@@ -8,7 +8,8 @@
 import { fetchRemote } from './net'
 import { useSettings } from '../stores/settings'
 import { isDDLI } from '../ddli/session'
-import { ddliAiStatus, openDDLIChat } from '../ddli/ai'
+import { ddliAiUnavailableKey } from '../ddli/ai'
+import { t } from '../i18n'
 
 
 export interface AiProviderPreset {
@@ -128,7 +129,7 @@ function deviceId(): string {
 
 /** AI 是否已完成必要配置 */
 export function aiConfigured(): boolean {
-  if (isDDLI()) return !!ddliAiStatus.value?.enabled
+  if (isDDLI()) return false
   const s = useSettings()
   const preset = providerById(s.aiProvider)
   if (!s.aiBaseUrl.trim() || !s.aiModel.trim()) return false
@@ -144,28 +145,21 @@ export async function* chatStream(
   messages: AiMessage[],
   signal?: AbortSignal,
 ): AsyncGenerator<string> {
-  const hosted = isDDLI() ? await openDDLIChat(messages, signal) : null
+  if (isDDLI()) throw new Error(t(ddliAiUnavailableKey()))
   const s = useSettings()
   const url = s.aiBaseUrl.trim().replace(/\/+$/, '') + '/chat/completions'
-  let res: Response
-  try {
-    res = hosted ? hosted.response : await fetchRemote(url, undefined, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'text/event-stream, application/json',
-        ...(s.aiApiKey.trim() ? { authorization: `Bearer ${s.aiApiKey.trim()}` } : {}),
-        ...(s.aiBaseUrl.startsWith(TRIAL_BASE_URL) ? { 'x-device-id': deviceId() } : {}),
-      },
-      body: JSON.stringify({ model: s.aiModel.trim(), messages, stream: true, temperature: 0.6 }),
-      signal,
-      raw: true,
-    })
-  } catch (error) {
-    hosted?.cleanup()
-    throw error
-  }
-  try {
+  const res = await fetchRemote(url, undefined, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'text/event-stream, application/json',
+      ...(s.aiApiKey.trim() ? { authorization: `Bearer ${s.aiApiKey.trim()}` } : {}),
+      ...(s.aiBaseUrl.startsWith(TRIAL_BASE_URL) ? { 'x-device-id': deviceId() } : {}),
+    },
+    body: JSON.stringify({ model: s.aiModel.trim(), messages, stream: true, temperature: 0.6 }),
+    signal,
+    raw: true,
+  })
   if (!res.ok) {
     const text = (await res.text().catch(() => '')).slice(0, 300)
     let message = text || res.statusText
@@ -173,7 +167,6 @@ export async function* chatStream(
       const data = JSON.parse(text)
       if (typeof data?.error?.message === 'string') message = data.error.message
     } catch { /* Non-JSON provider error. */ }
-    hosted?.assertCurrent()
     throw new Error(`${res.status} ${message}`)
   }
 
@@ -181,7 +174,6 @@ export async function* chatStream(
   // 服务端不支持流式 (返回整段 JSON)
   if (contentType.includes('application/json')) {
     const data = await res.json()
-    hosted?.assertCurrent()
     if (data?.error) throw new Error(data.error.message || String(data.error))
     const content = data?.choices?.[0]?.message?.content
     if (content) yield String(content)
@@ -191,7 +183,6 @@ export async function* chatStream(
   const reader = res.body?.getReader?.()
   if (!reader) {
     const data = JSON.parse(await res.text())
-    hosted?.assertCurrent()
     if (data?.error) throw new Error(data.error.message || String(data.error))
     const content = data?.choices?.[0]?.message?.content
     if (content) yield String(content)
@@ -213,26 +204,20 @@ export async function* chatStream(
   try {
     for (;;) {
       const { done, value } = await reader.read()
-      hosted?.assertCurrent()
       buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
       buffer = lines.pop() ?? ''
       if (done && buffer) lines.push(buffer)
       for (const line of lines) {
         const delta = parseLine(line)
-        if (delta) { hosted?.assertCurrent(); yield delta }
+        if (delta) yield delta
         if (doneFrame) return
       }
       if (done) break
     }
-    if (hosted && !doneFrame) throw new Error('AI stream ended before completion')
   } finally {
     try { await reader.cancel() } catch { /* Already closed. */ }
     reader.releaseLock()
-  }
-  } finally {
-    hosted?.abort()
-    hosted?.cleanup()
   }
 }
 

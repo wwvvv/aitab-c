@@ -27,7 +27,7 @@
 | open 审核员 | `AITAB_LOCAL_REVIEWER_EMAIL` 字段 | `AITAB_LOCAL_REVIEWER_PASSWORD` |
 | open 平台管理员 | `AITAB_LOCAL_ADMIN_EMAIL` 字段 | `AITAB_LOCAL_ADMIN_PASSWORD` |
 
-桌面和 Creator 共用登录会话，切换角色先退出，或使用两个浏览器配置文件。open 使用独立的本地登录与签名验证。不要将 `localhost` 和 `127.0.0.1` 互换。PG、JWKS 均不对宿主发布端口，没有 D1 或真实 AI 绑定。阅读器、相册和图床目前已下线；天气、热搜等公开小组件需要 Worker 出网，上游故障时可能暂不可用。
+桌面和 Creator 共用登录会话，切换角色先退出，或使用两个浏览器配置文件。open 使用独立的本地登录与签名验证。不要将 `localhost` 和 `127.0.0.1` 互换。PG、JWKS 均不对宿主发布端口。天气、热搜等公开小组件需要 Worker 出网，上游故障时可能暂不可用。
 
 配置：`source/container/local-preview/docker-compose.yml`。截图目录：`runtime/local-preview-shots/`（仅本地）。
 
@@ -36,6 +36,10 @@ Creator 的 HTML（含 `/creator/index.html` 和 `/creator/preview/:id`）使用
 壁纸上游 `t.alcy.cc` 的取舍待 Aco 决定。
 
 LightRead 和 Memora 的静态资源由本地预览构建生成。单次文件上传走本地 `127.0.0.1:19000` 的签名 PUT，浏览器来源限定为 `http://localhost:19442`。测试对象保存在独立 Docker 卷。生产 R2 桶的直传 CORS 上线前要配。
+
+### LightRead
+
+访客使用当前浏览器的本机书架。登录后，账号书架通过同源私有文件接口存取 EPUB 和 TXT。书名、封面和阅读位置保存在当前浏览器，按登录账号及 `fileId` 隔离。新浏览器显示文件格式及编号，直到本地书目信息建立。相较旧 `/dtab` 的跨端阅读进度，这是本地保存降级，PG 进度同步待 Aco 决定。
 
 ### Creator 会话隔离复验
 

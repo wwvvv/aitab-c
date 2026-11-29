@@ -18,12 +18,16 @@ export function createDDLIClient({ fetchImpl = globalThis.fetch, onChange = () =
       let next: DDLIIdentity, nextCsrf = ''
       if (offlineGuest() && (!bound || bound.scope === 'guest')) next = { user: null, scope: 'guest' }
       else {
-        const response = await fetchImpl('/dtab/auth/session', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+        const response = await fetchImpl('/api/v1/auth/session', { credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000) })
         if (response.status === 401) next = { user: null, scope: 'guest' }
         else {
           const json = await response.json()
-          if (!response.ok || !json.data?.user?.userId || !json.data?.csrfToken) throw new Error('无法读取 AiTab 登录状态，请联网重试')
-          next = { user: json.data.user, scope: json.data.user.userId }; nextCsrf = json.data.csrfToken
+          const user = json.data?.user
+          if (!response.ok || typeof user?.id !== 'string' || !user.id || typeof json.data?.csrfToken !== 'string' || !json.data.csrfToken) {
+            throw new Error('登录状态读取失败，请联网重试')
+          }
+          next = { user: { userId: user.id, username: user.username }, scope: user.id }
+          nextCsrf = json.data.csrfToken
         }
       }
       if (bound && bound.scope !== next.scope) throw changed()
@@ -34,19 +38,18 @@ export function createDDLIClient({ fetchImpl = globalThis.fetch, onChange = () =
   async function request<T>(path: string, method = 'GET', body?: unknown, raw = false): Promise<T> {
     const identity = await session()
     if (!identity.user) throw new Error('请先在 AiTab 登录')
-    const headers: Record<string, string> = { 'X-Dtab-Client': 'newtab-v1' }
-    if (method !== 'GET') headers['X-Dtab-CSRF'] = csrf
-    const form = body instanceof FormData
-    if (body !== undefined && !form) headers['Content-Type'] = 'application/json'
-    const response = await fetchImpl('/dtab/reader/books' + path, {
+    const headers: Record<string, string> = { Accept: raw ? '*/*' : 'application/json' }
+    if (method !== 'GET') headers['X-CSRF-Token'] = csrf
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    const response = await fetchImpl('/api/v1' + path, {
       method, headers, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
-      ...(body === undefined ? {} : { body: form ? body : JSON.stringify(body) }),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
     if (invalid || response.status === 401) throw changed()
     if (response.status === 403) { await session(); throw new Error('会话校验失败，请刷新后重试') }
     if (raw && response.ok) { const bytes = await response.arrayBuffer(); await session(); return bytes as T }
     const json = await response.json()
-    if (!response.ok || json.code !== 200) throw Object.assign(new Error(json.msg || '账号书架请求失败'), { status: response.status })
+    if (!response.ok) throw Object.assign(new Error(json.error?.message || '账号书架请求失败'), { status: response.status })
     if (method === 'GET') await session()
     return json.data as T
   }

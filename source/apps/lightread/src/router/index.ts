@@ -14,7 +14,7 @@ export const router = createRouter({
     // 旧版 /read-pdf 已并入论文阅读器 (PDF 统一引擎)
     { path: '/read-pdf/:id', redirect: to => `/read-paper/${to.params.id}` },
     { path: '/read-djvu/:id', component: () => import('../views/DjvuReaderView.vue') },
-    { path: '/catalogs', component: () => import('../views/CatalogView.vue') },
+    { path: '/catalogs', component: () => import('../views/CatalogView.vue'), beforeEnter: () => isDDLI() ? '/library' : true },
     { path: '/stats', component: () => import('../views/StatsView.vue') },
     // 互传 (设备间发送文字 / 链接 / 文件; ?code=123456 直接取件)
     { path: '/transfer', component: () => import('../views/TransferView.vue'), beforeEnter: () => isDDLI() ? '/library' : true },

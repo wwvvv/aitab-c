@@ -394,7 +394,7 @@ const navSections = computed(() => [
   ...(!hostedByDDLI ? [{ id: 'ai', label: t('settings.aiTitle') }] : []),
   ...(paperAgentRuntimeAvailable() ? [{ id: 'agents', label: t('settings.paperAgentsTitle') }] : []),
   { id: 'data', label: t('settings.data') },
-  { id: 'network', label: t('settings.network') },
+  ...(!hostedByDDLI ? [{ id: 'network', label: t('settings.network') }] : []),
   ...(!hostedByDDLI ? [{ id: 'about', label: t('settings.about') }] : []),
 ])
 const activeSection = ref('sync')
@@ -1049,7 +1049,7 @@ const APPEARANCE_OPTIONS = [
           <span class="pl-ico tone-gray" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
           <span class="pl-text"><span class="pl-title">{{ t('settings.storageBackend') }}</span><span class="pl-desc">{{ hostedByDDLI ? t(loggedIn ? 'ddli.storageAccount' : 'ddli.storageGuest') : storageKind === 'filesystem' ? t('settings.storageDesktop') : t('settings.storageWeb') }}</span></span><svg class="pl-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6"/></svg>
         </button>
-        <button type="button" class="pl-row" @click="openPhonePage('network')">
+        <button v-if="!hostedByDDLI" type="button" class="pl-row" @click="openPhonePage('network')">
           <span class="pl-ico tone-gray" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
           <span class="pl-text"><span class="pl-title">{{ t('settings.network') }}</span><span class="pl-desc">{{ t('settings.phoneNetworkDesc') }}</span></span>
           <span class="pl-value">{{ proxyValue }}</span><svg class="pl-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6"/></svg>
@@ -1564,7 +1564,7 @@ const APPEARANCE_OPTIONS = [
     </section>
 
     <!-- 网络 -->
-    <section v-show="showSection('network')" id="settings-network" class="card section" aria-labelledby="settings-network-heading">
+    <section v-if="!hostedByDDLI" v-show="showSection('network')" id="settings-network" class="card section" aria-labelledby="settings-network-heading">
       <h2 id="settings-network-heading" tabindex="-1">{{ t('settings.network') }}</h2>
       <template v-if="isTauri()">
         <div class="row">
