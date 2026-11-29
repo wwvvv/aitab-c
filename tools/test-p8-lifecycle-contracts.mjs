@@ -5,25 +5,20 @@ import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {mock} from 'node:test';
 import {buildZip,manifest} from './p8-package.mjs';
-import {assertInspectable,inspectPackage} from '../source/workers/src/packages/inspect.mjs';
+import {readZipDirectory} from '../source/workers/src/packages/zip.mjs';
 import {updateCandidate,createPreviewTicket,consumePreviewTicket,publishRelease} from '../source/workers/src/pg/publication.mjs';
 const mib=1024*1024;
 const base=[{name:'aitab.manifest.json',data:manifest()},{name:'index.html',data:'<title>Fixture</title>'}];
 const overhead=base.reduce((n,e)=>n+Buffer.byteLength(e.data),0);
 const block=Buffer.alloc(64*mib+1);
 const stored=sizes=>buildZip([...base,...sizes.map((size,i)=>({name:`assets/${i}.png`,data:block.subarray(0,size)}))]);
-const inspectSizes=sizes=>assertInspectable(inspectPackage(stored(sizes))).counts.totalBytes;
+// Exercise unpacked limits independently of the smaller HTTP upload ceiling.
+const inspectSizes=sizes=>readZipDirectory(stored(sizes)).totalBytes;
 assert.equal(inspectSizes([64*mib]),64*mib+overhead);
 assert.throws(()=>inspectSizes([64*mib+1]),{code:'ZIP_FILE_TOO_LARGE'});
 assert.equal(inspectSizes([64*mib,64*mib,64*mib,8*mib-overhead]),200*mib);
 assert.throws(()=>inspectSizes([64*mib,64*mib,64*mib,8*mib-overhead+1]),{code:'ZIP_TOTAL_TOO_LARGE'});
-// At exactly 210 MiB the archive reaches the independent unpacked-size check.
-const tail=210*mib-stored([0,0,0,0]).length-3*64*mib;
-for(const [delta,code] of [[0,'ZIP_TOTAL_TOO_LARGE'],[1,'PACKAGE_TOO_LARGE']]){
-  const archive=stored([64*mib,64*mib,64*mib,tail+delta]);
-  assert.equal(archive.length,210*mib+delta);assert.throws(()=>inspectPackage(archive),{code});
-}
-console.log('PASS ordinary stored ZIP: 64/200 MiB and one byte over; upload/checker size gate: 210 MiB and one byte over');
+console.log('PASS independent unpacked ZIP limits: single file 64 MiB, total 200 MiB, and one byte over each');
 
 const dsn=process.env.AITAB_DRAFT_TEST_DATABASE_URL,url=new URL(dsn);
 assert.ok(['localhost','127.0.0.1'].includes(url.hostname)&&url.pathname==='/aitab_s6_draftcheck');

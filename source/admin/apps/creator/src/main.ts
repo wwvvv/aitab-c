@@ -2,6 +2,7 @@ import { createApp, h, onMounted, onUnmounted, ref, type Component } from 'vue';
 import { Alert, Button, Checkbox, ConfigProvider, Input, Modal, Progress, Select, Spin, Tag, Upload } from 'ant-design-vue';
 import { createIdentityApi } from '../../../../webos/ddli-lite/src/browser/identity-api.mjs';
 import { zipStorage } from '../../../../webos/ddli-lite/src/browser/zip-storage.mjs';
+import { MAX_PACKAGE_BYTES, PACKAGE_SIZE_LABEL } from '../../../../workers/src/packages/size.mjs';
 import { createApiClient } from '../../../../webos/ddli-lite/src/browser/api-client.mjs';
 import QRCode from 'qrcode';
 import 'ant-design-vue/dist/reset.css';
@@ -358,6 +359,10 @@ function App() {
     if (!agreement.value?.signed) { error.value = '请先签署正式创作者协议'; return; }
     const archive = file.value;
     if (!archive || !('appId' in current)) { error.value = '请选择 zip 文件'; return; }
+    if (archive.size > MAX_PACKAGE_BYTES) {
+      error.value = `包体积不能超过 ${PACKAGE_SIZE_LABEL}`;
+      return;
+    }
     const version = candidateVersion.value.trim();
     if (!version) { error.value = '请输入候选版本号'; return; }
     busy.value = true;
@@ -574,9 +579,22 @@ function App() {
       h('p', { class: 'field-line' }, `应用：${app.value?.name || appId}`),
       !agreement.value?.signed ? h(Alert, { type: 'warning', showIcon: true, message: '签署当前创作者协议后方可保存资料或上传。' }) : null,
       h('div', { class: 'upload-box' }, [
+        error.value ? h(Alert, { type: 'error', showIcon: true, message: error.value }) : null,
         h('label', ['候选版本号', h(Input, { value: candidateVersion.value, placeholder: 'x.y.z', onChange: (event: unknown) => { candidateVersion.value = inputValue(event); } })]),
-        h(Upload, { accept: '.zip', maxCount: 1, beforeUpload: (value: File) => { file.value = value; validationErrors.value = []; validationWarnings.value = []; return false; }, onRemove: () => { file.value = null; } },
+        h(Upload, { accept: '.zip', maxCount: 1, beforeUpload: (value: File) => {
+          if (value.size > MAX_PACKAGE_BYTES) {
+            file.value = null;
+            error.value = `包体积不能超过 ${PACKAGE_SIZE_LABEL}`;
+            return Upload.LIST_IGNORE;
+          }
+          file.value = value;
+          error.value = '';
+          validationErrors.value = [];
+          validationWarnings.value = [];
+          return false;
+        }, onRemove: () => { file.value = null; } },
           () => h(Button, { disabled: !agreement.value?.signed || busy.value }, () => file.value?.name || '选择 zip')),
+        h('span', { class: 'field-line' }, `ZIP 最大 ${PACKAGE_SIZE_LABEL}`),
         h(Progress, { percent: uploadProgress.value }),
         button('上传并校验', upload, !file.value || !agreement.value?.signed || busy.value),
         diagnostics(validationErrors.value),

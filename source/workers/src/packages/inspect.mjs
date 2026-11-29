@@ -1,6 +1,7 @@
 // Package inspection shared by upload and the local checker. Findings are kept
 // in the report so the CLI can present all actionable errors and warnings.
 import {readZipDirectory, readZipEntry, MAX_FILE_BYTES, MAX_TOTAL_BYTES, MAX_ENTRIES} from './zip.mjs';
+import {assertPackageSize} from './size.mjs';
 
 export const MANIFEST_PATH = 'aitab.manifest.json';
 export const DEFAULT_ENTRY = 'index.html';
@@ -8,10 +9,6 @@ export const ALLOWED_PERMISSIONS = new Set();
 export const DEVICES = new Set(['desktop', 'tablet', 'mobile']);
 export const DISPLAYS = new Set(['window', 'fullscreen', 'viewport-fullscreen']);
 
-const MAX_PACKAGE_BYTES = 210 * 1024 * 1024;
-export function assertPackageSize(bytes) {
-  if (bytes > MAX_PACKAGE_BYTES) throw Object.assign(new Error('包体积超出上限'), {status:413, code:'PACKAGE_TOO_LARGE'});
-}
 const ALLOWED_EXTENSIONS = new Set(['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.woff', '.woff2', '.json']);
 const SCANNED_EXTENSIONS = new Set(['.html', '.js', '.css', '.json', '.svg']);
 const SCAN_MAX_BYTES = 2 * 1024 * 1024;

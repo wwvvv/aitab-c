@@ -68,17 +68,18 @@
 
 全屏由宿主统一管理（xhs §4.1：`requestFullscreen` 禁用）；`devices` 里的 `fullscreen`、`viewport-fullscreen` 由宿主窗口按声明切换，应用不调用全屏接口。
 
-### 2.3 大小与数量（全部取自现有代码，产品上限待定）
+### 2.3 大小与数量（上传包上限由共享常量定义）
 | 项 | 值 | 来源 |
 |---|---|---|
-| 上传的 zip 本身 | ≤ 210 MiB | `inspect.mjs` 的 `assertPackageSize`；上传路由对声明大小和实际字节数使用同一检查 |
+| 上传的 zip 本身 | 上传 ZIP 上限：32 MiB（33,554,432 字节） | `size.mjs` 的 `MAX_PACKAGE_BYTES`，本地校验与服务端共用 |
 | 包内条目数 | ≤ 5000 | `zip.mjs` 的 `MAX_ENTRIES` |
 | 单个文件解压后 | ≤ 64 MiB | `MAX_FILE_BYTES` |
-| 解压后总量 | ≤ 200 MiB | `MAX_TOTAL_BYTES` |
+| 解压后总量 | ≤ 200 MiB | `MAX_TOTAL_BYTES`，独立于上传 ZIP 上限 |
 | 单个路径名 | ≤ 512 字节 | `MAX_NAME_BYTES` |
 | 外链扫描范围 | 每个文本文件 ≤ 2 MiB，最多扫 400 个文件 | `inspect.mjs` |
 
-待定 O1：这几个数是否就是产品上限（小红书是单包小得多）。若要收紧，只改 `zip.mjs` 常量，本地脚本与服务端同步生效。
+上传 ZIP 上限只在 `size.mjs` 定义；展示文本从 `PACKAGE_SIZE_LABEL` 取得，不在文档、客户端或服务端另写数字。解包总量是独立限制，不因上传 ZIP 上限变更而自动改变。
+
 
 ### 2.4 文件类型白名单（已定，照搬 xhs §2.6）
 包内只允许下列类型，外加 `aitab.manifest.json`：
@@ -662,7 +663,7 @@ CORS：用户 API 白名单去掉 旧独立创作者域，仅 `https://web.aitab
 | ID | 检查 | 通过条件 | 与旧项 |
 |---|---|---|---|
 | P8-01 | 创作者四页 | `source/admin` monorepo 里单独构建的 creator 应用，`base` 为 `/creator/`，由主站 Worker 挂到 `web.aitab.de/creator`；4 页可用，菜单只有这四页；用主站登录，无独立 Cookie，不在 `open.aitab.de`、不经过 Access、不用管理员会话；无解释性文案；没有 旧独立创作者域 引用；页 2 有“用户头像昵称授权”勾选 | 改写 P8-01 |
-| P8-02 | 包校验 | 拒缺失 manifest/入口、`.html` 不是恰好一个、非法路径、`__aitab/` 开头路径、越权外链、超限（条目/单文件/总量/zip）、hash 不匹配；用各超限边界值各一个测试包 | 沿用 P8-02 |
+| P8-02 | 包校验 | 拒缺失 manifest/入口、HTML 数量不为一、非法路径、`__aitab/` 保留路径、越权外链、hash 不匹配。上传 ZIP 上限：32 MiB（33,554,432 字节）；恰好上限可通过，超一字节返回 413。声明超限不读请求体；无声明按实际字节中断。本地检查器结论一致。条目数、单文件和解包总量上限另验。 | 沿用 P8-02 |
 | P8-03 | 类型与禁止项 | 白名单（`.html .css .js .png .jpg .jpeg .gif .webp .svg .woff .woff2 .json`）外扩展名、内联 `<script>`、`on*=`、`javascript:`、外部地址被拒；`fetch(`、`XMLHttpRequest`、`eval`、`WebAssembly`、`localStorage`、`window.xhs` 等字样出提示不拒；带 SVG 命名空间的真实包不误报 | 新增 |
 | P8-04 | manifest | 非空 `permissions` 被拒（`PERMISSIONS_NOT_USED`），缺省或空数组通过；`display` 不接受 `page`/`tab`；`appId`/`version` 与后台一致 | 改写 |
 | P8-05 | 本地校验一致 | 同一批好包/坏包，`aitab-check.mjs` 与服务端结论逐项一致，退出码与 JSON 结构符合 3 | 新增 |
@@ -713,7 +714,7 @@ CORS：用户 API 白名单去掉 旧独立创作者域，仅 `https://web.aitab
 ## 15. 待定清单（Aco 拍板）
 | 编号 | 问题 | 我的建议 / 状态 |
 |---|---|---|
-| O1 | 包体积/条目上限是否沿用现值 | 先沿用；要收紧只改 `zip.mjs` 常量（xhs 文档没有给 zip 大小数值） |
+| O1 | 上传包体积上限与解包总量上限 | 上传限制只使用 `source/workers/src/packages/size.mjs` 的 `MAX_PACKAGE_BYTES`（文案 `PACKAGE_SIZE_LABEL` 自动生成）；解包总量独立使用 `zip.mjs` 的 `MAX_TOTAL_BYTES`。调上传限制只改前者，不复制或另设上传数字。 |
 | O2 | 文件类型白名单 | **已定**：照搬 xhs §2.6 的 12 种（2.4） |
 | O3 | SVG 命名空间等误报处理 | 验收时看是否误报，再决定加白名单 |
 | O4 | “首屏可交互”的时限 | 只记录实测，不设秒数线 |

@@ -1,4 +1,5 @@
 import {buildCreatorGuide} from './build-creator-guide.mjs';
+import {syncPackageSizeDocs} from './sync-package-size-docs.mjs';
 import {readFile,writeFile,mkdir,rename,readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {removeBuiltInItabLinks} from '../source/webos/ddli-lite/src/itab-2331-outbound.mjs';
@@ -138,7 +139,7 @@ await buildCreator({configFile:path.join(root,'source/admin/apps/creator/vite.co
 const checker = path.join(stage, 'public/creator/aitab-check.mjs');
 await mkdir(path.dirname(checker), {recursive: true});
 await bundle({entryPoints:[fileURLToPath(new URL('./aitab-check.mjs',import.meta.url))],outfile:checker,bundle:true,platform:'node',format:'esm',target:'node24',legalComments:'none'});
-await writeFile(path.join(stage,'public/creator/sdk.d.ts'),await readFile(path.join(root,'source/workers/assets/creator/sdk.d.ts')));
+await syncPackageSizeDocs();
 await buildCreatorGuide(root,path.dirname(checker));
 await writeFile(path.join(stage,'public/_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/admin/*\n  Cache-Control: no-store\n');
 await patchInitWallpaper(path.join(stage,'public/js/init.js'));

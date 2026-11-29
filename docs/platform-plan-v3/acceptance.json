@@ -756,7 +756,7 @@
       "id": "P8-02",
       "stage": "P8",
       "title": "包校验",
-      "expected": "拒缺失 manifest/入口、`.html` 不是恰好一个、非法路径、`__aitab/` 开头路径、越权外链、超限（条目/单文件/总量/zip）、hash 不匹配；用各超限边界值各一个测试包",
+      "expected": "拒缺失 manifest/入口、HTML 数量不为一、非法路径、`__aitab/` 保留路径、越权外链、hash 不匹配。上传 ZIP 上限：32 MiB（33,554,432 字节）；恰好上限可通过，超一字节返回 413。声明超限不读请求体；无声明按实际字节中断。本地检查器结论一致。条目数、单文件和解包总量上限另验。",
       "status": "passed",
       "evidence": ["records/S6_ACCEPTANCE_STATUS.md"]
     },

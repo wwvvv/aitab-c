@@ -2,6 +2,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {buildZip} from './p8-package.mjs';
 import {inspectPackage,assertInspectable} from '../source/workers/src/packages/inspect.mjs';
+import {PACKAGE_SIZE_LABEL} from '../source/workers/src/packages/size.mjs';
 
 export async function buildCreatorGuide(root,output){
  const source=await readFile(path.join(root,'docs/platform-plan-v3/CREATOR_PUBLISHING.md'),'utf8');
@@ -10,6 +11,7 @@ export async function buildCreatorGuide(root,output){
  const guide=`# AiTab 包规范 ${version}
 
 把 aitab.manifest.json 和唯一的 HTML 入口直接放在 zip 根目录。使用相对路径加载包内的脚本、样式、图片和字体。不要使用内联 JavaScript、网络服务或浏览器存储。所有平台能力从 window.aitab 获取。
+上传的 ZIP 不得超过 ${PACKAGE_SIZE_LABEL}。解包后的文件大小另行校验。
 
 从 examples/counter 开始，按后台应用填写 manifest 的 appId、name、kind 和 version。devices 指定各设备的窗口模式，permissions 留空。打包后运行 node aitab-check.mjs 应用.zip，通过后上传候选版本。
 
@@ -22,7 +24,9 @@ ${replacement.trim()}`;
 counter.addEventListener('click',()=>{counter.textContent=String(++n);cache?.setStorage({key:'score',data:JSON.stringify(n)}).catch(()=>{});});
 (async()=>{try{const sdk=window.aitab,info=await sdk?.ready;if(info?.sdkVersion!==1){document.getElementById('version-status').textContent='版本未知';return;}if(typeof sdk.miniTool?.getStorage!=='function'||typeof sdk.miniTool?.setStorage!=='function')return;cache=sdk.miniTool;const {data}=await cache.getStorage({key:'score'});if(n===0&&data){const v=JSON.parse(data);if(Number.isSafeInteger(v)){n=v;counter.textContent=String(v);}}}catch{}})();`}];
  const example=buildZip(files);assertInspectable(inspectPackage(example));
- const extras=[{name:'SKILL.md',data:guide},{name:'manifest.template.json',data:manifest},{name:'sdk.d.ts',data:await readFile(path.join(root,'source/workers/assets/creator/sdk.d.ts'))},{name:'aitab-check.mjs',data:await readFile(path.join(output,'aitab-check.mjs'))},...files.map(f=>({...f,name:'examples/counter/'+f.name}))];
+ const sdk=`/** 应用 ZIP 上传上限：${PACKAGE_SIZE_LABEL}。 */\n`+await readFile(path.join(root,'source/workers/assets/creator/sdk.d.ts'),'utf8');
+ await writeFile(path.join(output,'sdk.d.ts'),sdk);
+ const extras=[{name:'SKILL.md',data:guide},{name:'manifest.template.json',data:manifest},{name:'sdk.d.ts',data:sdk},{name:'aitab-check.mjs',data:await readFile(path.join(output,'aitab-check.mjs'))},...files.map(f=>({...f,name:'examples/counter/'+f.name}))];
  extras.push({name:'examples/services.js',data:`// Call from a user action. Display errors using textContent, never innerHTML.
 async function service(name,args){
   const sdk=window.aitab;if(!sdk) return null;

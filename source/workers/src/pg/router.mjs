@@ -34,7 +34,7 @@ import {
   consumePreviewTicket, activeRelease, listCreatorApps, listCreatorReleases, creatorRelease,
   creatorApp, updateCreatorApp, updateCandidate,
 } from './publication.mjs';
-import {assertPackageSize} from '../packages/inspect.mjs';
+import {readPackageBody} from '../packages/upload-body.mjs';
 import {readCreatorAgreement, signCreatorAgreement, assertCreatorQualified, createCreatorApp} from './creator-agreement.mjs';
 import {listModels, getBudgets, getCharge} from './ai-budget.mjs';
 import {getJob, listJobs} from './jobs.mjs';
@@ -502,14 +502,10 @@ const ROUTES = [
     });
   }],
 
-  // The package body is the request body, not a base64 field: a 200MB archive
-  // that has been re-encoded is 33% larger and has to be held twice.
   ['PUT', '/api/v1/creator/releases/:id/package', async (ctx) => {
     if (!ctx.actorId) throw Object.assign(new Error('未登录'), {status: 401});
     await assertCreatorQualified(ctx.env, {actorId: ctx.actorId});
-    assertPackageSize(Number(ctx.request.headers.get('Content-Length') || 0));
-    const bytes = Buffer.from(await ctx.request.arrayBuffer());
-    assertPackageSize(bytes.length);
+    const bytes = await readPackageBody(ctx.request);
     return json(200, {
       data: await uploadPackage(ctx.env, {
         actorId: ctx.actorId, releaseId: ctx.params.id, buffer: bytes, requestId: ctx.requestId,

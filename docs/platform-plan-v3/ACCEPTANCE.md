@@ -143,7 +143,7 @@ v3.0 MVP 验收范围：P0–P8。P9–P12 为后续版本，状态 `deferred`�
 | ID | 检查 | 通过条件 | 状态 |
 |---|---|---|---|
 | P8-01 | 创作者四页 | `source/admin` monorepo 里单独构建的 creator 应用，`base` 为 `/creator/`，由主站 Worker 挂到 `web.aitab.de/creator`；4 页可用，菜单只有这四页；用主站登录，无独立 Cookie，不在 `open.aitab.de`、不经过 Access、不用管理员会话；无解释性文案；没有 旧独立创作者域 引用；页 2 有“用户头像昵称授权”勾选 | passed |
-| P8-02 | 包校验 | 拒缺失 manifest/入口、`.html` 不是恰好一个、非法路径、`__aitab/` 开头路径、越权外链、超限（条目/单文件/总量/zip）、hash 不匹配；用各超限边界值各一个测试包 | passed |
+| P8-02 | 包校验 | 拒缺失 manifest/入口、HTML 数量不为一、非法路径、`__aitab/` 保留路径、越权外链、hash 不匹配。上传 ZIP 上限：32 MiB（33,554,432 字节）；恰好上限可通过，超一字节返回 413。声明超限不读请求体；无声明按实际字节中断。本地检查器结论一致。条目数、单文件和解包总量上限另验。 | passed |
 | P8-03 | 类型与禁止项 | 白名单（`.html .css .js .png .jpg .jpeg .gif .webp .svg .woff .woff2 .json`）外扩展名、内联 `<script>`、`on*=`、`javascript:`、外部地址被拒；`fetch(`、`XMLHttpRequest`、`eval`、`WebAssembly`、`localStorage`、`window.xhs` 等字样出提示不拒；带 SVG 命名空间的真实包不误报 | passed |
 | P8-04 | manifest | 非空 `permissions` 被拒（`PERMISSIONS_NOT_USED`），缺省或空数组通过；`display` 不接受 `page`/`tab`；`appId`/`version` 与后台一致 | passed |
 | P8-05 | 本地校验一致 | 同一批好包/坏包，`aitab-check.mjs` 与服务端结论逐项一致，退出码与 JSON 结构符合 3 | passed |

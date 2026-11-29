@@ -10,6 +10,8 @@
 
 建议响应：`{ data, requestId }`；错误：`{ error: { code, message, retryable }, requestId }`。旧接口仍返回其原契约，不为形式统一破坏前端。
 
+`PUT /api/v1/creator/releases/:id/package` 接收原始 ZIP。上传 ZIP 上限：32 MiB（33,554,432 字节）。声明长度或实际读取字节数超限时返回 `413 PACKAGE_TOO_LARGE`；不支持分段上传。
+
 ### 1.1 CORS 白名单
 
 | 入口 | 允许的 Origin |

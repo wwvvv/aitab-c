@@ -3,10 +3,10 @@ import {readFile, readdir, lstat} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {inspectPackage, assertInspectable} from '../source/workers/src/packages/inspect.mjs';
+import {assertPackageSize} from '../source/workers/src/packages/size.mjs';
 
 import {MAX_ENTRIES, MAX_FILE_BYTES, MAX_TOTAL_BYTES} from '../source/workers/src/packages/zip.mjs';
 import {buildZip} from './p8-package.mjs';
-const maxZipBytes = 210 * 1024 * 1024;
 async function directoryZip(root) {
   const entries = [];
   let total = 0, count = 0;
@@ -31,7 +31,7 @@ async function main() {
   try {
     const target = path.resolve(process.argv[2]), stat = await lstat(target);
     if (stat.isSymbolicLink()) throw Object.assign(new Error('input symlinks are not supported'), {code: 'INPUT_SYMLINK'});
-    if (stat.isFile() && stat.size > maxZipBytes) throw Object.assign(new Error('zip 大小超限'), {code:'PACKAGE_TOO_LARGE'});
+    if (stat.isFile()) assertPackageSize(stat.size);
     const bytes = stat.isDirectory() ? await directoryZip(target) : stat.isFile() ? await readFile(target) : (() => { throw Object.assign(new Error('input must be a ZIP file or directory'), {code: 'INPUT_TYPE'}); })();
     const report = inspectPackage(bytes);
     try { assertInspectable(report); } catch (error) {
