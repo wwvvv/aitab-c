@@ -34,3 +34,9 @@
 Creator 的 HTML（含 `/creator/index.html` 和 `/creator/preview/:id`）使用 `private, no-store`。Worker 构建在引用改写后对最终文件字节计算完整 SHA-256，只有 `/creator/assets/sha256-<64 个小写十六进制字符>` 下匹配的 JS、CSS、SVG、WOFF 或 WOFF2 文件名才使用 `public, max-age=31536000, immutable`。循环依赖及依赖它们的分块保留 Vite 短文件名，使用 `no-cache` 重新验证。身份与票据 API 继续使用 `no-store`。
 
 壁纸上游 `t.alcy.cc` 的取舍待 Aco 决定。
+
+### Creator 会话隔离复验
+
+在桌面使用 `preview_creator` 登录，从当前浏览器上下文取得 `localhost:19442` 的 `aitab_session` Cookie。先仅带此 Cookie 请求桌面 `/api/v1/auth/session`，核对 `200` 和用户名。再使用同一 Cookie 分别向 `open.localhost:19444` 请求 `GET /dashboard/` 和 `GET /open/api/v1/session`，关闭重定向并且不附带 Access JWT 或管理会话。也可通过 `127.0.0.1:19444` 请求，显式设置 `Host: open.localhost:19444`。只记录状态码，避免打印或保存 Cookie。
+
+6c 本地实测桌面会话 `200`，`/dashboard/` 和 `/open/api/v1/session` 均为 `403`。两次请求携带的是通过桌面表单登录后签发的同一 Cookie。
