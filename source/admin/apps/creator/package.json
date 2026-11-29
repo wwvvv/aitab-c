@@ -4,9 +4,19 @@
   "type": "module",
   "scripts": { "build": "vite build" },
   "dependencies": {
+    "@aitab/ui": "workspace:*",
+    "@vben/access": "workspace:*",
+    "@vben/common-ui": "workspace:*",
+    "@vben/layouts": "workspace:*",
+    "@vben/locales": "workspace:*",
+    "@vben/preferences": "workspace:*",
+    "@vben/request": "workspace:*",
+    "@vben/stores": "workspace:*",
+    "@vben/styles": "workspace:*",
+    "vue-router": "catalog:",
     "ant-design-vue": "catalog:",
     "qrcode": "catalog:",
     "vue": "catalog:"
   },
-  "devDependencies": { "vite": "8.3.0" }
+  "devDependencies": { "vite": "8.3.0", "@tailwindcss/vite": "catalog:" }
 }

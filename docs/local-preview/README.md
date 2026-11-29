@@ -13,7 +13,7 @@
 | 页面 | 地址与入口 |
 |---|---|
 | 桌面、应用中心 | <http://localhost:19442/>；在「用户中心」登录，点「添加图标」，找到计数器并添加，回桌面点图标 |
-| 创作者上传 | <http://localhost:19442/creator/#/apps/example.counter/upload>；先在同一浏览器的桌面登录创作者 |
+| 创作者中心 | <http://localhost:19442/creator/>。未登录时进入桌面登录表单，登录后返回原页面。「我的应用」中选择应用即可上传、查看状态或打开候选详情。示例上传入口为 <http://localhost:19442/creator/#/apps/example.counter/upload>。 |
 | 审核与发布后台 | <http://open.localhost:19444/local-login> 登录后进入 <http://open.localhost:19444/dashboard/>。菜单按审核员的实际角色显示。 |
 | API（与桌面同源） | <http://localhost:19442/healthz>、<http://localhost:19442/api/v1/catalog/apps> |
 | 应用运行域 | `http://127.0.0.1:19443/example.counter/1.0.1/`；只在桌面 iframe 内运行，直接打开不是启动方式 |
@@ -25,6 +25,7 @@
 | 浏览、添加应用 | `preview_user` | `PREVIEW_USER_PASSWORD` |
 | 创作者 | `preview_creator` | `PREVIEW_CREATOR_PASSWORD` |
 | open 审核员 | `AITAB_LOCAL_REVIEWER_EMAIL` 字段 | `AITAB_LOCAL_REVIEWER_PASSWORD` |
+| open 平台管理员 | `AITAB_LOCAL_ADMIN_EMAIL` 字段 | `AITAB_LOCAL_ADMIN_PASSWORD` |
 
 桌面和 Creator 共用登录会话，切换角色先退出，或使用两个浏览器配置文件。open 使用独立的本地登录与签名验证。不要将 `localhost` 和 `127.0.0.1` 互换。PG、JWKS 均不对宿主发布端口，没有 D1 或真实 AI 绑定。阅读器、相册和图床目前已下线；天气、热搜等公开小组件需要 Worker 出网，上游故障时可能暂不可用。
 

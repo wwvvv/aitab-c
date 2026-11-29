@@ -154,16 +154,17 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  if(path==='/')url.pathname='/newtab.html';
  const assetRequest=new Request(url,request);
  const desktopDocument=['/newtab.html','/index.html','/app.html'].includes(url.pathname);
- if(desktopDocument){
+ const creatorDocument=url.pathname==='/creator/index.html';
+ if(desktopDocument||creatorDocument){
   assetRequest.headers.delete('If-None-Match');
   assetRequest.headers.delete('If-Modified-Since');
  }
  let served=await env.ASSETS.fetch(assetRequest);
- if(desktopDocument&&served.ok){
+ if((desktopDocument||creatorDocument)&&served.ok){
   const headers=new Headers(served.headers);
-  headers.delete('ETag');headers.delete('Last-Modified');headers.set('Cache-Control','private, no-cache');
+  headers.delete('ETag');headers.delete('Last-Modified');headers.set('Cache-Control',creatorDocument?'private, no-store':'private, no-cache');
   served=new Response(served.body,{status:served.status,headers});
- }else if(served.status===200&&/^\/(?:chunks|aitab-assets|webfont)\/sha256-[a-f0-9]{64}\.(?:js|webp|woff2?)$/.test(path)){
+ }else if(served.status===200&&(/^\/(?:chunks|aitab-assets|webfont)\/sha256-[a-f0-9]{64}\.(?:js|webp|woff2?)$/.test(path)||/^\/creator\/assets\/[\w.-]+-[\w-]{8}\.(?:js|css|svg|woff2?)$/.test(path))){ 
   const headers=new Headers(served.headers);
   headers.set('Cache-Control','public, max-age=31536000, immutable');
   served=new Response(served.body,{status:served.status,headers});

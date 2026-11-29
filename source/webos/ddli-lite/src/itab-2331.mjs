@@ -259,6 +259,10 @@ export async function buildItab2331Assets({ directory, inventory, nativeAssets }
 import {installWindowViewport} from "/ddli.cn/window-viewport.mjs";
 installWindowViewport();
 try{const user=await prepare();await import(${JSON.stringify(startup)});
+if(new URL(location.href).searchParams.get('login')==='creator'){
+ if(user){const dest=sessionStorage.getItem('aitab-creator-return')||'/creator/';sessionStorage.removeItem('aitab-creator-return');const url=new URL(dest,location.origin);location.replace(url.origin===location.origin&&url.pathname.startsWith('/creator/')?url.href:'/creator/');}
+ else {const {default:open}=await import('/chunks/create_login-dQijezXJ.js');open('login');}
+}
 if(sessionStorage.getItem('ddli-open-app-after-login')){const {resumeAppAfterLogin}=await import("/ddli.cn/app-login-gate.mjs");await resumeAppAfterLogin(user);}
 if(new URL(location.href).searchParams.has('appCenterDetail')){const {restoreAppCenterLogin}=await import("/ddli.cn/app-center-login.mjs");await restoreAppCenterLogin();}
 }catch(error){console.error(error);document.body.textContent="页面加载未完成，请刷新重试。";}`));
