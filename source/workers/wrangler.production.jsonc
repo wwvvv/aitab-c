@@ -20,8 +20,8 @@
     {"binding": "PRIVATE_FILES", "bucket_name": "<PRIVATE_FILES_BUCKET>"}
   ],
   "ratelimits": [
-    {"name": "RUNTIME_RATE_LIMITER", "namespace_id": "1", "simple": {"limit": 1500, "period": 10}},
-    {"name": "PUBLIC_PROXY_LIMITER", "namespace_id": "2", "simple": {"limit": 60, "period": 10}}
+    {"name": "RUNTIME_RATE_LIMITER", "namespace_id": "<RUNTIME_NAMESPACE_ID>", "simple": {"limit": 1500, "period": 10}},
+    {"name": "PUBLIC_PROXY_LIMITER", "namespace_id": "<PUBLIC_PROXY_NAMESPACE_ID>", "simple": {"limit": 60, "period": 10}}
   ],
   "vars": {
     "APP_ORIGIN": "https://web.aitab.de",

@@ -14,7 +14,7 @@
     "run_worker_first": true
   },
   "ai": {"binding": "AI", "remote": true},
-  "ratelimits": [{"name":"PUBLIC_PROXY_LIMITER","namespace_id":"2","simple":{"limit":60,"period":10}}],
+  "ratelimits": [{"name":"PUBLIC_PROXY_LIMITER","namespace_id":"<PUBLIC_PROXY_NAMESPACE_ID>","simple":{"limit":60,"period":10}}],
   "hyperdrive": [{"binding": "HYPERDRIVE_DIRECT", "id": "<HYPERDRIVE_CONFIG_ID>", "remote": false}],
   "r2_buckets": [
     {"binding": "PUBLIC_FILES", "bucket_name": "ddli-public", "remote": false},
@@ -33,7 +33,7 @@
       "name": "aitab-s5",
       "workers_dev": false,
       "preview_urls": false,
-      "ratelimits": [{"name":"PUBLIC_PROXY_LIMITER","namespace_id":"2","simple":{"limit":60,"period":10}}],
+      "ratelimits": [{"name":"PUBLIC_PROXY_LIMITER","namespace_id":"<PUBLIC_PROXY_NAMESPACE_ID>","simple":{"limit":60,"period":10}}],
       "vars": {
         "PUBLIC_PROXY": {"api":"https://base.itab.link","files":"https://files.itab.link","params":{"symbols":"secids","variant":"x-oss-process"}},
         "ACCESS_AUD_TAG": "<ACCESS_AUD_TAG>",

@@ -29,7 +29,7 @@ catch(error){if(error.code!=='ENOENT')throw error;
       assets:{directory:`${built}/public`,binding:'ASSETS',html_handling:'none',run_worker_first:true},
       hyperdrive:[{binding:'HYPERDRIVE_DIRECT',id:'00000000000000000000000000000001',localConnectionString:pg,remote:false}],
       r2_buckets:[{binding:'PUBLIC_FILES',bucket_name:'ddli-public',remote:false},{binding:'PRIVATE_FILES',bucket_name:'ddli-private',remote:false}],
-      ratelimits:[{name:'RUNTIME_RATE_LIMITER',namespace_id:'1',simple:{limit:1500,period:10}},...defaults.ratelimits],
+      ratelimits:[{name:'RUNTIME_RATE_LIMITER',namespace_id:'1',simple:{limit:1500,period:10}},{name:'PUBLIC_PROXY_LIMITER',namespace_id:'2',simple:defaults.ratelimits.find(binding=>binding.name==='PUBLIC_PROXY_LIMITER').simple}],
       vars:{PUBLIC_PROXY:defaults.vars.PUBLIC_PROXY,APP_ORIGIN:web,APP_RUNTIME_DOMAIN:runtime,OPEN_REVIEW_ORIGIN:'http://open.localhost:19444',PREVIEW_LISTENER_ORIGIN:origin,CORS_USER_ORIGINS:[web],CORS_ADMIN_ORIGINS:['http://open.localhost:19444']}};
     await writeFile(file(port),JSON.stringify(cfg),{mode:0o600});
   }

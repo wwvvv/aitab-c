@@ -21,6 +21,15 @@ export function checkProductionConfig(config) {
   }
   inspect(config, 'config');
   checkAccessConfig(config);
+  const namespaces = new Set();
+  for (const name of ['RUNTIME_RATE_LIMITER', 'PUBLIC_PROXY_LIMITER']) {
+    const bindings = (config.ratelimits ?? []).filter(binding => binding.name === name);
+    const id = bindings[0]?.namespace_id;
+    if (bindings.length !== 1 || typeof id !== 'string' || !/^[1-9]\d*$/.test(id) || namespaces.has(id)) {
+      throw Error(`生产限流绑定 ${name} 需要独立的十进制 namespace_id`);
+    }
+    namespaces.add(id);
+  }
   for (const key of ['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD_TAG']) {
     if (!config.vars?.[key]?.trim()) throw Error(`生产配置缺少 ${key}`);
   }
