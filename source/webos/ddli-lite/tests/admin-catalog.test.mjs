@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {createWebsites} from '../src/websites.mjs';
 import {parseAdminWebsiteQuery} from '../src/website-contract.mjs';
 import {createAdminHandler} from '../src/admin-handler.mjs';
-import {filterUsers} from '../../../admin/apps/web-antd/src/views/ddli/user-filter.ts';
 
 test('admin website queries validate independent filters and bounded pagination',()=>{
  assert.deepEqual(parseAdminWebsiteQuery(new URLSearchParams()),{q:'',category:'',status:'all',page:1,pageSize:20});
@@ -36,11 +35,3 @@ test('admin GET passes website query parameters without changing public or write
  assert.deepEqual((await response.json()).data,{items:[],total:0,page:1,pageSize:20});
 });
 
-test('user filters match username or nickname, combine status, include enabled administrators and preserve rows',()=>{
- const users=[{username:'Admin',nickname:'站长',disabled:false,administrator:true},{username:'friend',nickname:'学习伙伴',disabled:true},{username:'demo',nickname:'朋友',disabled:false}];
- assert.deepEqual(filterUsers(users,'ADMIN','normal'),[users[0]]);
- assert.deepEqual(filterUsers(users,'伙伴','disabled'),[users[1]]);
- assert.deepEqual(filterUsers(users,'friend','normal'),[]);
- assert.deepEqual(filterUsers(users,'','normal'),[users[0],users[2]]);
- assert.deepEqual(filterUsers(users,'','all'),users);assert.equal(users.length,3);
-});

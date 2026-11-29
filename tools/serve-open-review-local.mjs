@@ -13,7 +13,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const docker=process.argv[2]==='--docker-preview';
 const local=path.join(root,docker?'runtime/local-preview':'runtime/s6-desktop-verify');
 const tlsDir=path.join(local,'open-tls');
-const dist=path.join(root,'artifacts/open-review');
+const dist=path.join(root,docker?'artifacts/local-preview-web/public/dashboard':'artifacts/open-review/dashboard');
 const origin='http://open.localhost:19444',team='127.0.0.1:19445';
 const email=process.env.AITAB_LOCAL_REVIEWER_EMAIL,password=process.env.AITAB_LOCAL_REVIEWER_PASSWORD;
 if(!/^qa-review-[a-f0-9]+@example\.invalid$/.test(email||'')||!password||password.length<32)throw Error('Dedicated local reviewer required');
@@ -35,7 +35,8 @@ const mimes={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'
 const env={...proxy.env,HYPERDRIVE_DIRECT:{connectionString:pg.href},APP_ORIGIN:'http://localhost:19442',APP_RUNTIME_DOMAIN:'http://127.0.0.1:19443',CORS_ADMIN_ORIGINS:[origin],ACCESS_TEAM_DOMAIN:team,ACCESS_AUD_TAG:aud,ASSETS:{async fetch(request){
   const pathname=decodeURIComponent(new URL(request.url).pathname);
   if(pathname.includes('\\')||pathname.includes('\0')||pathname.includes(':'))return new Response(null,{status:404});
-  const file=path.resolve(dist,'.'+(pathname==='/'?'/index.html':pathname));
+  if(!pathname.startsWith('/dashboard/'))return new Response(null,{status:404});
+  const file=path.resolve(dist,pathname==='/dashboard/'?'index.html':'.'+pathname.slice('/dashboard'.length));
   if(!file.startsWith(dist+path.sep))return new Response(null,{status:404});
   try{if(!(await realpath(file)).startsWith(await realpath(dist)+path.sep))return new Response(null,{status:404});return new Response(request.method==='HEAD'?null:await readFile(file),{headers:{'Content-Type':mimes[path.extname(file)]||'application/octet-stream'}});}catch{return new Response(null,{status:404});}
 }}};
@@ -52,7 +53,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.url==='/local-login'&&req.method==='POST'){
       const form=new URLSearchParams(body.toString());
       if(req.headers.origin!==origin||form.get('email')!==email||!timingSafeEqual(passwordDigest,createHash('sha256').update(form.get('password')||'').digest())){res.writeHead(403).end();return;}
-      session=randomBytes(32).toString('base64url');expires=Date.now()+15*60000;res.writeHead(303,{'Set-Cookie':`open_qa=${session}; Path=/; HttpOnly; SameSite=Strict; Max-Age=900`,Location:'/'}).end();return;
+      session=randomBytes(32).toString('base64url');expires=Date.now()+15*60000;res.writeHead(303,{'Set-Cookie':`open_qa=${session}; Path=/; HttpOnly; SameSite=Strict; Max-Age=900`,Location:'/dashboard/'}).end();return;
     }
     const headers=new Headers();for(const name of ['origin','content-type','sec-fetch-site','x-csrf-token'])if(typeof req.headers[name]==='string')headers.set(name,req.headers[name]);
     if(session&&Date.now()<expires&&req.headers.cookie?.split(';').some(x=>x.trim()==='open_qa='+session))headers.set('Cf-Access-Jwt-Assertion',assertion());

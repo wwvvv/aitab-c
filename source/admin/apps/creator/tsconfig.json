@@ -7,8 +7,8 @@
     "moduleResolution": "Bundler",
     "ignoreDeprecations": "6.0",
     "paths": {
-      "ant-design-vue": ["../web-antd/node_modules/ant-design-vue"],
-      "vue": ["../web-antd/node_modules/vue"],
+      "ant-design-vue": ["../dashboard/node_modules/ant-design-vue"],
+      "vue": ["../dashboard/node_modules/vue"],
       "qrcode": ["../../packages/effects/common-ui/node_modules/@types/qrcode/index.d.ts"]
     },
     "lib": ["ES2022", "DOM"],

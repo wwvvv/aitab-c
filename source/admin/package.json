@@ -25,9 +25,9 @@
   },
   "type": "module",
   "scripts": {
-    "build": "pnpm --filter @vben/web-antd build",
-    "dev": "pnpm --filter @vben/web-antd dev",
-    "typecheck": "pnpm --filter @vben/web-antd typecheck"
+    "build": "pnpm --filter @aitab/dashboard build",
+    "dev": "pnpm --filter @aitab/dashboard dev",
+    "typecheck": "pnpm --filter @aitab/dashboard typecheck"
   },
   "dependencies": {
     "sortablejs": "catalog:"

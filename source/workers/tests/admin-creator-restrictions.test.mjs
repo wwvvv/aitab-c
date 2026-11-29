@@ -10,7 +10,7 @@ const SECRET = 'admin-creator-csrf-secret-'.repeat(2);
 const CSRF = csrfFor(SUBJECT, SECRET);
 const ORIGIN = 'https://open.aitab.de';
 const ENV = {ACCESS_TEAM_DOMAIN: 'aitab.cloudflareaccess.com', ACCESS_AUD_TAG: 'aud', APP_ORIGIN: ORIGIN, CORS_ADMIN_ORIGINS: [ORIGIN]};
-const ADMIN = {id: 'admin-1', memberId: 'member-admin-1', roles: ['platform_admin']};
+const ADMIN = {id: 'admin-1', roles: ['platform_admin']};
 const PATH = '/open/api/v1/creators/';
 
 function setup({actor = ADMIN, deny = false} = {}) {
@@ -77,7 +77,7 @@ test('platform admin can ban or revoke qualification through audited, CSRF-prote
     assert.equal(calls.restrictions.length, 1);
     assert.deepEqual(calls.restrictions[0], {
       env: ENV, memberId: 'target-member', action,
-      actorId: 'member-admin-1', requestId: calls.restrictions[0].requestId, reason: 'policy breach',
+      actorId: ADMIN.id, requestId: calls.restrictions[0].requestId, reason: 'policy breach',
     });
   }
 });

@@ -14,7 +14,7 @@
 |---|---|
 | 桌面、应用中心 | <http://localhost:19442/>；在「用户中心」登录，点「添加图标」，找到计数器并添加，回桌面点图标 |
 | 创作者上传 | <http://localhost:19442/creator/#/apps/example.counter/upload>；先在同一浏览器的桌面登录创作者 |
-| open 审核与发布 | <http://open.localhost:19444/local-login>；本地审核员登录后进入「待审核」或「发布与回退」 |
+| 审核与发布后台 | <http://open.localhost:19444/local-login> 登录后进入 <http://open.localhost:19444/dashboard/>。菜单按审核员的实际角色显示。 |
 | API（与桌面同源） | <http://localhost:19442/healthz>、<http://localhost:19442/api/v1/catalog/apps> |
 | 应用运行域 | `http://127.0.0.1:19443/example.counter/1.0.1/`；只在桌面 iframe 内运行，直接打开不是启动方式 |
 

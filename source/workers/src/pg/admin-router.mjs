@@ -23,6 +23,7 @@ import {
 } from './publication.mjs';
 import {restrictCreator} from './creator-agreement.mjs';
 import {getAppCapabilities, setAppCapabilities} from './runtime-capabilities.mjs';
+import {withClient} from '../db/pg.mjs';
 
 const creatorRestriction = async (ctx, action) => {
   const memberId = ctx.body?.memberId;
@@ -37,7 +38,7 @@ const creatorRestriction = async (ctx, action) => {
     ...(await ctx.creatorRestrictions.restrictCreator(ctx.env, {
       memberId: memberId.trim(),
       action,
-      actorId: ctx.actor.memberId,
+      actorId: ctx.actor.id,
       requestId: ctx.requestId,
       reason: reason.trim(),
     })),
@@ -82,6 +83,14 @@ const ROUTES = [
   ['GET', '/open/api/v1/session', 'admin.session.read', async (ctx) => ({
     actor: ctx.actor, roles: ROLES, csrfToken: ctx.csrfToken,
     requestId: ctx.requestId,
+  })],
+  ['GET', '/open/api/v1/overview', 'admin.dashboard.read', ctx => withClient(ctx.env, async client => {
+    const {rows:[counts]}=await client.query(`SELECT
+      (SELECT count(*)::int FROM aitab_lite.catalog_releases WHERE status IN ('submitted','in_review')) AS pending,
+      (SELECT count(DISTINCT app_id)::int FROM aitab_lite.catalog_releases WHERE status='published') AS published`);
+    const {rows:events}=await client.query(`SELECT action,resource_id AS target,result,created_at AS time FROM aitab_lite.audit_events
+      WHERE actor_id=$1 AND action NOT IN ('admin.session.read','admin.dashboard.read') ORDER BY id DESC LIMIT 20`,[ctx.actor.id]);
+    return {...counts,events};
   })],
 
   // Registration switch. Reads require the permission too, so the value does

@@ -19,6 +19,7 @@ export const ROLES = Object.freeze([
 // operation -> roles allowed to perform it. Absence means nobody.
 const PERMISSIONS = Object.freeze({
   'admin.session.read': ['platform_admin', 'app_reviewer', 'operations', 'support', 'finance'],
+  'admin.dashboard.read': ['platform_admin', 'app_reviewer', 'operations'],
   'admin.audit.read': ['platform_admin', 'operations'],
   'admin.role.grant': ['platform_admin'],
   'admin.role.revoke': ['platform_admin'],

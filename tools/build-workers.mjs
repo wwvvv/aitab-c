@@ -158,6 +158,7 @@ console.log('Desktop duplicate chunks:',await dedupeDesktopChunks(path.join(stag
 const limits=JSON.parse(await readFile(new URL('./desktop-budget.json',import.meta.url),'utf8'));
 console.log('Desktop gzip budget:',await desktopBudget(path.join(stage,'public'),limits));
 console.log('Desktop content-addressed files:',await fingerprintDesktop(path.join(stage,'public')));
+await buildCreator({configFile:path.join(root,'source/admin/apps/dashboard/vite.config.ts'),build:{outDir:path.join(stage,'public/dashboard')}});
 await writeFile(path.join(stage,'build.json'),JSON.stringify({builtAt:new Date().toISOString(),sourceVersion:'2.3.31',product:'AiTab',version:productVersion,widgets:rows.widgets.length,webApps:rows.apps.length,websites:rows.websites?.length||0,wallpapers:rows.wallpapers?.length||0,assets:assets.size},null,2));
 const scanned=await checkPublicWidgetOutput(stage);
 console.log(`Public output scan: ${scanned} files; itab.link occurrences: 0`);

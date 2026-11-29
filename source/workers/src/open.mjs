@@ -15,6 +15,7 @@ export default {async fetch(request,env) {
     const actor=await resolveActor(env,await verifyAccessJwt({request,env}));
     if(!can(actor.roles,'admin.app.review')&&!can(actor.roles,'admin.publish.control')) return deny();
   } catch {return deny();}
+  if(url.pathname==='/dashboard/'||url.pathname==='/dashboard')url.pathname='/dashboard/index.html';
   const asset=await env.ASSETS.fetch(new Request(url,{method:request.method,redirect:'manual'}));
   const headers=new Headers(asset.headers);
   headers.set('Cache-Control','private, no-store');

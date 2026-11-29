@@ -38,7 +38,6 @@ services:
       - ../../webos/itab-probe/native-apps-contract.mjs:/work/source/webos/itab-probe/native-apps-contract.mjs:ro
       - ../../../artifacts/local-preview-web:/work/artifacts/local-preview-web:ro
       - ../../../artifacts/local-preview-web:/work/artifacts/workers:ro
-      - ../../../artifacts/open-review:/work/artifacts/open-review:ro
       - previewstate:/work/runtime/local-preview
     healthcheck:
       test: [CMD, node, tools/local-preview/health.mjs]

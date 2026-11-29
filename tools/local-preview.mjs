@@ -1,7 +1,6 @@
 import {mkdir, writeFile, readFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseEnv} from 'node:util';
@@ -35,10 +34,6 @@ if (action !== 'up') {
 } else {
   // Docker-backed Wrangler serves compiled browser assets. Build from the installed locks without registry access.
   for(const img of ['postgres:18.6-alpine','aitab-v3-workers:local']) run('docker',['image','inspect','--format','{{.Id}}',img],{capture:true});
-  const openDir = path.resolve('source/admin/apps/web-antd');
-  const openRequire = createRequire(path.join(openDir,'package.json'));
-  const vite = path.join(path.dirname(openRequire.resolve('vite/package.json')), 'bin/vite.js');
-  run(process.execPath,[vite,'build','--config','vite.open.config.ts','--mode','production'],{cwd:openDir});
   run(process.execPath,['tools/build-workers.mjs'],{env:{...process.env,AITAB_WORKERS_OUTPUT:'artifacts/local-preview-web'}});
   compose('up','-d','--wait','postgres');
   const container = compose('ps','-q','postgres');
