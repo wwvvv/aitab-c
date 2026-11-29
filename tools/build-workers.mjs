@@ -1,4 +1,5 @@
 import {buildCreatorGuide} from './build-creator-guide.mjs';
+import {buildPreviewGames} from './local-preview/game-packages.mjs';
 import {syncPackageSizeDocs} from './sync-package-size-docs.mjs';
 import {readFile,writeFile,mkdir,rename,readdir} from 'node:fs/promises';
 import path from 'node:path';
@@ -146,6 +147,7 @@ await mkdir(path.dirname(checker), {recursive: true});
 await bundle({entryPoints:[fileURLToPath(new URL('./aitab-check.mjs',import.meta.url))],outfile:checker,bundle:true,platform:'node',format:'esm',target:'node24',legalComments:'none'});
 await syncPackageSizeDocs();
 await buildCreatorGuide(root,path.dirname(checker));
+if(path.basename(out)==='local-preview-web')await buildPreviewGames(path.join(stage,'preview-games'));
 await writeFile(path.join(stage,'public/_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n/admin/*\n  Cache-Control: no-store\n');
 const fontCss=path.join(stage,'public/webfont/index.css');
 await writeFile(fontCss,addFontDisplaySwap(await readFile(fontCss,'utf8')));

@@ -17,7 +17,7 @@ const categories=[['all','发现','sparkles'],['native','桌面组件','grid'],[
 const labels=new Map(categories.map(([id,label])=>[id,label]));
 const tags=app=>Array.isArray(app.tags)?app.tags:[];
 const tagLabel=tag=>labels.get(tag)||tag;
-const matchesCategory=(app,id)=>tags(app).some(tag=>tag.includes(id));
+const matchesCategory=(app,id)=>id==='game'?app.kind==='game':tags(app).some(tag=>tag.includes(id));
 const ratingLabel=stats=>stats.count?'★ '+stats.average.toFixed(1)+' / 5':'暂无评分';
 const summaryText=app=>app.summary||app.description.replace(/\*\*|##|\*|`/g,'').split('\n')[0]||tags(app).map(tagLabel).join(' · ');
 const kindLabel=app=>app.source==='public'?(app.kind==='game'?'游戏':'应用'):(app.kind==='native'?'原生组件':'网页应用');
@@ -278,7 +278,7 @@ export default {
   installed(){return collectAppCenterIds(this.navConfig);},
   installedComponents(){return collectAppCenterComponents(this.navConfig);},
   nativeItems(){return this.items.filter(app=>app.kind==='native');},
-  availableCategories(){return categories.filter(([id])=>id==='all'||id==='native'||this.publicItems.some(app=>matchesCategory(app,id)));},
+  availableCategories(){return categories.filter(([id])=>['all','native','game'].includes(id)||this.publicItems.some(app=>matchesCategory(app,id)));},
   filtered(){
    const q=this.query.trim().toLowerCase();
    if(this.category==='mine'){
@@ -316,8 +316,8 @@ export default {
    try{await loadAppCenterCatalog();}catch{/* The catalog store exposes the retry state. */}
   },
   async refreshPublicCatalog({append=false,page=1}={}){
-   const tag=this.browseMode()&&this.category!=='all'?this.category:'';
-   try{const data=await loadAppCenterPublicCatalog({page,pageSize:this.publicPageSize,query:this.query.trim(),tag,append});
+   const game=this.category==='game',tag=this.browseMode()&&!game&&this.category!=='all'?this.category:'';
+   try{const data=await loadAppCenterPublicCatalog({page,pageSize:this.publicPageSize,query:this.query.trim(),kind:game?'game':'',tag,append});
     if(this.centerUnmounted)return;
     this.publicPage=data.page;this.publicTotal=data.total;
     if(this.browseMode()&&!this.availableCategories.some(([id])=>id===this.category))this.category='all';

@@ -1,5 +1,5 @@
 import {createRequire} from 'node:module';
-import {readFile} from 'node:fs/promises';
+import {readFile,readdir} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {hashPassword} from '../../source/workers/src/security/argon2.mjs';
 import {buildZip} from '../p8-package.mjs';
@@ -46,6 +46,23 @@ try {
     if(v!==version)continue;
     if(['candidate','submitted'].includes(release.status)) await decideReview(env,{releaseId,reviewerId,input:{decision:'approve',reason:'本地预览样例',deviceEvidence:[{device:'desktop',passed:true}],checklist:{1:true,2:true,3:true,4:true,6:true,7:true,8:true}}});
     if(['candidate','submitted','approved'].includes(release.status)) await publishRelease(env,{actorId:reviewerId,releaseId});
+  }
+  const gamesDir='/work/artifacts/local-preview-web/preview-games';
+  for(const file of (await readdir(gamesDir)).sort()){
+    const buffer=await readFile(`${gamesDir}/${file}`);
+    const entry=readZipDirectory(buffer).files.find(item=>item.name==='aitab.manifest.json');
+    const game=JSON.parse(readZipEntry(buffer,entry));
+    if(game.kind!=='game'||file!==`${game.appId}.zip`)throw Error('Unexpected preview game package');
+    await client.query("INSERT INTO aitab_lite.catalog_apps(app_id,kind,name,summary,developer_id,status,visibility) VALUES($1,'game',$2,$2,$3,'draft','public') ON CONFLICT DO NOTHING",[game.appId,game.name,actorId]);
+    const {rows:[existing]}=await client.query('SELECT release_id AS "releaseId",status,artifact_hash AS "artifactHash" FROM aitab_lite.catalog_releases WHERE app_id=$1 AND version=$2 AND channel=$3',[game.appId,game.version,'stable']);
+    const release=existing??await createCandidate(env,{actorId,input:{appId:game.appId,version:game.version}});
+    const {releaseId}=release;
+    if(release.status==='candidate'){
+      if(!release.artifactHash)await uploadPackage(env,{actorId,releaseId,buffer,requestId:randomUUID()});
+      await submitForReview(env,{actorId,releaseId});
+    }
+    if(['candidate','submitted'].includes(release.status))await decideReview(env,{releaseId,reviewerId,input:{decision:'approve',reason:'本地桌面游戏预览',deviceEvidence:[{device:'desktop',passed:true}],checklist:{1:true,2:true,3:true,4:true,5:true,6:true,7:true,8:true}}});
+    if(['candidate','submitted','approved'].includes(release.status))await publishRelease(env,{actorId:reviewerId,releaseId});
   }
   console.log('Local accounts, agreement, counter and review queue ready');
 } finally {await proxy.dispose();await client.end();}
