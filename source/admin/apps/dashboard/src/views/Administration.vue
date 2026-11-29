@@ -8,7 +8,7 @@ import {api,session} from '../session';
 const route=useRoute();const roles=computed(()=>route.path==='/roles');const error=ref('');
 const receipt=ref('');
 const [RoleForm]=useVbenForm({schema:[{fieldName:'memberId',label:'成员 ID',component:'Input',rules:'required'},{fieldName:'role',label:'角色',component:'Select',rules:'required',componentProps:{options:(session.value?.roles??[]).map(value=>({value,label:value}))}},{fieldName:'operation',label:'操作',component:'Select',rules:'required',componentProps:{options:[{value:'POST',label:'授予角色'},{value:'DELETE',label:'撤销角色'}]}}],handleSubmit:values=>confirmChange(values,true)});
-const creatorActions=[{value:'ban',label:'封禁创作者'},{value:'unban',label:'解除封禁'},{value:'revoke',label:'撤销创作者资格'}];
+const creatorActions=[{value:'ban',label:'封禁创作者'},{value:'unban',label:'解除封禁（仅限最近一次操作为封禁）'},{value:'revoke',label:'撤销创作者资格'}];
 const [CreatorForm]=useVbenForm({schema:[{fieldName:'memberId',label:'创作者成员 ID',component:'Input',rules:'required'},{fieldName:'reason',label:'原因',component:'Textarea',rules:'required'},{fieldName:'operation',label:'操作',component:'Select',rules:'required',componentProps:{options:creatorActions}}],handleSubmit:values=>confirmChange(values,false)});
 function confirmChange(values:Record<string,any>,role:boolean){
  const {operation,...body}=values;const label=role?(operation==='POST'?'授予角色':'撤销角色'):creatorActions.find(a=>a.value===operation)?.label;

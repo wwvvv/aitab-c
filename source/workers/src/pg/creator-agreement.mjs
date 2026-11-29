@@ -100,15 +100,22 @@ export async function createCreatorApp(env, {actorId, input = {}}) {
 export async function hashCreatorAgreement(content) {
   return createHash('sha256').update(content, 'utf8').digest('hex');
 }
+async function requireLatestBan(client, memberId) {
+  const result=await client.query(`SELECT action FROM aitab_lite.audit_events
+    WHERE resource_type='creator' AND resource_id=$1 AND action IN ('creator.ban','creator.unban','creator.revoke')
+    AND result='allow' ORDER BY id DESC LIMIT 1`, [memberId]);
+  if(result.rows[0]?.action!=='creator.ban')throw reject(409,'最近一次操作为封禁时才可解封','CREATOR_NOT_BANNED');
+}
 export async function restrictCreator(env, {memberId, action, actorId, requestId, reason}) {
   if (!['ban', 'unban', 'revoke'].includes(action) || !memberId || !actorId) throw reject(400, '请求参数不正确', 'BAD_REQUEST');
   return using(env, async (client) => {
     await client.query('BEGIN');
     try {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',[memberId]);
+      if(action==='unban')await requireLatestBan(client,memberId);
       const result = action==='unban' ? await client.query(`UPDATE aitab_lite.creator_qualification q
         SET restricted=false,restricted_at=NULL,restricted_by=NULL,restriction_reason=NULL
-        WHERE member_id=$1 AND restricted AND (SELECT action FROM aitab_lite.audit_events
-          WHERE resource_type='creator' AND resource_id=q.member_id AND action IN ('creator.ban','creator.revoke') ORDER BY id DESC LIMIT 1)='creator.ban'
+        WHERE member_id=$1 AND restricted
         RETURNING member_id,restricted,restricted_at`,[memberId]) : await client.query(`INSERT INTO aitab_lite.creator_qualification(member_id,restricted,restricted_at,restricted_by,restriction_reason)
         VALUES ($1,true,now(),$2,$3) ON CONFLICT(member_id) DO UPDATE SET restricted=true,restricted_at=now(),restricted_by=EXCLUDED.restricted_by,restriction_reason=EXCLUDED.restriction_reason
         RETURNING member_id,restricted,restricted_at`, [memberId, actorId, String(reason || action).slice(0,500)]);

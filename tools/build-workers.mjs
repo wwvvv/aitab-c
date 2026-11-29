@@ -149,6 +149,7 @@ await syncPackageSizeDocs();
 await buildCreatorGuide(root,path.dirname(checker));
 if(path.basename(out)==='local-preview-web')await buildPreviewGames(path.join(stage,'preview-games'));
 await writeFile(path.join(stage,'public/_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n/admin/*\n  Cache-Control: no-store\n');
+const {fingerprintCreator}=await import('./fingerprint-creator.mjs');
 const fontCss=path.join(stage,'public/webfont/index.css');
 await writeFile(fontCss,addFontDisplaySwap(await readFile(fontCss,'utf8')));
 console.log('Desktop WebP:',JSON.stringify(mediaReport));
@@ -158,6 +159,7 @@ console.log('Desktop duplicate chunks:',await dedupeDesktopChunks(path.join(stag
 const limits=JSON.parse(await readFile(new URL('./desktop-budget.json',import.meta.url),'utf8'));
 console.log('Desktop gzip budget:',await desktopBudget(path.join(stage,'public'),limits));
 console.log('Desktop content-addressed files:',await fingerprintDesktop(path.join(stage,'public')));
+await fingerprintCreator(path.join(stage,'public/creator'));
 await buildCreator({configFile:path.join(root,'source/admin/apps/dashboard/vite.config.ts'),build:{outDir:path.join(stage,'public/dashboard')}});
 await writeFile(path.join(stage,'build.json'),JSON.stringify({builtAt:new Date().toISOString(),sourceVersion:'2.3.31',product:'AiTab',version:productVersion,widgets:rows.widgets.length,webApps:rows.apps.length,websites:rows.websites?.length||0,wallpapers:rows.wallpapers?.length||0,assets:assets.size},null,2));
 const scanned=await checkPublicWidgetOutput(stage);

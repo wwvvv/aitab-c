@@ -92,4 +92,27 @@ test('worker snapshot JSON is available only through internal asset bindings',as
  }
 });
 
+test('creator routes serve private HTML and only complete fingerprints are immutable', async () => {
+  const {env} = environment();
+  for (const route of ['index.html','preview/ticket','apps/example.counter/upload','apps/example.counter/releases/rel-example.counter-1.0.3-stable','home','agreement']) {
+    env.ASSETS.fetch = async req => {
+      assert.equal(new URL(req.url).pathname, '/creator/index.html');
+      return new Response('Creator', {headers:{ETag:'old'}});
+    };
+    const response = await handleRequest(request('/creator/' + route), env, {});
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    assert.equal(response.headers.get('etag'), null);
+  }
+  env.ASSETS.fetch = async () => new Response('asset');
+  for (const [file, expected] of [
+    [`sha256-${'a'.repeat(64)}.js`, 'public, max-age=31536000, immutable'],
+    ['vben~bootstrap-Ab0123_x.js', 'no-cache'], ['plain.css', 'no-cache'],
+    [`sha256-${'a'.repeat(63)}.css`, 'no-cache'],
+  ]) {
+    const response = await handleRequest(request('/creator/assets/' + file), env, {});
+    assert.equal(response.headers.get('cache-control'), expected, file);
+  }
+});
+
 

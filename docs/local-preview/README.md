@@ -30,3 +30,7 @@
 桌面和 Creator 共用登录会话，切换角色先退出，或使用两个浏览器配置文件。open 使用独立的本地登录与签名验证。不要将 `localhost` 和 `127.0.0.1` 互换。PG、JWKS 均不对宿主发布端口，没有 D1 或真实 AI 绑定。阅读器、相册和图床目前已下线；天气、热搜等公开小组件需要 Worker 出网，上游故障时可能暂不可用。
 
 配置：`source/container/local-preview/docker-compose.yml`。截图目录：`runtime/local-preview-shots/`（仅本地）。
+
+Creator 的 HTML（含 `/creator/index.html` 和 `/creator/preview/:id`）使用 `private, no-store`。Worker 构建在引用改写后对最终文件字节计算完整 SHA-256，只有 `/creator/assets/sha256-<64 个小写十六进制字符>` 下匹配的 JS、CSS、SVG、WOFF 或 WOFF2 文件名才使用 `public, max-age=31536000, immutable`。循环依赖及依赖它们的分块保留 Vite 短文件名，使用 `no-cache` 重新验证。身份与票据 API 继续使用 `no-store`。
+
+壁纸上游 `t.alcy.cc` 的取舍待 Aco 决定。

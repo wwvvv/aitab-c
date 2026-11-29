@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {csrfFor} from '../../webos/ddli-api/src/lib/contracts.mjs';
 import {createAdminApi} from '../src/pg/admin-router.mjs';
 import {can, rolesFor} from '../src/pg/rbac.mjs';
+import {Client} from 'pg';
+import {restrictCreator} from '../src/pg/creator-agreement.mjs';
 
 const ACCESS = 'access-assertion-' + 'a'.repeat(24);
 const SUBJECT = 'access-subject-creator-test';
@@ -118,4 +120,27 @@ test('publish, rollback, role and restriction mutations require CSRF before disp
     assert.equal(response.status,403,`${method} ${path}`);
     assert.deepEqual(calls.operations,[]);
   }
+});
+
+test('unban accepts only a latest ban and never clears a revoked qualification', async t => {
+  const events=[];
+  let restricted=false;
+  t.mock.method(Client.prototype,'connect',async()=>{});
+  t.mock.method(Client.prototype,'end',async()=>{});
+  t.mock.method(Client.prototype,'query',async(sql, args)=>{
+    if(sql.startsWith('SELECT action')) return {rows:events.slice(-1).map(action=>({action}))};
+    if(sql.startsWith('INSERT INTO aitab_lite.audit_events')) events.push(args[1]);
+    if(sql.startsWith('INSERT INTO aitab_lite.creator_qualification')) restricted=true;
+    if(sql.startsWith('UPDATE aitab_lite.creator_qualification')) restricted=false;
+    return {rowCount:1,rows:[{restricted}]};
+  });
+  const env={HYPERDRIVE_DIRECT:{connectionString:'postgres://localhost/test'}};
+  const apply=action=>restrictCreator(env,{action,memberId:'creator',actorId:'admin'});
+  await assert.rejects(apply('unban'),{status:409});
+  await apply('ban'); await apply('revoke');
+  await assert.rejects(apply('unban'),{status:409});
+  assert.equal(restricted,true);
+  await apply('ban'); await apply('unban');
+  await assert.rejects(apply('unban'),{status:409});
+  assert.deepEqual(events,['creator.ban','creator.revoke','creator.ban','creator.unban']);
 });

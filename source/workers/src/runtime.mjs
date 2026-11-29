@@ -150,7 +150,7 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  }
  if(path==='/creator')return Response.redirect(origin+'/creator/',308);
  if(path==='/creator/')url.pathname='/creator/index.html';
- else if(/^\/creator\/preview\/[A-Za-z0-9_-]+$/.test(path))url.pathname='/creator/index.html';
+ else if(/^\/creator\/(?:home|agreement|preview\/[A-Za-z0-9_-]+|apps\/[a-z0-9.-]+\/(?:upload|status|releases\/[A-Za-z0-9._-]+))$/.test(path))url.pathname='/creator/index.html';
  if(path==='/')url.pathname='/newtab.html';
  const assetRequest=new Request(url,request);
  const desktopDocument=['/newtab.html','/index.html','/app.html'].includes(url.pathname);
@@ -164,9 +164,13 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
   const headers=new Headers(served.headers);
   headers.delete('ETag');headers.delete('Last-Modified');headers.set('Cache-Control',creatorDocument?'private, no-store':'private, no-cache');
   served=new Response(served.body,{status:served.status,headers});
- }else if(served.status===200&&(/^\/(?:chunks|aitab-assets|webfont)\/sha256-[a-f0-9]{64}\.(?:js|webp|woff2?)$/.test(path)||/^\/creator\/assets\/[\w.-]+-[\w-]{8}\.(?:js|css|svg|woff2?)$/.test(path))){ 
+ }else if(served.status===200&&(/^\/(?:chunks|aitab-assets|webfont)\/sha256-[a-f0-9]{64}\.(?:js|webp|woff2?)$/.test(path)||/^\/creator\/assets\/sha256-[a-f0-9]{64}\.(?:js|css|svg|woff2?)$/.test(path))){
   const headers=new Headers(served.headers);
   headers.set('Cache-Control','public, max-age=31536000, immutable');
+  served=new Response(served.body,{status:served.status,headers});
+ }else if(path.startsWith('/creator/assets/')){
+  const headers=new Headers(served.headers);
+  headers.set('Cache-Control','no-cache');
   served=new Response(served.body,{status:served.status,headers});
  }
  return clearsLegacyCredential?expireLegacySession(served,base.protocol==='https:'):served;
