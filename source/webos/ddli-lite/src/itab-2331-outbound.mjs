@@ -20,10 +20,21 @@ const replacements={
   ['if(!localStorage.getItem("showAddIconFlag")){localStorage.setItem("showAddIconFlag","true");const e=["aitab://add","aitab://store"],t=(i=[])=>i.some(i=>e.includes(i.url)||t(i.children));l.value.forEach(e=>{if(!t(e.children)){const t={id:Math.random().toString(36).substring(2),url:"aitab://add",type:"icon",name:"添加图标",src:"/aitab-assets/c22d3405864de7b9ca400291475509a0.svg",size:"1x1",backgroundColor:"#ffffff"};ie(t),e.children.push(t)}})}delete L.value.icon.showAddIcon',''],
  ],
 };
+const installVersionCheck=/if\(t===chrome\.runtime\.OnInstalledReason\.INSTALL[^{}]*?[\s\S]*?return fetch\("https:\/\/base\.itab\.link\/itab\/version"\)[\s\S]*?;(?=localStorage\.removeItem\("use-chrome-search"\))/;
+export function removeInstallVersionCheck(file,text){
+ if(file!=='stocksCache-Bg9B71aN.js'||!text.includes('https://base.itab.link/itab/version'))return text;
+ if(!installVersionCheck.test(text))throw Error('ITAB_VERSION_CHECK_SEAM_CHANGED');
+ return text.replace(installVersionCheck,'');
+}
 export function removeBuiltInItabLinks(file,text){
  for(const [from,to] of [...(removals[file]||[]).map(from=>[from,'']),...(replacements[file]||[])]){
   if(text.split(from).length!==2)throw Error(`ITAB_OUTBOUND_SEAM_CHANGED: ${file}`);
   text=text.replace(from,()=>to);
  }
  return text;
+}
+export function rewriteLocalMediaParameters(file,text){
+ text=text.replaceAll('x-oss-process','variant');
+ if(file==='stock-BL-gP8Ua7.js')text=text.replace('params:{secids:t}','params:{symbols:t}');
+ return text.replaceAll('referrerpolicy:"no-referrer"','referrerpolicy:"same-origin"');
 }

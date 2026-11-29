@@ -31,6 +31,7 @@ services:
     volumes:
       - ../../../tools:/work/tools:ro
       - ../../workers/src:/work/source/workers/src:ro
+      - ../../workers/wrangler.jsonc:/work/source/workers/wrangler.jsonc:ro
       - ../../workers/assets:/work/source/workers/assets:ro
       - ../../webos/ddli-lite/src:/work/source/webos/ddli-lite/src:ro
       - ../../webos/ddli-api/src/lib:/work/source/webos/ddli-api/src/lib:ro

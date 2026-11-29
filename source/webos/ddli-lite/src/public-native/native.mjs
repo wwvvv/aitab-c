@@ -6,14 +6,14 @@ import { nativeVersionQuery, validNativeVersion } from './native-settings-contra
 import { NATIVE_PREVIEW_PATHS, nativePreviewQuery, validNativePreviewResponse } from './native-preview-contract.mjs'
 import { NATIVE_EXCHANGE_PATHS, nativeExchangeQuery, validNativeExchangeResponse } from './native-exchange-contract.mjs'
 import { nativeStockKlineQuery, validNativeStockKlineResponse } from './native-stock-kline-contract.mjs'
-export function createNativePublic({fetchImpl=globalThis.fetch,clock=globalThis.Date}={}) {
+export function createNativePublic({fetchImpl=globalThis.fetch,clock=globalThis.Date,providerOrigin='https://base.itab.link'}={}) {
   const PUBLIC_ONLY=true,Date=clock;
   const fetch=(input,options)=>{
     const url=new URL(input);
-    if(url.origin!=='https://base.itab.link'||url.username||url.password||url.hash||!(PUBLIC_ENDPOINTS.has(url.pathname)||['/wallpaper/video/list','/wallpaper/list','/website/list'].includes(url.pathname)))throw Error('PUBLIC_TRANSPORT_REJECTED');
+    if(url.protocol!=='https:'||url.origin!==providerOrigin||url.username||url.password||url.hash||!(PUBLIC_ENDPOINTS.has(url.pathname)||['/wallpaper/video/list','/wallpaper/list','/website/list'].includes(url.pathname)))throw Error('PUBLIC_TRANSPORT_REJECTED');
     return fetchImpl(url.href,{...options,method:'GET',headers:{Accept:'application/json'},redirect:'error',credentials:'omit',cache:'no-store'});
   };
-const PUBLIC_ORIGIN = 'https://base.itab.link'
+const PUBLIC_ORIGIN = providerOrigin
 const PUBLIC_ENDPOINTS = new Set([
   '/api/bing', '/yiyan/random', '/yiyan/info',
   '/todayShici', '/tg/app/add', '/calendar/getHoliday',

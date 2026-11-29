@@ -2,7 +2,8 @@ import {buildCreatorGuide} from './build-creator-guide.mjs';
 import {syncPackageSizeDocs} from './sync-package-size-docs.mjs';
 import {readFile,writeFile,mkdir,rename,readdir} from 'node:fs/promises';
 import path from 'node:path';
-import {removeBuiltInItabLinks} from '../source/webos/ddli-lite/src/itab-2331-outbound.mjs';
+import {removeInstallVersionCheck,rewriteLocalMediaParameters} from '../source/webos/ddli-lite/src/itab-2331-outbound.mjs';
+import {checkPublicWidgetOutput} from './check-public-widget-output.mjs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {buildItab2331Assets,isItab2331PublicAsset} from '../source/webos/ddli-lite/src/itab-2331.mjs';
@@ -37,13 +38,7 @@ const built=icons.mirror.rewriteAssets(await buildItab2331Assets({directory,inve
 // Runtime CDN references use the restricted same-origin gateway; path validation
 // and the remote host are enforced by the Worker handler.
 const livePrefix='/aitab-assets/live/';
-const toLive=text=>text.replace(/https?:\/\/files\.itab\.link\/([^"'`\s\\)#<>]+)/g,(whole,rest)=>{
- // A template slot is a path assembled at run time (an uploaded icon name, for
- // example). The gateway still checks its first segment, so send it there too.
- if(rest.startsWith('${'))return livePrefix+rest;
- if(rest.endsWith('/')||!rest.includes('/')||rest.startsWith('itabcrx/'))return whole;
- return livePrefix+rest;
-});
+const toLive=text=>text.replace(/https?:\/\/files\.itab\.link\//gi,livePrefix).replaceAll('x-oss-process','variant');
 // The palette helper only looks at media it recognises. Teach it the same-origin
 // form, so a local wallpaper still gets its accent colour without an off-site call.
 const paletteAlias=['["files.codelife.cc","files.itab.link"]','["files.codelife.cc","files.itab.link","/aitab-assets/live/"]'];
@@ -57,26 +52,27 @@ const bingPicture=[/https?:\/\/cn\.bing\.com\/(?:\/?)th([?#])/g,'/bing-assets/th
 // Rewrite every shipped text asset, then leave the manifest and hashes untouched.
 async function localizeShipped(dir){
  for(const entry of await readdir(dir,{withFileTypes:true})){
-  if(entry.name==='aitab-assets')continue;
+  // Mirrored payloads and Worker-only assets are also part of the output.
   const file=path.join(dir,entry.name);
   if(entry.isDirectory()){await localizeShipped(file);continue;}
-  if(!/\.(?:js|mjs|css|html|webmanifest)$/.test(entry.name)||file.endsWith(path.join('ddli.cn','desktop-icon-map.mjs')))continue;
+  if(!/\.(?:js|mjs|css|html|webmanifest|json|svg|map)$/i.test(entry.name))continue;
   const text=await readFile(file,'utf8');
-  const next=toLive(dir.endsWith(path.sep+'chunks')?removeBuiltInItabLinks(entry.name,text):text)
+  const chunkText=dir.endsWith(path.sep+'chunks')?removeInstallVersionCheck(entry.name,text):text;
+  const next=toLive(rewriteLocalMediaParameters(entry.name,chunkText))
    .replaceAll(paletteAlias[0],paletteAlias[1])
    .split(analyticsHost[0]).join(analyticsHost[1])
-   .replace(bingPicture[0],bingPicture[1]);
+   .replace(bingPicture[0],bingPicture[1])
+   .replaceAll(String.raw`^https:\/\/files\.itab\.link\/`,String.raw`^\/aitab-assets\/live\/`)
+   .replaceAll(String.raw`^https?:\/\/files\.itab\.link\/`,String.raw`^\/aitab-assets\/live\/`)
+   .replaceAll(String.raw`^https:\/\/[a-z]+\.itab\.link`,String.raw`^\/aitab-assets\/live`)
+   .replace(/(<meta name="referrer" content=")no-referrer(")/gi,'$1same-origin$2')
+   .replace(/(?:https?:)?\/\/(?:base|api|widget|extension|www)\.itab\.link\/?/gi,'/')
+   .replace(/(?:https?:)?\/\/itab\.link\/?/gi,'/')
+   .replace(/files\.itab\.link\/?/gi,livePrefix)
+   .replace(/itab\.link\/logo\//gi,'brand/logo/')
+   .replace(/\b(?:www\.)?itab\.link\b/gi,'iTab');
   if(next!==text)await writeFile(file,next);
  }
-}
-// The first-paint wallpaper layer runs before the app has migrated saved data,
-// so an address stored by an earlier build would still leave this site.
-async function patchInitWallpaper(file){
- const text=await readFile(file,'utf8');
- const before='let src = wallpaper.type == 2 ? wallpaper.thumb : (wallpaper.thumb || wallpaper.src);';
- if(text.split(before).length!==2)throw Error('INIT_WALLPAPER_SEAM_CHANGED');
- const after=before+'\n        if (typeof src === "string" && src.indexOf("https://files.itab.link/") === 0) src = "/aitab-assets/live/" + src.slice(24);';
- await writeFile(file,text.replace(before,()=>after));
 }
 const assets=new Map(built);
 for(const [name,bytes] of built){
@@ -114,7 +110,7 @@ const rows=catalogSeedRows(initialDesktop,snapshot,extra);
 const iconReplacements=Object.entries(nativeIconReplacements);
 const localize=text=>{
  for(const [from,to] of iconReplacements)text=text.replaceAll(from,to);
- return icons.mirror.localize(text).replaceAll('/__ddli/','/ddli.cn/');
+ return toLive(icons.mirror.localize(text.replaceAll('/__ddli/','/ddli.cn/'))).replaceAll('x-oss-process','variant');
 };
 const bundledCatalog=localize(JSON.stringify({widgets:rows.widgets,websites:rows.websites,wallpapers:rows.wallpapers}));
 const bundledDesktop=localize(JSON.stringify(initialDesktop));
@@ -126,13 +122,15 @@ const nativeCatalog={widgets:rows.widgets.map(({id,original,categories,recommend
 await writeFile(path.join(stage,'public/ddli.cn/app-center-native-catalog.json'),localize(JSON.stringify(nativeCatalog)));
 await writeFile(path.join(stage,'public/ddli.cn/app-icons.mjs'),await readFile(path.join(root,'source/webos/ddli-lite/src/app-icons.mjs')));
 // The worker maps outgoing JSON with this table; it has no file system of its own.
-await writeFile(path.join(stage,'icon-map.json'),icons.manifestBytes.toString('utf8'));
+const iconMap=Object.fromEntries(Object.entries(JSON.parse(icons.manifestBytes.toString('utf8'))).map(([url,name])=>[url.replace(/^https?:\/\/files\.itab\.link\//,'').replace(/([?&])x-oss-process=/g,'$1variant='),name]));
+const iconMapBytes=Buffer.from(JSON.stringify(iconMap));
+await writeFile(path.join(stage,'icon-map.json'),iconMapBytes);
 const workerAssets=path.join(stage,'public/__worker');
 await mkdir(workerAssets,{recursive:true});
 await writeFile(path.join(workerAssets,'public-catalog.json'),bundledCatalog);
 await writeFile(path.join(workerAssets,'default-desktop.json'),bundledDesktop);
 await writeFile(path.join(workerAssets,'large-assets.json'),JSON.stringify(largeAssets));
-await writeFile(path.join(workerAssets,'icon-map.json'),icons.manifestBytes);
+await writeFile(path.join(workerAssets,'icon-map.json'),iconMapBytes);
 await writeFile(path.join(stage,'large-assets.json'),JSON.stringify(largeAssets));
 const {build:buildCreator}=await import(pathToFileURL(creatorRequire.resolve('vite')).href);
 await buildCreator({configFile:path.join(root,'source/admin/apps/creator/vite.config.mjs'),build:{outDir:path.join(stage,'public/creator')}});
@@ -141,10 +139,11 @@ await mkdir(path.dirname(checker), {recursive: true});
 await bundle({entryPoints:[fileURLToPath(new URL('./aitab-check.mjs',import.meta.url))],outfile:checker,bundle:true,platform:'node',format:'esm',target:'node24',legalComments:'none'});
 await syncPackageSizeDocs();
 await buildCreatorGuide(root,path.dirname(checker));
-await writeFile(path.join(stage,'public/_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/admin/*\n  Cache-Control: no-store\n');
-await patchInitWallpaper(path.join(stage,'public/js/init.js'));
-await localizeShipped(path.join(stage,'public'));
+await writeFile(path.join(stage,'public/_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n/admin/*\n  Cache-Control: no-store\n');
+await localizeShipped(stage);
 await writeFile(path.join(stage,'build.json'),JSON.stringify({builtAt:new Date().toISOString(),sourceVersion:'2.3.31',product:'AiTab',version:productVersion,widgets:rows.widgets.length,webApps:rows.apps.length,websites:rows.websites?.length||0,wallpapers:rows.wallpapers?.length||0,assets:assets.size},null,2));
+const scanned=await checkPublicWidgetOutput(stage);
+console.log(`Public output scan: ${scanned} files; itab.link occurrences: 0`);
 try{await rename(out,out+'-previous-'+Date.now());}catch(error){if(error.code!=='ENOENT')throw error;}
 await rename(stage,out);
 console.log(JSON.stringify({built:true,output:out,widgets:rows.widgets.length,webApps:rows.apps.length,websites:rows.websites?.length||0,wallpapers:rows.wallpapers?.length||0}));

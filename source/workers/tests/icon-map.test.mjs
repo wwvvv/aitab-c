@@ -56,7 +56,7 @@ test('same-origin media gateways are not embeddable application documents',async
 });
 
 test('legacy uploaded icons bypass both proxy and browser caches', async () => {
-  const gateway = createLiveAssets({fetchImpl: async (_url, options) => {
+  const gateway = createLiveAssets({proxy:{files:'https://media.example',params:{variant:'resize'}},fetchImpl: async (_url, options) => {
     assert.equal(options.cache, 'no-store');
     return new Response('icon');
   }});
@@ -79,4 +79,23 @@ test('legacy brand URLs with resize queries use local AiTab images', async () =>
     assert.equal(response.status,302);
     assert.equal(response.headers.get('Location'),target);
   }
+});
+
+test('live media forwards only the configured transform, without credentials or redirects',async()=>{
+ const calls=[];
+ const gateway=createLiveAssets({proxy:{files:'https://media.example',params:{variant:'resize'}},
+  fetchImpl:async(url,options)=>{calls.push([new URL(url),options]);return new Response('ok')}});
+ const asset='https://web.example/aitab-assets/live/icons/sample.png';
+ for(const query of ['?token=hidden','?variant=unexpected','?variant=image/resize&variant=image/resize']){
+  assert.equal((await gateway(new Request(asset+query))).status,404);
+ }
+ const result=await gateway(new Request(asset+'?variant=image/resize,w_50',{headers:{Cookie:'fixture=yes'}}));
+ assert.equal(result.status,200);
+ assert.equal(calls.length,1);
+ const [[url,options]]=calls;
+ assert.equal(url.origin,'https://media.example');
+ assert.equal(url.searchParams.get('resize'),'image/resize,w_50');
+ assert.equal(options.redirect,'error');
+ assert.equal(options.credentials,'omit');
+ assert.equal(options.headers,undefined);
 });

@@ -57,3 +57,31 @@ test('non-snapshot wallpaper providers do not fall back upstream',async()=>{
  assert.equal(response.status,503);
  assert.equal(called,false);
 });
+
+test('public JSON localizes nested media and does not expose the provider transform parameter',async()=>{
+ const proxy={files:'https://files.example',params:{variant:'resize'}};
+ const handle=createPublicReads({origin,env:{...env,PUBLIC_PROXY:proxy},catalog:{
+  paths:new Set(['/wallpaper/random']),get:()=>({data:[{unusual:'https://files.example/wallpaper/a.jpg?resize=image/resize,w_80'}]})
+ }});
+ const response=await handle(new Request(origin+'/wallpaper/random'));
+ assert.deepEqual(await response.json(),{data:[{unusual:'/aitab-assets/live/wallpaper/a.jpg?variant=image/resize,w_80'}]});
+});
+
+test('location uses only the current edge request and reports unknown without coordinates',async()=>{
+ const handle=createPublicReads({origin,env,catalog:catalog(),fetchImpl:assert.fail});
+ const req=new Request(origin+'/api/getLocation');
+ assert.equal((await (await handle(req)).json()).data,null);
+ Object.defineProperty(req,'cf',{value:{city:'Paris',longitude:'2.35',latitude:'48.86'}});
+ const response=await handle(req);
+ assert.equal(response.headers.get('Cache-Control'),'private, no-store');
+ assert.equal((await response.json()).data.coords,'2.35,48.86');
+});
+
+test('the running Worker takes its public provider from its environment',async()=>{
+ const urls=[];
+ const handle=createPublicReads({origin,env:{...env,PUBLIC_PROXY:{api:'https://provider.example'}},catalog:catalog(),
+  fetchImpl:async(url,init)=>{urls.push(url);assert.equal(init.credentials,'omit');return Response.json({code:200,data:1790000000000})}});
+ const response=await handle(new Request(origin+'/api/getDate',{headers:{Authorization:'Bearer private'}}));
+ assert.equal(response.status,200);
+ assert.deepEqual(urls,['https://provider.example/api/getDate']);
+});

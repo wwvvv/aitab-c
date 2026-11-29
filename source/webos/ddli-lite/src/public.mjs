@@ -5,8 +5,8 @@ import {parseWidgetQuery} from './widget-contract.mjs'
 import {parseWallpaperQuery} from './wallpaper-contract.mjs'
 import {createDegrade} from './degrade.mjs'
 import {createAlcyWallpapers} from './alcy-wallpapers.mjs'
-export function createPublic({origin,allowedOrigins=[origin],fetchImpl=globalThis.fetch,websites,wallpapers,widgets,weather}){
-  const original=createNativePublic({fetchImpl})
+export function createPublic({origin,allowedOrigins=[origin],providerOrigin,fetchImpl=globalThis.fetch,websites,wallpapers,widgets,weather}){
+  const original=createNativePublic({fetchImpl,providerOrigin})
   const toLocal=path=>path.startsWith('/itab/')?'/aitab/'+path.slice(6):path
   const toUpstream=path=>path.startsWith('/aitab/')?'/itab/'+path.slice(7):path
   const upstream={...original,paths:new Set([...original.paths].filter(path=>path!=='/game/list').map(toLocal)),get:(path,query)=>original.get(toUpstream(path),query)}

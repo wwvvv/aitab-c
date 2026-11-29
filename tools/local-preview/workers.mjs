@@ -23,13 +23,14 @@ catch(error){if(error.code!=='ENOENT')throw error;
   if(result.error||result.status!==0)throw Error('Create open-review cert/key in shared volume with host OpenSSL before start');
   await chmod(`${tls}/key.pem`,0o600);await chmod(`${tls}/cert.pem`,0o600);
 }
+  const defaults=JSON.parse(await readFile('/work/source/workers/wrangler.jsonc','utf8'));
   for(const [port,origin] of [[19442,web],[19443,runtime]]) {
     const cfg={name:`aitab-local-preview-${port}`,main:'/work/tools/local-preview/entry.mjs',compatibility_date:'2026-11-13',compatibility_flags:['nodejs_compat'],workers_dev:false,preview_urls:false,
       assets:{directory:`${built}/public`,binding:'ASSETS',html_handling:'none',run_worker_first:true},
       hyperdrive:[{binding:'HYPERDRIVE_DIRECT',id:'00000000000000000000000000000001',localConnectionString:pg,remote:false}],
       r2_buckets:[{binding:'PUBLIC_FILES',bucket_name:'ddli-public',remote:false},{binding:'PRIVATE_FILES',bucket_name:'ddli-private',remote:false}],
-      ratelimits:[{name:'RUNTIME_RATE_LIMITER',namespace_id:'1',simple:{limit:1500,period:10}}],
-      vars:{APP_ORIGIN:web,APP_RUNTIME_DOMAIN:runtime,PREVIEW_LISTENER_ORIGIN:origin,CORS_USER_ORIGINS:[web],CORS_ADMIN_ORIGINS:['http://open.localhost:19444']}};
+      ratelimits:[{name:'RUNTIME_RATE_LIMITER',namespace_id:'1',simple:{limit:1500,period:10}},...defaults.ratelimits],
+      vars:{PUBLIC_PROXY:defaults.vars.PUBLIC_PROXY,APP_ORIGIN:web,APP_RUNTIME_DOMAIN:runtime,PREVIEW_LISTENER_ORIGIN:origin,CORS_USER_ORIGINS:[web],CORS_ADMIN_ORIGINS:['http://open.localhost:19444']}};
     await writeFile(file(port),JSON.stringify(cfg),{mode:0o600});
   }
   await writeFile(`${dir}/.dev.vars`,`CSRF_SECRET=${JSON.stringify(process.env.CSRF_SECRET)}\n`,{mode:0o600});

@@ -1,7 +1,6 @@
 // Same-origin gateway for the few resources the bundled front end names at run time.
 // Everything the build already mirrored is served as a static file; this only covers
 // values that are assembled from data (currencies, icon names, PDF fonts, guides).
-const host = 'files.itab.link'
 const prefix = '/aitab-assets/live/'
 // Only reviewed first segments, so the route never becomes an open proxy.
 const roots = new Set(['icons', 'tools-icon', 'itab', 'sdk', 'fonts', 'wallpaper', 'website', 'blog',
@@ -17,11 +16,13 @@ const brandPaths = new Map([
   ['itab.link/logo/logo.svg', '/ddli.cn/brand/aitab.svg'],
 ])
 
+brandPaths.set('brand/logo/avatar.png','/ddli.cn/brand/aitab-64.png')
+brandPaths.set('brand/logo/logo.svg','/ddli.cn/brand/aitab.svg')
 export function isLiveAssetPath(path) {
   return path.startsWith(prefix)
 }
 
-export function liveAssetTarget(requestUrl) {
+export function liveAssetTarget(requestUrl,proxy) {
   const url = new URL(requestUrl)
   if (!url.pathname.startsWith(prefix)) return null
   const relative = url.pathname.slice(prefix.length)
@@ -29,10 +30,18 @@ export function liveAssetTarget(requestUrl) {
   // A directory never resolves to a file, and listing it would expose the upstream tree.
   if (relative.endsWith('/') || relative.split('/').length < 2) return null
   if (!roots.has(relative.split('/')[0])) return null
-  return `https://${host}/${relative}${url.search}`
+  if(!proxy?.files||!proxy.params?.variant)return null
+  const target=new URL(proxy.files)
+  if(target.origin!==proxy.files||target.protocol!=='https:')return null
+  target.pathname='/'+relative
+  for(const [name,value] of url.searchParams){
+    if(name!=='variant'||target.search||!/^image\/[a-zA-Z0-9_,./-]{1,220}$/.test(value))return null
+    target.searchParams.set(proxy.params.variant,value)
+  }
+  return target.href
 }
 
-export function createLiveAssets({fetchImpl = fetch} = {}) {
+export function createLiveAssets({fetchImpl = fetch,proxy} = {}) {
   return async request => {
     const headers = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
       'Content-Security-Policy': "sandbox; frame-ancestors 'none'", 'X-Frame-Options': 'DENY' }
@@ -42,12 +51,12 @@ export function createLiveAssets({fetchImpl = fetch} = {}) {
     const relative = new URL(request.url).pathname.slice(prefix.length)
     const brand = brandPaths.get(relative)
     if (brand) return new Response(null, { status: 302, headers: { ...headers, Location: brand, 'Cache-Control': 'public, max-age=604800' } })
-    const target = liveAssetTarget(request.url)
+    const target = liveAssetTarget(request.url,proxy)
     if (!target) return new Response(null, { status: 404, headers })
-    const uploaded = relative.startsWith('icons-submit/') || relative.startsWith('user-website-icon-v2/')
+    // Live media must not enter a shared cache.
     let upstream
     try {
-      upstream = await fetchImpl(target, { redirect: 'follow', signal: AbortSignal.timeout(15_000), ...(uploaded && {cache: 'no-store'}) })
+      upstream = await fetchImpl(target, { redirect: 'error', credentials:'omit',signal: AbortSignal.timeout(15_000),cache:'no-store' })
     } catch {
       return new Response(null, { status: 502, headers: { ...headers, 'Cache-Control': 'no-store' } })
     }
@@ -62,7 +71,7 @@ export function createLiveAssets({fetchImpl = fetch} = {}) {
     }
     // A missing upstream type would be sniffed, so fall back to a neutral one.
     if (!out.has('content-type')) out.set('content-type', 'application/octet-stream')
-    out.set('Cache-Control', uploaded ? 'no-store' : 'public, max-age=604800')
+    out.set('Cache-Control','no-store')
     return new Response(request.method === 'HEAD' ? null : upstream.body, { status: 200, headers: out })
   }
 }

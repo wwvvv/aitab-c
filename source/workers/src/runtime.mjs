@@ -1,4 +1,6 @@
 import {publicHealthzResponse,shouldExposeHealthzDetails} from './origin-gateway.mjs';
+import {authorizePublicProxy,cachedPublicProxy} from './public-proxy-policy.mjs';
+
 import {privacyPage} from './privacy.mjs';
 import largeAssets from '../../../artifacts/workers/large-assets.json' with {type:'json'};
 import {createTemplate,templatePaths} from '../../webos/ddli-lite/src/template.mjs';
@@ -44,7 +46,10 @@ async function publicFetch(input,options){
 const LEGACY_SESSION_COOKIE='ddli_web_token';
 const legacyCookieExpired=(path,secure)=>`${LEGACY_SESSION_COOKIE}=; Path=${path}; HttpOnly; SameSite=Lax; Max-Age=0${secure?' Secure':''}`;
 
-// A present old cookie is removed before surviving handlers; all others remain.
+function hasLegacySession(request){
+ return (request.headers.get('Cookie')||'').split(';').some(part=>part.trim().split('=',1)[0]===LEGACY_SESSION_COOKIE);
+}
+
 function withoutLegacySession(request){
  const raw=request.headers.get('Cookie');
  if(!raw)return request;
@@ -55,6 +60,7 @@ function withoutLegacySession(request){
  if(kept.length)headers.set('Cookie',kept.join('; '));else headers.delete('Cookie');
  return new Request(request,{headers});
 }
+
 
 // `/` is the only entry document that clears the retired desktop cookie.
 function expireLegacySession(response,secure){
@@ -72,12 +78,21 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  if(url.origin!==origin&&!isCdn)return json(403,'请求来源不正确');
  // These retired APIs must return 404 before cookie processing or any handler.
  if(path==='/dtab'||path.startsWith('/dtab/')||path==='/ddli-ai/v1'||path.startsWith('/ddli-ai/v1/'))return json(404,'请求不存在');
- // From here on the request carries no legacy identity. Anything below may still
- // serve anonymous public reads, but no protected legacy route can resolve it.
+ // From here on the request carries no legacy identity.
+ const hadLegacySession=hasLegacySession(request);
+ const cacheRequest=request;
  request=withoutLegacySession(request);
  const clearsLegacyCredential=path==='/';
- if(isLiveAssetPath(path))return createLiveAssets()(request);
- if(isBingAssetPath(path))return createBingAssets()(request);
+ if(isLiveAssetPath(path)){
+  const denied=await authorizePublicProxy(cacheRequest,env,base.origin);
+  if(denied)return denied;
+  return createLiveAssets({proxy:env.PUBLIC_PROXY})(request);
+ }
+ if(isBingAssetPath(path)){
+  const denied=await authorizePublicProxy(cacheRequest,env,base.origin);
+  if(denied)return denied;
+  return createBingAssets()(request);
+ }
  // The bundled front end would post usage events to a third-party endpoint.
  // The build points them here, where they are acknowledged and dropped.
  if(path==='/ddli.cn/analytics/collect')return new Response(null,{status:204,headers:{'Cache-Control':'no-store'}});
@@ -109,7 +124,11 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  if(path.startsWith('/api/v1/')){
   return createPgApi({env,csrfSecret:env.CSRF_SECRET})(request);
  }
- if(path==='/translate/text')return createRestoredTranslateHandler({fetcher:publicFetch})(request);
+ if(path==='/translate/text'){
+  const denied=await authorizePublicProxy(cacheRequest,env,base.origin);
+  if(denied)return denied;
+  return createRestoredTranslateHandler({fetcher:publicFetch})(request);
+ }
  if(templatePaths.has(path))return (await defaultTemplate(env)).handle(request);
  // Keep public weather/Bing/native reads alive without constructing legacy D1 services.
  let adapters=publicAdapters.get(env.ASSETS);
@@ -120,8 +139,12 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
   if(!catalog){catalog=createPublicCatalog(env);publicCatalogs.set(env.ASSETS,catalog);}
   adapter=createPublicReads({origin,fetchImpl:publicFetch,catalog,env});adapters.set(origin,adapter);
  }
- const publicRead=await adapter(request);
- if(publicRead)return publicRead;
+ if(adapter.paths.has(path)){
+  const denied=await authorizePublicProxy(cacheRequest,env,base.origin);
+  if(denied)return denied;
+  const result=await cachedPublicProxy(cacheRequest,env,()=>adapter(request));
+  if(result)return result;
+ }
  const retiredClient=/^\/(admin|memora|lightread)(\/.*)?$/.exec(path);
  if(retiredClient){
   const tail=retiredClient[2]||'';

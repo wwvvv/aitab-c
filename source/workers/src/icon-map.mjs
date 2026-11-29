@@ -13,7 +13,11 @@ async function mapsFor(env){
  if(maps)return maps;
  const response=await binding.fetch(new Request('https://assets.invalid/__worker/icon-map.json'));
  if(!response.ok)throw Error('ICON_MAP_UNAVAILABLE');
- const forward=new Map(Object.entries(await response.json())),backward=new Map();
+ const forward=new Map(),backward=new Map();
+ for(const [key,name] of Object.entries(await response.json())){
+   const original=key.startsWith('https://')?key:env.PUBLIC_PROXY.files+'/'+key.replace(/([?&])variant=/,`$1${env.PUBLIC_PROXY.params.variant}=`);
+   forward.set(original,name);
+ }
  for(const [url,name] of forward){const key=prefix+name;if(!backward.has(key))backward.set(key,url);}
  maps={forward,backward};mapsCache.set(binding,maps);return maps;
 }

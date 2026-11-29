@@ -14,6 +14,7 @@
     "run_worker_first": true
   },
   "ai": {"binding": "AI", "remote": true},
+  "ratelimits": [{"name":"PUBLIC_PROXY_LIMITER","namespace_id":"2","simple":{"limit":60,"period":10}}],
   "hyperdrive": [{"binding": "HYPERDRIVE_DIRECT", "id": "<HYPERDRIVE_CONFIG_ID>", "remote": false}],
   "r2_buckets": [
     {"binding": "PUBLIC_FILES", "bucket_name": "ddli-public", "remote": false},
@@ -21,6 +22,7 @@
   ],
   "vars": {
     "APP_ORIGIN": "http://127.0.0.1:8787",
+    "PUBLIC_PROXY": {"api":"https://base.itab.link","files":"https://files.itab.link","params":{"symbols":"secids","variant":"x-oss-process"}},
     "PUBLIC_ASSET_ORIGIN": "",
     "WORKERS_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "CORS_USER_ORIGINS": ["https://web.aitab.de"],
@@ -31,7 +33,9 @@
       "name": "aitab-s5",
       "workers_dev": false,
       "preview_urls": false,
+      "ratelimits": [{"name":"PUBLIC_PROXY_LIMITER","namespace_id":"2","simple":{"limit":60,"period":10}}],
       "vars": {
+        "PUBLIC_PROXY": {"api":"https://base.itab.link","files":"https://files.itab.link","params":{"symbols":"secids","variant":"x-oss-process"}},
         "ACCESS_AUD_TAG": "b97ef6fb8a377bc9ee20c02bf99f4085e241ed53690af1012b3e057d807194e1",
         "ACCESS_JWKS_URL": "https://nameless-voice-58b3.cloudflareaccess.com/cdn-cgi/access/certs",
         "APP_ORIGIN": "https://aitab-s5.os-063.workers.dev",
