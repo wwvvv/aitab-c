@@ -1,0 +1,31 @@
+# AiTab 本地人工预览
+
+从仓库根目录运行。需要本机 Docker Desktop、Node 24、按锁文件安装好的 `source/workers` 和 `source/admin` 工作区依赖，以及本地镜像 `aitab-v3-workers:local`、`postgres:18.6-alpine` 和 `node:24-bookworm-slim`。启动不拉镜像，不执行云端命令。PG 与业务 Node 只接内部网络；另一个无凭据、只读的端口转发容器负责在宿主回环地址接入三个端口。
+
+| 操作 | 命令 |
+|---|---|
+| 构建桌面、Creator、open 并启动，等待服务就绪 | `node tools/local-preview.mjs up` |
+| 停止，保留所有预览数据 | `node tools/local-preview.mjs stop` |
+| **停止并清空本套预览的数据** | `node tools/local-preview.mjs clean` |
+
+`clean` 只删除 Compose 项目 `aitab-local-preview` 的容器、网络和专用卷（含 PG、模拟 R2、本地登录状态）。下次 `up` 重建种子。`runtime/local-preview/.env.local` 和本地截图不随清库删除。不要清理其他 Docker 卷。
+
+| 页面 | 地址与入口 |
+|---|---|
+| 桌面、应用中心 | <http://localhost:19442/>；在「用户中心」登录，点「添加图标」，找到计数器并添加，回桌面点图标 |
+| 创作者上传 | <http://localhost:19442/creator/#/apps/example.counter/upload>；先在同一浏览器的桌面登录创作者 |
+| open 审核与发布 | <http://open.localhost:19444/local-login>；本地审核员登录后进入「待审核」或「发布与回退」 |
+| API（与桌面同源） | <http://localhost:19442/healthz>、<http://localhost:19442/api/v1/catalog/apps> |
+| 应用运行域 | `http://127.0.0.1:19443/example.counter/1.0.1/`；只在桌面 iframe 内运行，直接打开不是启动方式 |
+
+测试账号与口令不在仓库。首次启动在 `runtime/local-preview/.env.local` 生成以下字段；请用本机编辑器查看，不要粘贴到工单、日志或截图：
+
+| 角色 | 用户名／邮箱 | 密码字段 |
+|---|---|---|
+| 浏览、添加应用 | `preview_user` | `PREVIEW_USER_PASSWORD` |
+| 创作者 | `preview_creator` | `PREVIEW_CREATOR_PASSWORD` |
+| open 审核员 | `AITAB_LOCAL_REVIEWER_EMAIL` 字段 | `AITAB_LOCAL_REVIEWER_PASSWORD` |
+
+桌面和 Creator 共用登录会话，切换角色先退出，或使用两个浏览器配置文件。open 使用独立的本地登录与签名验证，不能拿创作者会话代替。不要将 `localhost` 和 `127.0.0.1` 互换：来源白名单、Cookie 与 iframe 有意区分。PG、JWKS 均不对宿主发布端口。业务访问由本地 Worker、PG、模拟 R2 提供；没有 D1 绑定、真实 AI 或外部天气等联网服务。
+
+配置：`source/container/local-preview/docker-compose.yml`。截图目录：`runtime/local-preview-shots/`（仅本地）。

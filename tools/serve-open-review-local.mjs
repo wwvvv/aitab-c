@@ -1,5 +1,5 @@
-// Loopback-only acceptance service. No token endpoint: assertions stay inside this process.
-// The HTTPS certificate is trusted only by this Node process (NODE_EXTRA_CA_CERTS).
+// Local-only review identity is synthesized in-process; never expose the signer.
+// The HTTPS JWKS listener is loopback-only (19445); only the HTTP UI is container-published.
 import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
@@ -10,13 +10,15 @@ import {createRequire} from 'node:module';
 import open from '../source/workers/src/open.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const local=path.join(root,'runtime/s6-desktop-verify');
+const docker=process.argv[2]==='--docker-preview';
+const local=path.join(root,docker?'runtime/local-preview':'runtime/s6-desktop-verify');
 const tlsDir=path.join(local,'open-tls');
 const dist=path.join(root,'artifacts/open-review');
 const origin='http://open.localhost:19444',team='127.0.0.1:19445';
 const email=process.env.AITAB_LOCAL_REVIEWER_EMAIL,password=process.env.AITAB_LOCAL_REVIEWER_PASSWORD;
-const pg=new URL(process.env.AITAB_DRAFT_TEST_DATABASE_URL);
-if(pg.protocol!=='postgresql:'||pg.hostname!=='127.0.0.1'||pg.pathname!=='/aitab_s6_draftcheck'||!/^qa-review-[a-f0-9]+@example\.invalid$/.test(email)||!password||password.length<32)throw Error('Dedicated local reviewer and database required');
+if(!/^qa-review-[a-f0-9]+@example\.invalid$/.test(email||'')||!password||password.length<32)throw Error('Dedicated local reviewer required');
+const pg=docker?new URL(JSON.parse(await readFile(path.join(local,'wrangler.local.jsonc'),'utf8')).hyperdrive[0].localConnectionString):new URL(process.env.AITAB_DRAFT_TEST_DATABASE_URL);
+if(pg.protocol!=='postgresql:'||pg.hostname!==(docker?'postgres':'127.0.0.1')||pg.pathname!==(docker?'/aitab_local_preview':'/aitab_s6_draftcheck')||(docker&&!pg.password))throw Error('Dedicated local database required');
 if(path.resolve(process.env.NODE_EXTRA_CA_CERTS??'')!==path.join(tlsDir,'cert.pem'))throw Error('Local certificate trust required');
 const passwordDigest=createHash('sha256').update(password).digest();
 const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
@@ -58,4 +60,4 @@ const server=http.createServer(async(req,res)=>{
     res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));
   }catch{res.writeHead(500).end();}
 });
-server.listen(19444,'127.0.0.1',()=>console.log('Local review login ready'));
+server.listen(19444,docker?'0.0.0.0':'127.0.0.1',()=>console.log('Local review login ready'));
