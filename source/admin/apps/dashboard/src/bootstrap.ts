@@ -11,7 +11,7 @@ import {setupI18n} from './locales';
 import {router,pages} from './router';
 import {session,api,hasRole,type Session} from './session';
 import {initComponentAdapter} from './adapter/component';
-import {initSetupVbenForm} from './adapter/form';
+import {initSetupVbenForm} from '@aitab/ui/form';
 export async function bootstrap(namespace:string){
  const app=createApp(App);
  await initComponentAdapter();await initSetupVbenForm();await setupI18n(app);await initStores(app,{namespace});

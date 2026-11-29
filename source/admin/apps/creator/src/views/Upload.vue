@@ -3,7 +3,7 @@ import {ref} from 'vue';
 import CreatorPage from '../CreatorPage.vue';
 import {useCreator} from '../useCreator';
 import {platform} from '../session';
-import {useVbenForm} from '../../../dashboard/src/adapter/form';
+import {useVbenForm} from '@aitab/ui/form';
 import {useRoute,useRouter} from 'vue-router';
 import {Button,Upload,Progress} from 'ant-design-vue';
 import {diagnosticList,message,record,toRelease,type AppItem,type Diagnostic,type Release} from '../models';

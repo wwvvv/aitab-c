@@ -12,7 +12,7 @@ import {
 
 import { Button, Image } from 'ant-design-vue';
 
-import { useVbenForm } from './form';
+import { useVbenForm } from '@aitab/ui/form';
 
 setupVbenVxeTable({
   configVxeTable: (vxeUI) => {

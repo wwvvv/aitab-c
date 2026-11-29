@@ -3,7 +3,7 @@ import {computed,ref} from 'vue';
 import {useRoute} from 'vue-router';
 import {Page} from '@vben/common-ui';
 import {Alert,Modal,message} from 'ant-design-vue';
-import {useVbenForm} from '../adapter/form';
+import {useVbenForm} from '@aitab/ui/form';
 import {api,session} from '../session';
 const route=useRoute();const roles=computed(()=>route.path==='/roles');const error=ref('');
 const receipt=ref('');

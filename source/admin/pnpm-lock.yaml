@@ -1268,7 +1268,14 @@ importers:
         specifier: workspace:*
         version: link:../@core/base/typings
 
-  packages/aitab-ui: {}
+  packages/aitab-ui:
+    dependencies:
+      '@vben-core/form-ui':
+        specifier: workspace:*
+        version: link:../@core/ui-kit/form-ui
+      '@vben/locales':
+        specifier: workspace:*
+        version: link:../locales
 
   packages/effects/access:
     dependencies:

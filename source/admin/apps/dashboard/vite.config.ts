@@ -10,6 +10,6 @@ const pluginRequire=createRequire(new URL('../../packages/effects/plugins/packag
 export default defineConfig({
   root:here('./'), base:'/dashboard/',
   plugins:[vue(),jsx(),viteTailwindReferencePlugin(),tailwind()],
-  resolve:{alias:{'#':here('./src'),'@aitab/ui':here('../../packages/aitab-ui/src/index.ts'),'vxe-table/lib/style.css':pluginRequire.resolve('vxe-table/lib/style.css'),'vxe-pc-ui/lib/style.css':pluginRequire.resolve('vxe-pc-ui/lib/style.css')},dedupe:['vue','vue-router','pinia']},
+  resolve:{alias:{'#':here('./src'),'vxe-table/lib/style.css':pluginRequire.resolve('vxe-table/lib/style.css'),'vxe-pc-ui/lib/style.css':pluginRequire.resolve('vxe-pc-ui/lib/style.css')},dedupe:['vue','vue-router','pinia']},
   build:{outDir:here('../../../../artifacts/open-review/dashboard'),emptyOutDir:true},
 });

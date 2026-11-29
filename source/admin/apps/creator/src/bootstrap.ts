@@ -7,7 +7,7 @@ import {initStores, useAccessStore, useUserStore} from '@vben/stores';
 import {initTippy} from '@vben/common-ui/es/tippy';
 import {registerLoadingDirective} from '@vben/common-ui/es/loading';
 import {Input, Select, Checkbox, Button} from 'ant-design-vue';
-import {initSetupVbenForm} from '../../dashboard/src/adapter/form';
+import {initSetupVbenForm} from '@aitab/ui/form';
 import '@vben/styles';
 import '@vben/styles/antd';
 import App from './App.vue';
