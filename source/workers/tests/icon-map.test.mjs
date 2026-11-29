@@ -95,7 +95,15 @@ test('live media forwards only the configured transform, without credentials or 
  const [[url,options]]=calls;
  assert.equal(url.origin,'https://media.example');
  assert.equal(url.searchParams.get('resize'),'image/resize,w_50');
- assert.equal(options.redirect,'error');
+ assert.equal(options.redirect,'manual');
  assert.equal(options.credentials,'omit');
  assert.equal(options.headers,undefined);
+});
+
+test('live media rejects upstream redirects without returning their location',async()=>{
+ const gateway=createLiveAssets({proxy:{files:'https://media.example',params:{variant:'resize'}},
+  fetchImpl:async()=>Response.redirect('https://other.example/image.jpg',302)});
+ const result=await gateway(new Request('https://web.example/aitab-assets/live/wallpaper/example.jpg'));
+ assert.equal(result.status,502);
+ assert.equal(result.headers.get('location'),null);
 });

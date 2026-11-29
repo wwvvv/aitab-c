@@ -26,6 +26,14 @@ export function liveAssetTarget(requestUrl,proxy) {
   const url = new URL(requestUrl)
   if (!url.pathname.startsWith(prefix)) return null
   const relative = url.pathname.slice(prefix.length)
+  if (relative.startsWith('alcy/')) {
+    const match = /^alcy\/(bd|fj|lai|miku|mikump|moe|moemp|mp|pc|tx|xhl|ys|ysmp)\/([^/]+\.(?:jpe?g|png|webp|gif|avif))$/i.exec(relative)
+    if (!match || (url.search && url.search !== '?w=480')) return null
+    let name
+    try { name = decodeURIComponent(match[2]) } catch { return null }
+    if (/[\\/\x00-\x1f\x7f?#&]/.test(name)) return null
+    return `https://t.alcy.cc/pic/${match[1]}/${encodeURIComponent(name)}${url.search}`
+  }
   if (!safePath.test(relative) || relative.includes('..') || relative.includes('//')) return null
   // A directory never resolves to a file, and listing it would expose the upstream tree.
   if (relative.endsWith('/') || relative.split('/').length < 2) return null
@@ -58,7 +66,7 @@ export function createLiveAssets({fetchImpl = fetch,proxy,findMirror} = {}) {
     // Live media must not enter a shared cache.
     let upstream
     try {
-      upstream = await fetchImpl(target, { redirect: 'error', credentials:'omit',signal: AbortSignal.timeout(15_000),cache:'no-store' })
+      upstream = await fetchImpl(target, { redirect: 'manual', credentials:'omit',signal: AbortSignal.timeout(15_000),cache:'no-store' })
     } catch {
       return new Response(null, { status: 502, headers: { ...headers, 'Cache-Control': 'no-store' } })
     }

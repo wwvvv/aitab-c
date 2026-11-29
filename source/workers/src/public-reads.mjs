@@ -8,6 +8,7 @@ const externalCatalogPaths=new Set(['/wallhaven/category','/wallpaper/unsplash',
 function publicJson(value,proxy) {
  return JSON.stringify(value,(_key,item)=>{
   if(typeof item!=='string')return item;
+  if(item.startsWith('https://t.alcy.cc/pic/'))item=item.replace('https://t.alcy.cc/pic/','/aitab-assets/live/alcy/');
   if(proxy?.files)item=item.replaceAll(proxy.files+'/', '/aitab-assets/live/');
   item=localizeText(item);
   if(proxy?.params?.variant)item=item.replaceAll('?'+proxy.params.variant+'=','?variant=');
