@@ -37,6 +37,6 @@ Creator 的 HTML（含 `/creator/index.html` 和 `/creator/preview/:id`）使用
 
 ### Creator 会话隔离复验
 
-在桌面使用 `preview_creator` 登录，从当前浏览器上下文取得 `localhost:19442` 的 `aitab_session` Cookie。先仅带此 Cookie 请求桌面 `/api/v1/auth/session`，核对 `200` 和用户名。再使用同一 Cookie 分别向 `open.localhost:19444` 请求 `GET /dashboard/` 和 `GET /open/api/v1/session`，关闭重定向并且不附带 Access JWT 或管理会话。也可通过 `127.0.0.1:19444` 请求，显式设置 `Host: open.localhost:19444`。只记录状态码，避免打印或保存 Cookie。
+启动本地 Docker 预览后，从仓库根目录运行 `node tools/test-local-creator-isolation.mjs`。脚本用 `source/admin` 已安装的 Playwright 和本机 Chrome 启动独立浏览器会话，通过桌面表单登录 `preview_creator`。口令从本地预览配置读取，Cookie 仅保存在内存中。脚本用同一个 Cookie 请求桌面会话接口和两个管理入口，关闭重定向，不携带 Access JWT 或管理会话。按请求顺序只输出状态码 `200`、`403`、`403`，校验失败以非零状态退出。
 
 6c 本地实测桌面会话 `200`，`/dashboard/` 和 `/open/api/v1/session` 均为 `403`。两次请求携带的是通过桌面表单登录后签发的同一 Cookie。

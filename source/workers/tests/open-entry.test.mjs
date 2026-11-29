@@ -13,6 +13,7 @@ for(const [method,path] of [
   ['POST','/open/api/v1/releases/one/decision'],['POST','/open/api/v1/releases/one/publish'],
   ['POST','/open/api/v1/apps/one/rollback'],
 ]) {
+  // This synthetic cookie exercises the Access gate. A real desktop session is covered by tools/test-local-creator-isolation.mjs.
   test(`user session alone cannot ${method} ${path}`, async()=>{
     const res=await open.fetch(new Request(origin+path,{method,headers:{Cookie:'aitab_session=creator-only',Origin:origin}}),env);
     assert.equal(res.status,403);assert.ok(res.headers.get('cache-control').includes('no-store'));assert.equal(res.headers.get('set-cookie'),null);
