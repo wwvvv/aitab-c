@@ -13,4 +13,6 @@
 git show 813921d -- source/admin/packages/effects/layouts/src/basic/header/header.vue source/admin/packages/effects/layouts/src/basic/layout.vue
 ```
 
+`node tools/check-layout.mjs` 检查仓库目录约束和私有文件位置。核实 Vben 的 `header.vue` 和 `layout.vue` 补丁是否仍在时，以 `git show 813921d` 的原始补丁和上表逐文件差异为准。目录检查通过本身不构成补丁仍在的证据。
+
 升级后的复核覆盖 Creator 和 Dashboard 构建、Creator 登录后首页的浏览器请求，以及启用了对应选项时的锁屏、偏好设置和更新检查。首页关闭这些选项时，检查相应模块未被下载。
