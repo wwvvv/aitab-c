@@ -149,15 +149,20 @@ export function mimeFor(filePath) {
   return MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
 }
 
+const IMMUTABLE_ASSET_EXTENSIONS = new Set([
+  '.js', '.mjs', '.css', '.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp',
+  '.avif', '.ico', '.woff', '.woff2', '.ttf', '.otf',
+]);
+
 export function isContentAddressed(fileName, sha256) {
   const base = path.basename(fileName, path.extname(fileName)).toLowerCase();
   const hash = String(sha256).toLowerCase();
-  return base === hash || base.endsWith('-' + hash) || base.endsWith('.' + hash) || base.includes(hash);
+  if (!/^[a-f0-9]{64}$/.test(hash)) return false;
+  return base === hash || base.endsWith('-' + hash) || base.endsWith('.' + hash);
 }
 
-export function looksHashedFileName(fileName) {
-  const base = path.basename(fileName, path.extname(fileName));
-  return /\.[A-Za-z0-9_-]{8,}$/.test(base) || /-[A-Fa-f0-9]{8,}$/.test(base);
+function isImmutableAsset(fileName) {
+  return IMMUTABLE_ASSET_EXTENSIONS.has(path.extname(fileName).toLowerCase());
 }
 
 export function cacheAdvice({urlPath, fileName, sha256, policy}) {
@@ -171,17 +176,23 @@ export function cacheAdvice({urlPath, fileName, sha256, policy}) {
   if (urlPath === '/admin' || urlPath.startsWith(policy.adminNoStorePrefix || '/admin/')) {
     return {cacheClass: 'admin', cacheControl: 'no-store', reason: '沿用现有 /admin/* 的 no-store'};
   }
-  if (isContentAddressed(fileName, sha256)) {
-    return {cacheClass: 'content-addressed', cacheControl: 'public, max-age=31536000, immutable', reason: '文件名等于内容 SHA-256，可作为不可变对象'};
+  if (isImmutableAsset(fileName) && isContentAddressed(fileName, sha256)) {
+    return {cacheClass: 'content-addressed', cacheControl: 'public, max-age=31536000, immutable', reason: '文件名包含完整 SHA-256 内容指纹，可作为不可变对象'};
   }
   return {
     cacheClass: 'mutable-public',
     cacheControl: 'no-cache',
     reason: looksHashedFileName(fileName)
-      ? '文件名虽含哈希，但 build-workers 可能改写内容并保留文件名，不能当内容地址，首阶段不标 immutable'
-      : '未确认内容寻址的公开资源，首阶段按可协商缓存处理',
+      ? '文件名虽含哈希，但未确认其完整 SHA-256 内容指纹与实际文件字节一致'
+      : '未确认内容寻址的公开资源，按可协商缓存处理',
   };
 }
+
+export function looksHashedFileName(fileName) {
+  const base = path.basename(fileName, path.extname(fileName));
+  return /\.[A-Za-z0-9_-]{8,}$/.test(base) || /-[A-Fa-f0-9]{8,}$/.test(base);
+}
+
 
 export function isProbablyText(bytes) {
   const slice = bytes.subarray(0, Math.min(bytes.length, 4096));
@@ -253,11 +264,15 @@ function shouldSkipSourceFile(name) {
 
 export async function collectHtmlCssReferences(rootDir, urlPath, bytes) {
   const ext = path.extname(urlPath).toLowerCase();
-  if (!['.html', '.htm', '.css'].includes(ext)) return [];
+  if (!['.html', '.htm', '.css', '.js', '.mjs'].includes(ext)) return [];
   const text = bytes.toString('utf8');
   const raw = [];
   if (ext === '.css') {
     for (const match of text.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi)) raw.push(match[2]);
+  } else if (ext === '.js' || ext === '.mjs') {
+    for (const match of text.matchAll(/\b(?:import|export)\s*(?:[^'"]*?\s+from\s*)?\s*(['"])([^'"]+)\1|\bimport\s*\(\s*(['"])([^'"]+)\3\s*\)/g)) {
+      raw.push(match[2] || match[4]);
+    }
   } else {
     for (const match of text.matchAll(/\b(?:href|src|poster)\s*=\s*(['"])([^'"]+)\1/gi)) raw.push(match[2]);
     for (const match of text.matchAll(/\bsrcset\s*=\s*(['"])([^'"]+)\1/gi)) {

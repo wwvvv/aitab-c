@@ -86,14 +86,22 @@ async function makeRelease(files, extraManifest = {}) {
   return {releaseDir, manifest};
 }
 
-test('filename equal to sha256 is content-addressed immutable; vite-like hashes are not', () => {
-  const hash = sha('hello-wasm');
-  assert.equal(isContentAddressed(hash + '.wasm', hash), true);
-  const advice = cacheAdvice({urlPath: '/ddli.cn/' + hash + '.wasm', fileName: hash + '.wasm', sha256: hash, policy});
-  assert.equal(advice.cacheControl, 'public, max-age=31536000, immutable');
-  const mutable = cacheAdvice({urlPath: '/chunks/app.Ab12CdEf.js', fileName: 'app.Ab12CdEf.js', sha256: sha('not-matching'), policy});
-  assert.equal(mutable.cacheClass, 'mutable-public');
-  assert.equal(mutable.cacheControl, 'no-cache');
+test('only full SHA-256 fingerprints on cacheable static assets are immutable', () => {
+  const hash = sha('hello-css');
+  for (const extension of ['js', 'css', 'svg', 'png', 'woff2']) {
+    const fileName = `vendor.${hash}.${extension}`;
+    const advice = cacheAdvice({urlPath: `/assets/${fileName}`, fileName, sha256: hash, policy});
+    assert.equal(advice.cacheClass, 'content-addressed', extension);
+    assert.equal(advice.cacheControl, 'public, max-age=31536000, immutable', extension);
+  }
+  assert.equal(isContentAddressed(`${hash}.js`, hash), true);
+  assert.equal(isContentAddressed(`app.${hash.slice(0, 16)}.js`, hash), false);
+  assert.equal(isContentAddressed(`app-${hash}extra.js`, hash), false);
+  for (const fileName of [`app.${hash.slice(0, 16)}.js`, 'report.json', `${hash}.wasm`]) {
+    const advice = cacheAdvice({urlPath: `/assets/${fileName}`, fileName, sha256: hash, policy});
+    assert.equal(advice.cacheClass, 'mutable-public', fileName);
+    assert.equal(advice.cacheControl, 'no-cache', fileName);
+  }
   const html = cacheAdvice({urlPath: '/newtab.html', fileName: 'newtab.html', sha256: sha('<html>'), policy});
   assert.equal(html.cacheClass, 'html');
   assert.equal(html.cacheControl, 'no-cache');
@@ -188,6 +196,18 @@ test('missing local HTML/CSS references fail; worker-served static under /ddli.c
   const good = await validateRelease({releaseDir: ok, policy, wranglerText: wranglerWith(allPatterns())});
   assert.equal(good.ok, true, JSON.stringify(good.issues));
   await rm(ok, {recursive: true, force: true});
+});
+
+test('JavaScript static and dynamic module dependencies are included in reference checks', async () => {
+  const {releaseDir} = await makeRelease({
+    '/js/main.js': `import './static.js'; export {value} from './re-export.js'; const lazy = import('./lazy.js');`,
+    '/js/static.js': 'export const value = 1;',
+    '/js/re-export.js': 'export const value = 2;',
+    '/js/lazy.js': 'export default 3;',
+  });
+  const result = await validateRelease({releaseDir, policy, wranglerText: wranglerWith(allPatterns())});
+  assert.equal(result.ok, true, JSON.stringify(result.issues));
+  await rm(releaseDir, {recursive: true, force: true});
 });
 
 test('build copies public assets, skips metadata, keeps large files off the package, and records gateway delivery', async () => {

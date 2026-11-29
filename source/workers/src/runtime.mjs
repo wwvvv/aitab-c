@@ -165,7 +165,11 @@ export async function handleRequest(request,env,ctx,gateway={closed:true,authent
  let served=await env.ASSETS.fetch(assetRequest);
  if(desktopDocument&&served.ok){
   const headers=new Headers(served.headers);
-  headers.delete('ETag');headers.delete('Last-Modified');headers.set('Cache-Control','no-store');
+  headers.delete('ETag');headers.delete('Last-Modified');headers.set('Cache-Control','private, no-cache');
+  served=new Response(served.body,{status:served.status,headers});
+ }else if(served.status===200&&/^\/(?:chunks|aitab-assets|webfont)\/sha256-[a-f0-9]{64}\.(?:js|webp|woff2?)$/.test(path)){
+  const headers=new Headers(served.headers);
+  headers.set('Cache-Control','public, max-age=31536000, immutable');
   served=new Response(served.body,{status:served.status,headers});
  }
  return clearsLegacyCredential?expireLegacySession(served,base.protocol==='https:'):served;
