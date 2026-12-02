@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Validate the AiTab documentation snapshot; no project or cloud resources are touched.
+"""Validate the AiTab documentation pack without writing files or requesting URLs.
 
-Run from any directory: python checks/validate_docs.py [--schema] [--checksums] [--delivery]
-jsonschema is only required for --schema. This script writes no files.
+Run with --project-evidence to also check local evidence in the project's artifacts.
+jsonschema is only required for --schema.
 
 Checks that were not executed (because a flag was absent) are reported as `skipped`,
 counted separately, and never counted as passes.
@@ -11,7 +11,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from html import unescape
 import re
+import stat
 import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -31,6 +33,104 @@ SECRET_PATTERNS = [
 
 SCAN_SUFFIXES = {'.md', '.json', '.jsonc', '.py', '.yml', '.yaml', '.toml'}
 SCAN_EXCLUDE = {'CHECKSUMS.sha256', 'DOCUMENT_CHECK.json'}
+
+# Validate every definition, so full, collapsed and shortcut references share
+# one check. Plain bracketed text is not a reference. Code spans/fences are not links.
+MD_DEST = r'<[^<>\r\n]*>|(?:[^\s()<>]|\([^\s()<>]*\))*'
+INLINE_LINK = re.compile(
+    rf'(?=(?<!\\)\[(?:[^][\r\n]|\[[^][\r\n]*\])*\]\(\s*({MD_DEST})'
+    r'''(?:\s+(?:"[^"\r\n]*"|'[^'\r\n]*'|\([^)\r\n]*\)))?\s*\))''')
+REFERENCE_LINK = re.compile(
+    rf'^(?:[ \t]*>[ \t]?)*[ \t]*(?:(?:[-+*]|\d+[.)])[ \t]+)?\[[^][\r\n]+\]:'
+    rf'[ \t]*(?:\r?\n[ \t]*)?({MD_DEST})', re.M)
+CODE_SPAN = re.compile(r'(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)', re.S)
+BAD_PATH_CHAR = re.compile(r'[\\/:<>|"?*%\x00-\x1f\x7f]')
+WINDOWS_DEVICE = re.compile(r'(?i)(?:con(?:in\$|out\$)?|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)')
+PRIVATE_EVIDENCE = {
+    'runtime', 'private', 'backups', 'credentials', 'secrets', 'tokens',
+    'cookie', 'cookies', 'account', 'accounts', 'session', 'sessions',
+}
+PRIVATE_SUFFIXES = {'.pem', '.key', '.p12', '.pfx', '.sqlite', '.sqlite3', '.db', '.dump', '.bak'}
+
+
+def markdown_destinations(text):
+    text = CODE_SPAN.sub(' ', text)
+    for form, pattern in [('inline', INLINE_LINK), ('reference', REFERENCE_LINK)]:
+        for match in pattern.finditer(text):
+            dest = match[1]
+            if form == 'inline' or dest:
+                yield form, unescape(dest[1:-1] if dest.startswith('<') else dest)
+
+
+def link_location(target, doc_parent):
+    """Classify without touching the filesystem; doc_parent is relative to the pack."""
+    if re.search(r'[\x00-\x20\x7f]', target[:1]) or re.search(r'[\x00-\x1f\x7f]', target):
+        raise ValueError('unsafe local link')
+    url = urlsplit(target)
+    if url.scheme in {'http', 'https', 'mailto'}:
+        return 'external', (), ''
+    if url.scheme or url.netloc or url.path.startswith('/'):
+        raise ValueError('unsafe local link')
+    if not url.path:
+        return 'self', (), url.fragment
+
+    climb, parts = 0, []
+    for raw in url.path.removesuffix('/').split('/'):
+        part = unquote(raw, errors='strict')
+        if not parts and raw in {'.', '..'}:
+            climb += raw == '..'
+        elif (not part or part.endswith((' ', '.')) or BAD_PATH_CHAR.search(part)
+              or WINDOWS_DEVICE.match(part)):
+            raise ValueError('unsafe local path')
+        else:
+            parts.append(part)
+    parents = doc_parent.parts
+    if climb <= len(parents):
+        return 'pack', parents[:len(parents) - climb] + tuple(parts), url.fragment
+    if climb == len(parents) + 2 and len(parts) >= 2 and parts[0] == 'artifacts':
+        if url.path.endswith('/') or any(
+            part.startswith('.') or part.casefold() in PRIVATE_EVIDENCE
+            or Path(part).stem.casefold() in PRIVATE_EVIDENCE
+            or not PRIVATE_SUFFIXES.isdisjoint(s.casefold() for s in Path(part).suffixes)
+            for part in parts[1:]
+        ):
+            raise ValueError('private or invalid evidence path')
+        return 'evidence', tuple(parts), ''
+    raise ValueError('outside document pack or project evidence')
+
+
+def indirect(info):
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def checked_target(root, parts, *, evidence=False):
+    # Check each path component before descending; never resolve a redirecting
+    # ancestor or read artifact contents to mark the link as present.
+    target = root
+    info = target.lstat()
+    for part in parts:
+        if indirect(info) or not stat.S_ISDIR(info.st_mode):
+            raise ValueError('indirect or invalid local path')
+        target /= part
+        info = target.lstat()
+    if indirect(info) or not (stat.S_ISREG(info.st_mode) or not evidence and stat.S_ISDIR(info.st_mode)):
+        raise ValueError('indirect or invalid local target')
+    return target
+
+
+def pack_files(root):
+    todo, files, invalid = [root], [], []
+    while todo:
+        for child in todo.pop().iterdir():
+            info = child.lstat()
+            if indirect(info):
+                invalid.append(child.relative_to(root).as_posix())
+            elif stat.S_ISDIR(info.st_mode):
+                todo.append(child)
+            elif stat.S_ISREG(info.st_mode):
+                files.append(child)
+    return sorted(files), sorted(invalid)
 
 
 def acceptance_table(path: Path) -> dict:
@@ -53,7 +153,7 @@ def acceptance_table(path: Path) -> dict:
     return rows
 
 
-def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool = False) -> dict:
+def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool = False, *, project_evidence: bool = False) -> dict:
     checks = []
 
     def record(name: str, ok: bool, detail: str = '') -> None:
@@ -62,7 +162,7 @@ def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool 
     def skip(name: str, detail: str = '') -> None:
         checks.append({'name': name, 'status': 'skipped', 'passed': False, 'detail': detail})
 
-    files = sorted(p for p in ROOT.rglob('*') if p.is_file())
+    files, indirect_entries = pack_files(ROOT)
     docs = [p for p in files if p.suffix == '.md']
     parsed, errors = {}, []
     for p in [p for p in files if p.suffix == '.json' and p.name != 'DOCUMENT_CHECK.json']:
@@ -73,6 +173,12 @@ def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool 
     record('JSON syntax', not errors, '; '.join(errors) or f'{len(parsed)} JSON files parsed')
 
     read_errors, missing_links, bad_fragments, fences, unresolved = [], [], [], [], []
+    missing_links.extend(f'{p}: indirect document-pack entry' for p in indirect_entries)
+    project = ROOT.parent.parent if ROOT.name == 'platform-plan-v3' and ROOT.parent.name == 'docs' else None
+    evidence_counts = {'inline': 0, 'reference': 0}
+    evidence_errors = []
+    if project_evidence and project is None:
+        evidence_errors.append('Project mode requires the checkout at docs/platform-plan-v3')
     for p in docs:
         try:
             text = p.read_text(encoding='utf-8')
@@ -84,25 +190,38 @@ def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool 
             fences.append(str(p.relative_to(ROOT)))
         clean = re.sub(r'^```.*?^```\s*$', '', text, flags=re.M | re.S)
         unresolved.extend(re.findall(r'(?<![\w])(?:turn\d+(?:file|view|search)\d+|\uE200|\uE202)', clean))
-        for target in re.findall(r'\[[^\]]*\]\(([^)]+)\)', clean):
-            if urlsplit(target).scheme or target.startswith('//'):
-                continue
-            fragment = target.split('#', 1)[1] if '#' in target else None
-            rel = unquote(target.split('#', 1)[0].split('?', 1)[0])
-            dest = (p.parent / rel).resolve() if rel else p
+        for index, (form, target) in enumerate(markdown_destinations(clean), 1):
+            link = f'{p.relative_to(ROOT).as_posix()} ({form} {index})'
             try:
-                dest.relative_to(ROOT)
+                kind, parts, fragment = link_location(target, p.relative_to(ROOT).parent)
             except ValueError:
-                missing_links.append(f'{p.relative_to(ROOT)} -> unsafe {target}'); continue
-            if not dest.exists():
-                missing_links.append(f'{p.relative_to(ROOT)} -> {target}'); continue
+                missing_links.append(f'{link}: unsafe local link')
+                continue
+            if kind == 'external':
+                continue
+            if kind == 'evidence':
+                evidence_counts[form] += 1
+                if not project_evidence or project is None:
+                    continue
+            failures = evidence_errors if kind == 'evidence' else missing_links
+            try:
+                dest = p if kind == 'self' else checked_target(
+                    project if kind == 'evidence' else ROOT, parts, evidence=kind == 'evidence')
+            except (ValueError, OSError):
+                failures.append(f'{link}: missing or unsafe target')
+                continue
             if fragment and dest.suffix == '.md':
                 dt = dest.read_text(encoding='utf-8')
                 if f'id="{fragment}"' not in dt:
-                    bad_fragments.append(f'{p.relative_to(ROOT)} -> {target}')
+                    bad_fragments.append(f'{link}: missing Markdown anchor')
     record('UTF-8 document text', not read_errors, '; '.join(read_errors) or f'{len(docs)} Markdown files')
     record('Markdown code fences', not fences, '; '.join(fences) or 'All code fences balanced')
     record('Relative links resolve', not missing_links, '; '.join(missing_links) or 'All intra-pack paths exist')
+    link_counts = f'{evidence_counts["inline"]} inline, {evidence_counts["reference"]} reference definitions'
+    if project_evidence:
+        record('Project evidence links', not evidence_errors, '; '.join(evidence_errors) or link_counts)
+    else:
+        skip('Project evidence links', f'{link_counts} outside the portable pack; use --project-evidence in the checkout')
     record('Explicit source anchors', not bad_fragments, '; '.join(bad_fragments) or 'All referenced source IDs resolve')
     record('Portable source notation', not unresolved, ','.join(unresolved) or 'No chat-only citation tokens')
 
@@ -178,12 +297,13 @@ def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool 
     origins = domains.get('origins', {})
     record('Latest fixed domains',
            origins == {'website': 'https://aitab.de', 'web': 'https://web.aitab.de',
-                       'admin': 'https://open.aitab.de'},
+                       'creator': 'https://creator.aitab.de', 'admin': 'https://open.aitab.de'}
+           and domains.get('creatorPath') == 'https://web.aitab.de/creator',
            str(origins))
     old = []
     for p in docs + [p for p in files if p.suffix == '.json' and p.name != 'DOCUMENT_CHECK.json']:
         for v in ['admin.aitab.de', 'uc.aitab.de', 'go.aitab.de', 'video.aitab.de',
-                  'design.aitab.de', 'slides.aitab.de', 'aitab-apps.de', 'creator.' + 'aitab.de']:
+                  'design.aitab.de', 'slides.aitab.de', 'aitab-apps.de']:
             if v in p.read_text(encoding='utf-8'):
                 old.append(f'{p.relative_to(ROOT)}: {v}')
     record('No obsolete product domains', not old, '; '.join(old) or 'No obsolete product domain references')
@@ -308,6 +428,8 @@ def run(strict_schema: bool = False, check_hashes: bool = False, delivery: bool 
         'failedCount': len(failed),
         'skippedCount': sum(c['status'] == 'skipped' for c in checks),
         'checks': checks,
+        'linkMode': 'project' if project_evidence else 'portable',
+        'projectEvidenceLinks': evidence_counts,
         'scope': 'documentation only; project functionality, cloud and VPS deployment were not tested',
         'functionalAcceptance': {
             'total': len(ac),
@@ -323,7 +445,8 @@ if __name__ == '__main__':
     ap.add_argument('--schema', action='store_true')
     ap.add_argument('--checksums', action='store_true')
     ap.add_argument('--delivery', action='store_true')
+    ap.add_argument('--project-evidence', action='store_true', help='Verify local artifacts as well as intra-pack links')
     args = ap.parse_args()
-    result = run(args.schema, args.checksums, args.delivery)
+    result = run(args.schema, args.checksums, args.delivery, project_evidence=args.project_evidence)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     sys.exit(0 if result['status'] == 'passed' else 1)
